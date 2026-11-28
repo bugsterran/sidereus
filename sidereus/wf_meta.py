@@ -19,7 +19,7 @@ _META_MEMO = BoundedMemo(200)   # script path -> ((mtime, size), [titles])
 
 def script_path(sess_dir, run_id):
     """`<sess>/workflows/scripts/<name>-<run_id>.js`, or '' (bad id / no file)."""
-    if not _RUN_ID.match(str(run_id or "")):
+    if not _RUN_ID.fullmatch(str(run_id or "")):
         return ""
     hits = sorted(glob.glob(os.path.join(glob.escape(sess_dir), "workflows", "scripts", "*-" + run_id + ".js")))
     return hits[0] if hits else ""

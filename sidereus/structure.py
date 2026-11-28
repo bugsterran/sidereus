@@ -386,7 +386,7 @@ def structure_src(path=None, file="", line=1, lines=0, src="cur", rev="", at=0):
     if not rel:
         return {"ok": False, "msg": "This path cannot be read."}
     src = src if src in ("cur", "git", "backup", "bak") else "cur"
-    rev = rev if (rev and SHA_HEX_RE.match(rev)) else ""
+    rev = rev if (rev and SHA_HEX_RE.fullmatch(rev)) else ""
     try:
         line = max(1, int(line))
         lines = max(1, min(int(lines) or 40, 100000))

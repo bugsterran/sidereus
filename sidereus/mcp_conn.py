@@ -266,7 +266,7 @@ def _cx_scan(p, size):
 
 
 def _cx(sid, cwd):
-    if not plat_codex._SID_CH.match(sid):
+    if not plat_codex._SID_CH.fullmatch(sid):
         return [], False, False
     ev, whole, files = {}, True, _cx_files(sid)
     for p in files:

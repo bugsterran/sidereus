@@ -85,9 +85,9 @@ def _keys_ok(v):
 
 def _clean(r, now):
     """Allow-listed copy of one stored record, or None."""
-    if not (isinstance(r, dict) and isinstance(r.get("id"), str) and _ID.match(r["id"]) and _repo_ok(r.get("repo"))
-            and r.get("pipeline") in PIPELINES and isinstance(r.get("sid"), str) and RELAY_SID.match(r["sid"])
-            and _to_ok(r.get("to")) and isinstance(r.get("mid"), str) and _ID.match(r["mid"])):
+    if not (isinstance(r, dict) and isinstance(r.get("id"), str) and _ID.fullmatch(r["id"]) and _repo_ok(r.get("repo"))
+            and r.get("pipeline") in PIPELINES and isinstance(r.get("sid"), str) and RELAY_SID.fullmatch(r["sid"])
+            and _to_ok(r.get("to")) and isinstance(r.get("mid"), str) and _ID.fullmatch(r["mid"])):
         return None
     at = _num(r.get("at"))
     if not at or now - at > REQ_KEEP_S or at > now + 300:   # ⚠a far-future `at` would never age out (req_repo keeps it)
@@ -107,7 +107,7 @@ def _clean(r, now):
     if r["pipeline"] == FIX_PL and _num(r.get("closed")):
         out["closed"] = _num(r["closed"])
     s = r.get("stop")
-    if isinstance(s, dict) and isinstance(s.get("mid"), str) and _ID.match(s["mid"]) and _num(s.get("at")):
+    if isinstance(s, dict) and isinstance(s.get("mid"), str) and _ID.fullmatch(s["mid"]) and _num(s.get("at")):
         out["stop"] = {"mid": s["mid"], "at": _num(s["at"])}
     return out
 
@@ -142,7 +142,7 @@ def _write(recs):
 
 def _marker(sid, pipeline, entry):
     """Set (`entry` dict) or delete (None) one pipeline's stop entry in plstop/<sid>.json; an empty marker is removed."""
-    if PLSTOP_DIR is None or not RELAY_SID.match(sid):
+    if PLSTOP_DIR is None or not RELAY_SID.fullmatch(sid):
         return
     fp = os.path.join(PLSTOP_DIR, sid + ".json")
     try:
@@ -172,7 +172,7 @@ def check(plreq, req):
     sid, to = req.get("sid"), str(req.get("to") or "").strip()
     if kind not in ("req", "stop") or pipeline not in PIPELINES or not _repo_ok(repo) or (kind == "stop" and pipeline in PLAIN):
         return None, "Invalid pipeline request"
-    if not (isinstance(sid, str) and RELAY_SID.match(sid)) or not _to_ok(to):
+    if not (isinstance(sid, str) and RELAY_SID.fullmatch(sid)) or not _to_ok(to):
         return None, "Invalid session id"
     out = {"kind": kind, "pipeline": pipeline, "repo": repo}
     if pipeline in NAMED:

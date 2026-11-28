@@ -337,7 +337,7 @@ def perm_rows(rows, now=None):
         return rows
     subs_by_sid = {}
     for n in names:
-        m = _SUB_NAME.match(n)
+        m = _SUB_NAME.fullmatch(n)
         if m:
             subs_by_sid.setdefault(m.group(1), []).append((m.group(2), n))
     out = []

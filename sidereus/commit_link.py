@@ -406,7 +406,7 @@ def commit_links(repo, shas=""):
         return 200, {"ok": True, "busy": True, "links": {}, "n": 0, "ms": int((time.time() - t0) * 1000)}
     busy = False
     commits = _cl_log(repo)
-    want = [s for s in (shas or "").split(",") if _SHA_RE.match(s)][:200] or [c[0] for c in commits[:80]]
+    want = [s for s in (shas or "").split(",") if _SHA_RE.fullmatch(s)][:200] or [c[0] for c in commits[:80]]
     floor = time.time() - CL_DAYS * 86400
     with _cl_lock:
         files = dict(_cl["files"])

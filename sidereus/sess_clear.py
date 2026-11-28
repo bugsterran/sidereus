@@ -29,7 +29,7 @@ def _parse(raw):
             continue
         if not pid.isdigit() or not isinstance(old, str) or not isinstance(new, str):
             continue
-        if not _SID_RE.match(old) or not _SID_RE.match(new) or old == new:
+        if not _SID_RE.fullmatch(old) or not _SID_RE.fullmatch(new) or old == new:
             continue
         out.append({"pid": pid, "old": old, "new": new, "at": at})
     return out[-CLEAR_MAX:]

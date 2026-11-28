@@ -386,7 +386,7 @@ def codex_ok_set(ids):
 def codex_id_ok(mbox, ident=None):
     """Static checks on a Codex MCP launcher id (`MAILBOX_ME=<basename>-codex`, env source in the mailbox server):
     charset (no path separators / ``..``) and not an id a Claude session owns (non-`codex:` identity value, 2026-08-12 rule)."""
-    if not isinstance(mbox, str) or not CODEX_ENV_ID.match(mbox) or ".." in mbox:
+    if not isinstance(mbox, str) or not CODEX_ENV_ID.fullmatch(mbox) or ".." in mbox:
         return False
     if ident is None:
         ident = _load("identity.json", {})
@@ -434,11 +434,11 @@ def dm_send(req, me):
         return {"ok": False, "error": bad}
     relay = (req or {}).get("relay") is True
     sid = (req or {}).get("sid")
-    if relay and sid is not None and (not isinstance(sid, str) or not RELAY_SID.match(sid)):
+    if relay and sid is not None and (not isinstance(sid, str) or not RELAY_SID.fullmatch(sid)):
         return {"ok": False, "error": "Invalid session id"}
     th = (req or {}).get("thread")
     # A named thread groups relays (structure warnings)
-    if th is not None and (not isinstance(th, str) or not DM_THREAD.match(th)):
+    if th is not None and (not isinstance(th, str) or not DM_THREAD.fullmatch(th)):
         return {"ok": False, "error": "Invalid thread name"}
     mid =uuid.uuid4().hex[:8]
     msg = {"id": mid, "t": time.time_ns(), "from": me, "idSrc": "viewer", "to": to, "room": None,

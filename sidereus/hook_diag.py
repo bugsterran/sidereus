@@ -88,12 +88,12 @@ def _disp(c, path):
     for i, t in enumerate(toks[:-1]):
         if t in _DX_INLINE_FLAGS:
             b = os.path.basename(toks[i - 1]) if i else ""
-            return _inline(next((k for k, rx in _DX_KIND if rx.match(b)), "script"))
+            return _inline(next((k for k, rx in _DX_KIND if rx.fullmatch(b)), "script"))
     n = cmd_name(c)
     if n == toolinv.MASK:
         return n
     t = next((x for x in toks if os.path.basename(x.rstrip("/")) == n), "")
-    return n if n and t and _DX_PATHLIKE.match(t) else _inline("shell")
+    return n if n and t and _DX_PATHLIKE.fullmatch(t) else _inline("shell")
 
 
 def _hooks(obj):

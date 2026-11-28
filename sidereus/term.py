@@ -121,7 +121,7 @@ def orca_handle_of_env(line):
     """Last ORCA_TERMINAL_HANDLE in a `ps -E` line, or None if absent or not a safe id."""
     m = _ENV_ORCA.findall(line or "")
     h = m[-1] if m else ""
-    return h if ORCA_HANDLE_RE.match(h) else None
+    return h if ORCA_HANDLE_RE.fullmatch(h) else None
 
 
 def _sid_pids(av, snap):
@@ -168,7 +168,7 @@ def _probe(pids, force=False, evict=True):
             parts = ln.split(None, 2)
             if len(parts) < 2:
                 continue
-            tty = parts[1] if TTY_RE.match(parts[1]) else None
+            tty = parts[1] if TTY_RE.fullmatch(parts[1]) else None
             env = parts[2] if len(parts) > 2 else ""
             app = app_of_env(env)
             _TTY_CACHE[parts[0]] = (now, tty, app, orca_handle_of_env(env) if app == "orca" else None)
@@ -235,7 +235,7 @@ def _bg_id(sid):
     for it in (_av_cache[1] or {}).values():
         if isinstance(it, dict) and it.get("sessionId") == sid and it.get("kind") == "background":
             i = it.get("id")
-            return i if isinstance(i, str) and BG_ID_RE.match(i) else ""
+            return i if isinstance(i, str) and BG_ID_RE.fullmatch(i) else ""
     return ""
 
 
@@ -470,7 +470,7 @@ def _focus(sid, rows, cfg):
         h = next((_TTY_CACHE[p][3] for p in xpids if _TTY_CACHE.get(p) and _TTY_CACHE[p][3]), None)
         return _focus_orca(cmd, h if ext else _orca_handle(sid))
     tty = t.get("tty")
-    if not isinstance(tty, str) or not TTY_RE.match(tty):
+    if not isinstance(tty, str) or not TTY_RE.fullmatch(tty):
         return 200, {"ok": False, "how": "notfound", "cmd": cmd, "err": "bad tty"}
     if app not in _SCRIPTS or not IS_MAC:
         return 200, {"ok": False, "how": "unsupported", "cmd": cmd}

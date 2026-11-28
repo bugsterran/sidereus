@@ -97,7 +97,7 @@ def parse(raw):
     """[{i, s, t}] of a legacy todo.md (import only) — i = line index, s = " " | "~" | "x", t = text."""
     out = []
     for i, ln in enumerate(_lines(raw)):
-        m = LINE_RE.match(_body(ln).decode("utf-8", "replace"))
+        m = LINE_RE.fullmatch(_body(ln).decode("utf-8", "replace"))
         if m and m.group(2).strip():
             out.append({"i": i, "s": m.group(1).lower(), "t": m.group(2).strip()})
     return out
@@ -446,7 +446,7 @@ def agent(req):
     if not isinstance(req, dict) or req.get("action") not in ("add", "start", "done", "open", "list"):
         return 400, {"ok": False, "err": "action must be add, start, done, open or list"}
     sid = req.get("sid") if req.get("sid") is not None else ""
-    if not isinstance(sid, str) or not SID_RE.match(sid):
+    if not isinstance(sid, str) or not SID_RE.fullmatch(sid):
         return 400, {"ok": False, "err": "bad sid"}
     action = req["action"]
     has_id = isinstance(req.get("id"), int) and not isinstance(req.get("id"), bool)

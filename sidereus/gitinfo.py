@@ -165,7 +165,7 @@ def _git_state(cwd, ttl=20):
             if lines and lines[0].startswith("##"):
                 m = _AHEAD_RE.search(lines[0])    # no upstream or detached ⇒ no match → 0
                 ahead = m.group(1) if m else "0"
-                b = _BRANCH_RE.match(lines[0])
+                b = _BRANCH_RE.fullmatch(lines[0])
                 b = b.group(1) if b else ""
                 _git_branch_cache[cwd] = "" if b.startswith("HEAD") else b   # "## HEAD (no branch)" = detached
                 lines = lines[1:]

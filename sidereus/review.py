@@ -224,7 +224,7 @@ def review(rows, now=None):
     items, out = None, []                     # loaded lazily: no finished row -> no file read
     for r in rows or ():
         sid = r.get("sid") if isinstance(r, dict) else ""
-        if not sid or not _wk._SID_SAFE.match(sid) or not _finished(r):
+        if not sid or not _wk._SID_SAFE.fullmatch(sid) or not _finished(r):
             continue
         allowed = _roots(r)
         for root, rels in sorted(_owned(sid, now).items()):
@@ -254,7 +254,7 @@ def _row_of(sid):
 
 def _resolve(cwd, sid, now):
     """Validate (cwd, sid) -> (root, head, fs) or an error string. ⚠Both are request input."""
-    if not isinstance(sid, str) or not _wk._SID_SAFE.match(sid):
+    if not isinstance(sid, str) or not _wk._SID_SAFE.fullmatch(sid):
         return "bad sid"
     if not isinstance(cwd, str) or not cwd or "\0" in cwd:
         return "bad cwd"

@@ -49,7 +49,7 @@ def _head_fill(root, t):
         s = (p.stdout or "").strip() if p.returncode == 0 else ""
     except Exception:
         s = ""
-    _HSC_MEMO[root] = (t, s if HSC_HEAD_RE.match(s) else "")
+    _HSC_MEMO[root] = (t, s if HSC_HEAD_RE.fullmatch(s) else "")
 
 
 def _str(v):
@@ -58,7 +58,7 @@ def _str(v):
 
 def _case(c):
     codes = c.get("codes")
-    codes = [x for x in codes if isinstance(x, str) and HSC_CODE_RE.match(x)][:HSC_CODES_MAX] if isinstance(codes, list) else []
+    codes = [x for x in codes if isinstance(x, str) and HSC_CODE_RE.fullmatch(x)][:HSC_CODES_MAX] if isinstance(codes, list) else []
     return {"name": _str(c.get("name")), "guard": c.get("guard") if c.get("guard") in HSC_GUARDS else None,
             "situation": _str(c.get("situation")), "expect": _str(c.get("expect")), "actual": _str(c.get("actual")),
             "pass": c.get("pass") if isinstance(c.get("pass"), bool) else None, "pair": _str(c.get("pair")), "codes": codes}
@@ -82,7 +82,7 @@ def load(root=CODE_DIR, now=None):
     if d is None:
         return {"state": "none", "ts": 0, "head": "", "stale": False, "cmd": HSC_CMD, "cases": []}
     cases = d.get("cases") if isinstance(d.get("cases"), list) else []
-    head = d.get("head") if isinstance(d.get("head"), str) and HSC_HEAD_RE.match(d.get("head")) else ""
+    head = d.get("head") if isinstance(d.get("head"), str) and HSC_HEAD_RE.fullmatch(d.get("head")) else ""
     ts = d.get("ts")
     cur = _head(root) if root else ""
     return {"state": "ok", "ts": ts if isinstance(ts, (int, float)) and not isinstance(ts, bool) else 0, "head": head,

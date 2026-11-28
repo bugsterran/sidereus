@@ -92,7 +92,7 @@ def _sid_path(cwd, sid):
       a normalized path outside every Claude root's projects dir — `../` must not read arbitrary files.
     ★Lookup order: cwd slug → full depth-1 scan (existing convention of `_sid_transcript` `:1090`).
       The timeline may override cwd with `srow.cwd`, so the file may not be under that slug."""
-    if not sid or not _SID_SAFE.match(sid):
+    if not sid or not _SID_SAFE.fullmatch(sid):
         return ""
     cands = [os.path.join(p, _slug(cwd or ""), sid + ".jsonl") for p in claude_roots.projects_dirs(CLAUDE_PROJECTS)]
     hit = _sid_transcript(sid)
@@ -208,13 +208,13 @@ def agent_work(cwd, tid, sid=""):
         _md = _agent_meta(_f[:-len(".jsonl")], ttl=5)
         # ⚠A resumed agent's row tid is the SendMessage tool_use id, not meta toolUseId: also accept the agent id (meta file name).
         #   Strict id pattern + lookup among this session's scanned meta only; the id never becomes a path.
-        _mm = _md.get(tid) or (next((v for v in _md.values() if v.get("_id") == tid), None) if _AID_RE.match(tid or "") else None)
+        _mm = _md.get(tid) or (next((v for v in _md.values() if v.get("_id") == tid), None) if _AID_RE.fullmatch(tid or "") else None)
         if _mm:
             m = _mm
             break
         # ⚠Workflow agents live under subagents/workflows/wf_*/ and their meta has no toolUseId, so _agent_meta skips them.
         #   Match the aid against scanned file names only; the id never becomes a path.
-        if _AID_RE.match(tid or ""):
+        if _AID_RE.fullmatch(tid or ""):
             _wp = next((p for p in wf_agent_files(_f[:-len(".jsonl")])
                         if os.path.basename(p) == "agent-" + tid + ".jsonl"), None)
             if _wp:

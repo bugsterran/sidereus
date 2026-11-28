@@ -85,7 +85,7 @@ def resolve(cmd, plugin_root, roots, home):
     i = 0
     while i < len(toks) and _ENV_ASSIGN.match(toks[i]):
         i += 1
-    while i < len(toks) and (_INTERP.match(os.path.basename(toks[i])) or toks[i].startswith("-")):
+    while i < len(toks) and (_INTERP.fullmatch(os.path.basename(toks[i])) or toks[i].startswith("-")):
         i += 1
     if i >= len(toks):
         return ""
@@ -250,7 +250,7 @@ def judge(path, event):
             elif _is_read(k, read):
                 if k not in HF_NOOP and k != "hookSpecificOutput.hookEventName" or (k == "continue" and v.lower() != "true"):
                     eff = True
-            elif len(k) <= HF_KEY_MAX and all(_KEY_OK.match(x) for x in k.split(".")):
+            elif len(k) <= HF_KEY_MAX and all(_KEY_OK.fullmatch(x) for x in k.split(".")):
                 unread.add(k)
     un = sorted(unread)[:HF_UNREAD_MAX]
     if not un:

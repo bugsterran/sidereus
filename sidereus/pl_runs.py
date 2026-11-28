@@ -105,7 +105,7 @@ def _loopbacks(v):
 
 def _load_doc(sid, now):
     """Raw document of plmark/<sid>.runs.json, or {} (bad sid / missing / stale / unparsable)."""
-    if not sid or not _PLR_SID.match(sid):
+    if not sid or not _PLR_SID.fullmatch(sid):
         return {}
     fp = os.path.join(PLR_DIR, sid + ".runs.json")
     try:
@@ -121,7 +121,7 @@ def _load_doc(sid, now):
 def pl_none(sid):
     """Row `plNone` from plmark/<sid>.none.json (hooks/pl_flow.py): {"cat"} when declared [pl-none:<cat>] with an
     allow-listed cat, {"u": 1} when only the undeclared-edit `nudge` is set, else None. ⚠Reads no other field."""
-    if not sid or not _PLR_SID.match(sid):
+    if not sid or not _PLR_SID.fullmatch(sid):
         return None
     try:
         with open(os.path.join(PLR_DIR, sid + ".none.json"), "rb") as f:

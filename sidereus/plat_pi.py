@@ -112,7 +112,7 @@ def _entry(o, s):
                 s["msgs"][eid] = _tuple(m["usage"], ts, pm or s["model"])
         elif role == "toolResult":
             nm = m.get("toolName")
-            if not old and isinstance(nm, str) and _TOOL.match(nm):
+            if not old and isinstance(nm, str) and _TOOL.fullmatch(nm):
                 s["tools"].append((float(ts), nm))
                 del s["tools"][:-TOOLS_N]
     elif typ in ("usage", "compaction", "branch_summary"):

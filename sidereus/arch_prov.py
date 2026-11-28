@@ -40,7 +40,7 @@ def _num(v):
 
 def _model(m):
     m = _model_label(m) if isinstance(m, str) else ""
-    return m if _MODEL_RE.match(m) and m != "<synthetic>" else ""
+    return m if _MODEL_RE.fullmatch(m) and m != "<synthetic>" else ""
 
 
 def _path(root, commit):
@@ -52,14 +52,14 @@ def _clean(d, vt):
     if not isinstance(d, dict) or d.get("v") != 1 or d.get("plat") not in _PLATS:
         return None
     sid, model, stages = d.get("sid"), d.get("model"), d.get("stages")
-    if not (isinstance(sid, str) and _SID_RE.match(sid) and isinstance(model, str) and _MODEL_RE.match(model)):
+    if not (isinstance(sid, str) and _SID_RE.fullmatch(sid) and isinstance(model, str) and _MODEL_RE.fullmatch(model)):
         return None
     if not isinstance(stages, list) or len(stages) > pl_runs.PLR_STAGES_MAX or abs(_num(d.get("vt")) - vt) > 2:
         return None
     out = []
     for s in stages:
         if not (isinstance(s, dict) and isinstance(s.get("t"), str) and s["t"] and isinstance(s.get("model"), str)
-                and _MODEL_RE.match(s["model"])):
+                and _MODEL_RE.fullmatch(s["model"])):
             return None
         out.append({"t": s["t"][:80], "model": s["model"]})
     return {"v": 1, "plat": d["plat"], "sid": sid, "model": model, "stages": out, "at": _num(d.get("at")),
@@ -213,7 +213,7 @@ def _cc_stages(fp, t0, t1, st, now, main):
     ags = (pl_runs._ag_by_name(sess, now) or {}).get(_PL) or ()
     tried = set()   # ⚠a stage run by an agent with no model line is omitted, never labelled with main's model
     for a in sorted(ags, key=lambda a: a["t0"]):
-        if not (t0 - PROV_SLACK_S <= a["t0"] <= t1 + PROV_SLACK_S) or a["t"] in seen or not _AID_RE.match(a["aid"]):
+        if not (t0 - PROV_SLACK_S <= a["t0"] <= t1 + PROV_SLACK_S) or a["t"] in seen or not _AID_RE.fullmatch(a["aid"]):
             continue
         tried.add(a["t"])
         ms = _cc_models(os.path.join(sess, "subagents", "agent-%s.jsonl" % a["aid"]), head=True)
@@ -274,7 +274,7 @@ def record(root, commit, vt, row, t0, now=None):
         return None
     sid, plat = str(row.get("sid") or ""), row.get("plat") or "cc"
     k = (repo_key(root), commit, vt, sid)
-    if not _SID_RE.match(sid) or plat not in _PLATS or now - _MISS.get(k, -1e18) < PROV_MISS_S:
+    if not _SID_RE.fullmatch(sid) or plat not in _PLATS or now - _MISS.get(k, -1e18) < PROV_MISS_S:
         return None
     runs = sorted(_run_of(sid, vt, now), key=lambda r: r[0])
     r0, r1, st = runs[-1] if runs else (t0, vt, {})
@@ -313,7 +313,7 @@ def _late(root, commit, vt, now, req=None):
         return None
     for fn in names:
         sid = fn[:-len(".runs.json")] if fn.endswith(".runs.json") else ""
-        if _SID_RE.match(sid):
+        if _SID_RE.fullmatch(sid):
             sids.append(sid)
             cands += [(sid,) + r for r in _run_of(sid, vt, now, root, req)]
     if not cands:

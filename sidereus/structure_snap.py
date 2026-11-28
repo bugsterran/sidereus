@@ -209,7 +209,7 @@ def _struct_backups(root):
         except ValueError:
             continue
     for p in glob.glob(os.path.join(bdir, "old-baks", "*.bak-*")):
-        m = _STRUCT_BAK.match(os.path.basename(p))
+        m = _STRUCT_BAK.fullmatch(os.path.basename(p))
         if not m or not _struct_wanted(m.group("orig")):
             continue
         ts = None

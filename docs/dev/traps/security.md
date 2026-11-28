@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- ★**`^...$` with `.match`/`.search` accepts a value ending in "\n"** (2026-11-28, 87 sites in 38 `sidereus/*.py`). `$` also matches before a trailing newline, so `pl_reqs.check` took sid `abcdef12\n` (`bus.RELAY_SID.match`) and `_marker` built `plstop/<sid>\n.json`.
+  - ⇒ every anchored validator uses `.fullmatch` (inline: `re.fullmatch`); pattern text unchanged.
+  - ⚠Validate with `fullmatch`, never `^...$` + `match`/`search`. Guard: `tests/test_anchored_fullmatch.py` (AST scan; allow-list only the `re.M`/`.sub` patterns).
+
 - ★**`grype -q` hides a DB failure** (2026-11-13, grype 0.121.3, `sidereus/sec_sbom.py`). With no usable DB, `-q` exits 1 with empty stdout and stderr, so the run read as «unreadable output», not «DB not available». ⇒ the grype plan runs without `-q` (non-TTY stderr stays empty on success) and `fail_why` matches «failed to load vulnerability db» ⇒ `skipped` `WHY_DB`.
   - ⚠syft logs nothing when Maven Central is unreachable (with or without `-q`): versions just stay `UNKNOWN`. ⇒ `sbom_doc` counts Maven components (purl `pkg:maven/`) with an empty/UNKNOWN version: note `mvn-unresolved` + row `unresolved`, online or offline (`mvn-offline` still comes from the plan).
   - ⚠`SYFT_JAVA_MAX_PARENT_RECURSIVE_DEPTH=0` means unlimited: keep `PARENT_DEPTH` positive. Never run mvn/gradle to resolve versions — they execute the repo's build code.

@@ -264,7 +264,7 @@ def _struct_wanted(rel, exts=STRUCT_EXTS):
             #   (measured 2026-09-22 repo-B `frontend/src/lib/*.ts` 14 files). Spared if the preceding segment is `src`.
             if p in STRUCT_VENDOR_DIRS and not (k and dirs[k - 1] == "src"):
                 return False
-        if any(STRUCT_VENDOR_VER.match(p) for p in parts[:-1]):
+        if any(STRUCT_VENDOR_VER.fullmatch(p) for p in parts[:-1]):
             return False
         if STRUCT_VENDOR_NAME.search(parts[-1]):
             return False

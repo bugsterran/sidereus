@@ -101,7 +101,7 @@ def _proj_dir(sid, fp):
 
 def compacting(sid, fp, act_at, now=None):
     """None, or {"at", "estMs", "n"} while a compaction marker is newer than the last activity and at most CMP_MAX_S old."""
-    if not isinstance(sid, str) or not _SID_RE.match(sid):
+    if not isinstance(sid, str) or not _SID_RE.fullmatch(sid):
         return None
     now = time.time() if now is None else now
     t = _marker_t(sid)

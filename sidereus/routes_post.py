@@ -313,7 +313,7 @@ class _PostRoutes:
         # «To terminal» {sid}: tty/app come from server rows only; the fixed osascript gets the tty as argv (term.py).
         req = self._body_json(512, None)
         sid = req.get("sid") if isinstance(req, dict) else None
-        if not isinstance(sid, str) or not _SID_SAFE.match(sid):
+        if not isinstance(sid, str) or not _SID_SAFE.fullmatch(sid):
             return self._send(400, json.dumps({"ok": False, "how": "error", "err": "bad sid"}),
                               "application/json; charset=utf-8")
         try:

@@ -97,7 +97,7 @@ def check(m, flows):
     calls = [e for e in edges if e.get("kind") == "call"]
     # ⚠Warn only: accessor-named calls are often real (a getter on another module's DTO); never fail on names.
     acc = ["%s>%s" % (e["from"], e["to"]) for e in calls
-           if e.get("evidence") and all(_ACCESSOR.match(_last_seg(x.get("symbol"))) for x in e["evidence"])]
+           if e.get("evidence") and all(_ACCESSOR.fullmatch(_last_seg(x.get("symbol"))) for x in e["evidence"])]
     if acc:
         warn.append(_item("accessor-call", len(acc), len(calls), acc, round(len(acc) / float(len(calls)), 3)))
     if len(m["modules"]) >= QUAL_ISOLATED_MIN:

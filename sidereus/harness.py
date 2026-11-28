@@ -98,7 +98,7 @@ def _script_tok(cmd):
     i = 0
     while i < len(toks) and _ENV_ASSIGN.match(toks[i]):
         i += 1
-    while i < len(toks) and (_INTERP.match(os.path.basename(toks[i])) or toks[i].startswith("-")):
+    while i < len(toks) and (_INTERP.fullmatch(os.path.basename(toks[i])) or toks[i].startswith("-")):
         i += 1
     if i < len(toks):
         return toks[i]
@@ -110,7 +110,7 @@ def cmd_name(cmd):
     t = _script_tok(cmd)
     b = os.path.basename(t.rstrip("/"))[:HN_CMD_MAX]
     # ⚠Inline code (node -e "…", bash -c "…") is a token too: anything not name-like is masked, never shown.
-    if not b or "=" in b or b.startswith("-") or toolinv._SECRET_FLAG.match(b) or not _NAME_LIKE.match(b):
+    if not b or "=" in b or b.startswith("-") or toolinv._SECRET_FLAG.match(b) or not _NAME_LIKE.fullmatch(b):
         return toolinv.MASK if b else ""
     return b
 

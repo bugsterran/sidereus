@@ -41,7 +41,7 @@ def _v_hist(v):
         raise ValueError("compact_history must be a list of [YYYY-MM-DD, int|null] (max %d)" % COMPACT_MAX_ROWS)
     out, last = [], ""
     for row in v:
-        if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not _DATE_RE.match(row[0]):
+        if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not _DATE_RE.fullmatch(row[0]):
             raise ValueError("each row is [YYYY-MM-DD, int|null]")
         try:
             datetime.strptime(row[0], "%Y-%m-%d")
@@ -75,7 +75,7 @@ def _v_name(v):
 
 def _v_features(v):
     if not isinstance(v, dict) or len(v) > 64 or not all(
-            isinstance(k, str) and re.match(r"^[a-z][a-z0-9_]{0,31}$", k) and isinstance(b, bool) for k, b in v.items()):
+            isinstance(k, str) and re.fullmatch(r"^[a-z][a-z0-9_]{0,31}$", k) and isinstance(b, bool) for k, b in v.items()):
         raise ValueError("features must be {id: true|false}")
     return dict(v)
 
@@ -174,7 +174,7 @@ def _v_roots(v):
         if dir_too_wide(row["dir"], HOME_DIR):
             raise ValueError("dir must not be /, the home dir or a parent of it")
         if ent.get("label") is not None:
-            if not isinstance(ent["label"], str) or not _ROOT_LABEL.match(ent["label"]):
+            if not isinstance(ent["label"], str) or not _ROOT_LABEL.fullmatch(ent["label"]):
                 raise ValueError("label must be 1..24 of A-Z a-z 0-9 . _ -")
             row["label"] = ent["label"]
         out.append(row)

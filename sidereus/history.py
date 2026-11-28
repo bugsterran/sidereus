@@ -280,7 +280,7 @@ def _born_end(fp):
 def history_units(sid):
     """Body of `GET /api/history/units?sid=` — the main session and its sub-agents, sorted by start."""
     sid = str(sid or "")
-    if not _SID_SAFE.match(sid):
+    if not _SID_SAFE.fullmatch(sid):
         return {"ok": False, "msg": "Invalid session id"}
     now = time.time()
     with _hist_lock:

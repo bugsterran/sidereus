@@ -155,7 +155,7 @@ def _default_branch(cwd):
         s = ""
     if s.startswith("ref: refs/remotes/origin/"):
         name = s[len("ref: refs/remotes/origin/"):]
-        if name and re.match(r"^[A-Za-z0-9._/-]+$", name) and ".." not in name:
+        if name and re.fullmatch(r"^[A-Za-z0-9._/-]+$", name) and ".." not in name:
             return name if _ref_exists(common, "refs/heads/" + name) else "origin/" + name
     for name in ("main", "master"):
         if _ref_exists(common, "refs/heads/" + name):
@@ -204,18 +204,18 @@ def _rail_base(cwd, run, branch, since, mode="head", upstream=""):
     def start(no_remote=False):
         if since > 0:
             sha = run(["rev-list", "-1", "--before=%d" % int(since), "HEAD", "--"]).strip()
-            if SHA_HEX_RE.match(sha):
+            if SHA_HEX_RE.fullmatch(sha):
                 return sha, "start", branch, no_remote
         return "HEAD", "head", "", no_remote
 
     def mbase(ref, kind):
         sha = run(["merge-base", "HEAD", ref, "--"]).strip()
-        return (sha, kind, ref, False) if SHA_HEX_RE.match(sha) else None
+        return (sha, kind, ref, False) if SHA_HEX_RE.fullmatch(sha) else None
 
     if mode == "start":
         return start()
     if mode == "upstream":   # this branch's own remote only (unpushed work), never the default branch
-        up = upstream if upstream and _REF_NAME_RE.match(upstream) and ".." not in upstream else ""
+        up = upstream if upstream and _REF_NAME_RE.fullmatch(upstream) and ".." not in upstream else ""
         hit = mbase(up, "remote") if up else None
         return hit or start(no_remote=True)
     if mode != "remote":
@@ -226,7 +226,7 @@ def _rail_base(cwd, run, branch, since, mode="head", upstream=""):
         hit = mbase(dflt, "branch")
         if hit:
             return hit
-    remote = upstream if upstream and _REF_NAME_RE.match(upstream) and ".." not in upstream else ""
+    remote = upstream if upstream and _REF_NAME_RE.fullmatch(upstream) and ".." not in upstream else ""
     if not remote and dflt:
         name = dflt.split("origin/", 1)[-1]
         common = _git_common_dir(cwd)

@@ -148,7 +148,7 @@ def recent_sessions(days=7):
         if "/subagents/" in slash(fp) or not fp.endswith(".jsonl") or mt < cut:   # ⚠Windows: `\` separators
             continue
         sid = os.path.basename(fp)[:-6]
-        if not _SID_SAFE.match(sid) or sid in live or sid_alive(sid):
+        if not _SID_SAFE.fullmatch(sid) or sid in live or sid_alive(sid):
             continue
         cand.append((mt, fp, sid, sl, sz, br))
     cand.sort(key=lambda x: -x[0])

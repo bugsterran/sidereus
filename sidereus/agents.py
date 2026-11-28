@@ -341,7 +341,7 @@ _PLM_SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 
 def plm_of(sid, now):
     """{name, title, age} of the main agent's live [pl:] marker for `sid`, or None (missing/stale/bad file)."""
-    if not sid or not _PLM_SID.match(sid):
+    if not sid or not _PLM_SID.fullmatch(sid):
         return None
     try:
         with open(os.path.join(PLM_DIR, sid + ".json"), "rb") as f:

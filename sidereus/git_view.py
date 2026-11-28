@@ -97,7 +97,7 @@ def git_file_diff(cwd, path, scope="all"):
             a = ["diff", base, U, "--", lit]
         elif str(scope).startswith("c:"):
             sha = str(scope)[2:]
-            if not _SHA_RE.match(sha):
+            if not _SHA_RE.fullmatch(sha):
                 return {"ok": False, "msg": "Not a commit hash."}
             # ⚠A renamed file needs -M and both paths in the pathspec, else it expands as a brand-new file.
             frm = next((s["from"] for s in _numstat(run(["show", "-M", sha, "--numstat", "-z", "--format="]).stdout)
@@ -284,7 +284,7 @@ def _base_scope(cwd, scope):
     if not str(scope).startswith("b:"):
         return ""
     sha = str(scope)[2:]
-    if not SHA_HEX_RE.match(sha):
+    if not SHA_HEX_RE.fullmatch(sha):
         return None
     p = _git_run(cwd, ["merge-base", "--is-ancestor", sha, "HEAD"], DIFF_TIMEOUT)
     return sha if p.returncode == 0 else None
@@ -336,7 +336,7 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
         #   (tree, filter and side-by-side all follow — no reason for a new view).
         if scope.startswith("c:"):
             sha = scope[2:]
-            if not _SHA_RE.match(sha):
+            if not _SHA_RE.fullmatch(sha):
                 return {"ok": False, "msg": "Not a commit hash."}
             if run(["cat-file", "-t", sha]).strip() != "commit":
                 return {"ok": False, "msg": "Commit not in this repository ({sha}).", "vars": {"sha": sha[:10]}}
@@ -442,7 +442,7 @@ def git_commit(cwd, sha, path=""):
     if not _branch_ok(cwd):
         return 403, {"ok": False, "err": "not allowed"}
     sha = str(sha or "")
-    if not SHA_HEX_RE.match(sha):
+    if not SHA_HEX_RE.fullmatch(sha):
         return 400, {"ok": False, "err": "sha must be 4-40 hex chars"}
 
     def run(args):
@@ -451,7 +451,7 @@ def git_commit(cwd, sha, path=""):
     try:
         r = run(["rev-parse", "--verify", "--quiet", sha.lower() + "^{commit}"])
         full = r.stdout.strip()
-        if r.returncode != 0 or not re.match(r"^[0-9a-f]{40,64}$", full):
+        if r.returncode != 0 or not re.fullmatch(r"^[0-9a-f]{40,64}$", full):
             return 404, {"ok": False, "err": "no such commit"}
         m = run(["show", "--no-patch", "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%B", full])
         f = m.stdout.split("\x1f", 5)

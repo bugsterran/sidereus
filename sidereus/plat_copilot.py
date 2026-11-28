@@ -88,7 +88,7 @@ def _yaml(p):
         out = {}
         with open(p, encoding="utf-8") as f:
             for ln in f:
-                m = _LINE.match(ln.rstrip("\r\n"))
+                m = _LINE.fullmatch(ln.rstrip("\r\n"))
                 if not m or m.group(1) not in _KEYS:
                     continue
                 v = m.group(2)
@@ -116,7 +116,7 @@ def _locks(d):
         return []
     out = []
     for n in names:
-        m = _LOCK.match(n)
+        m = _LOCK.fullmatch(n)
         if m and config.pid_alive(int(m.group(1))) is True:
             out.append((int(m.group(1)), _mt(os.path.join(d, n))))
     return out
@@ -210,7 +210,7 @@ def _quota_line(ln):
         return None
     out = {}
     for b, v in q.items():
-        if not isinstance(v, dict) or not isinstance(b, str) or not _BUCKET.match(b):
+        if not isinstance(v, dict) or not isinstance(b, str) or not _BUCKET.fullmatch(b):
             continue
         e = {k: v[k] for k in _QNUM if isinstance(v.get(k), (int, float, bool))}
         e["reset"] = _ts(v.get("resetDate")) if isinstance(v.get("resetDate"), str) else 0.0
@@ -263,7 +263,7 @@ def _ev_path(sid):
 
 def usage_msgs(sid):
     """{key: (in, out, cache, 0, ts, model, None)} of one session (the `ext_store._tok_sum` shape), {} if unknown."""
-    if not isinstance(sid, str) or not _SID.match(sid):
+    if not isinstance(sid, str) or not _SID.fullmatch(sid):
         return {}
     e = _refresh(_ev_path(sid))
     if e is None:
@@ -276,7 +276,7 @@ def _recent(since):
     """[(sid, path)] of the newest EV_SCAN_N events.jsonl files modified at or after `since`."""
     base = os.path.join(root(), "session-state")
     try:
-        names = [n for n in os.listdir(base) if _SID.match(n)]
+        names = [n for n in os.listdir(base) if _SID.fullmatch(n)]
     except OSError:
         return []
     ps = [(n, os.path.join(base, n, "events.jsonl")) for n in names]

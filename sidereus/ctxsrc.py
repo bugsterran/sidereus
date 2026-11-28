@@ -212,7 +212,7 @@ def session_context(cwd, sid=""):
     cwd, sid = cwd or "", sid or ""
     if not cwd or not os.path.isabs(cwd) or "\x00" in cwd:
         return 400, {"ok": False, "msg": "cwd required"}
-    if sid and not _SID_SAFE.match(sid):
+    if sid and not _SID_SAFE.fullmatch(sid):
         return 400, {"ok": False, "msg": "bad sid"}
     if not (_allowed_cwds().get(cwd) or _past_row(cwd, sid)) or not os.path.isdir(cwd):
         return 400, {"ok": False, "msg": "Only sessions shown on screen can be opened."}

@@ -117,7 +117,7 @@ def _disk_runs(repos, now):
     out = []
     for mt, fp in sorted(files, reverse=True)[:HF_FILES_MAX]:
         sid = os.path.basename(fp)[:-len(".runs.json")]
-        if now - mt > HF_KEEP_S or not pl_runs._PLR_SID.match(sid):
+        if now - mt > HF_KEEP_S or not pl_runs._PLR_SID.fullmatch(sid):
             continue
         try:
             with open(fp, "rb") as f:
@@ -139,7 +139,7 @@ def _given_runs(runs, now):
     out = []
     for r in runs if isinstance(runs, list) else ():
         sid = r.get("sid") if isinstance(r, dict) else None
-        x = _parse(sid, r.get("name"), r, now) if isinstance(sid, str) and pl_runs._PLR_SID.match(sid) else None
+        x = _parse(sid, r.get("name"), r, now) if isinstance(sid, str) and pl_runs._PLR_SID.fullmatch(sid) else None
         if x:
             out.append(x)
     return out

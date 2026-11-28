@@ -61,14 +61,14 @@ def fn_head(h, decl=False):
     elif name in _NOT_FN or (decl and name.isupper() and not h[:st].strip()):
         return None                            # keywords; an ALLCAPS macro statement in a class body
     pre = h[:st]
-    if not _FN_PRE.match(pre) or set(_ID.findall(pre)) & _PRE_BAD:
+    if not _FN_PRE.fullmatch(pre) or set(_ID.findall(pre)) & _PRE_BAD:
         return None
     z = _close_paren(h, p)
     if z < 0:
         return None
     rest = h[z + 1:]
     init = rest.lstrip()[:1] == ":" and rest.lstrip()[:2] != "::"
-    if not init and not _FN_TAIL.match(rest[:C_HEAD_MAX]):
+    if not init and not _FN_TAIL.fullmatch(rest[:C_HEAD_MAX]):
         return None
     return {"name": name, "owner": segs[-2] if len(segs) > 1 else "", "qual": "::".join(segs[:-2]),
             "params": h[p + 1:z], "ret": pre.strip(), "init": init, "pure": pure}
@@ -94,7 +94,7 @@ def _cls_head(head):
         return None
     m0 = ms[-1]
     pre, rest = h[:m0.start()], h[m0.end():]
-    if not re.match(r"^(?:\s*(?:typedef|enum|export|static|const|inline)\b)*\s*$", pre):
+    if not re.fullmatch(r"^(?:\s*(?:typedef|enum|export|static|const|inline)\b)*\s*$", pre):
         return None
     kw = "enum" if m0.group(1) == "enum" or re.search(r"\benum\s*$", pre) else m0.group(1)
     c = re.search(r"(?<!:):(?!:)", rest)
@@ -120,7 +120,7 @@ def _field(stmt):
         return []
     first = re.sub(r"\[[^\]]*\]|:\s*\d+\s*$", " ", s[0]).strip()
     ids = list(_ID.finditer(first))
-    if len(ids) < 2 or not re.match(r"^[\w\s:<>,*&]*$", first):
+    if len(ids) < 2 or not re.fullmatch(r"^[\w\s:<>,*&]*$", first):
         return []
     ty = first[:ids[-1].start()].strip()
     out = [(ids[-1].group(0), ty)]

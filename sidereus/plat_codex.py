@@ -111,7 +111,7 @@ def _parent_thread(p):
     if isinstance(sub, dict):
         cands.append(sub.get("parent_thread_id"))
         cands.extend(v.get("parent_thread_id") for v in sub.values() if isinstance(v, dict))
-    return next((c for c in cands if isinstance(c, str) and _SID_CH.match(c)), "")
+    return next((c for c in cands if isinstance(c, str) and _SID_CH.fullmatch(c)), "")
 
 
 def read(path):
@@ -289,14 +289,14 @@ def toml_mcp(p):
     for ln in lines:
         s = ln.strip()
         if s.startswith("["):
-            m = _TOML_SEC.match(s)
+            m = _TOML_SEC.fullmatch(s)
             if not m:
                 cur = None
                 continue
             nm = m.group(2) or m.group(3) or m.group(1)
             cur = None if m.group(4) else out.setdefault(nm[:120], {"t": "", "on": True})   # sub-tables (.env) skipped
             continue
-        m = _TOML_KEY.match(s) if cur is not None else None
+        m = _TOML_KEY.fullmatch(s) if cur is not None else None
         if m and m.group(1) == "command":
             cur["t"] = "stdio"
         elif m and m.group(1) == "url" and not cur["t"]:

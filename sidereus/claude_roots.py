@@ -205,7 +205,7 @@ def root_of(path):
 
 def _acct_rec(sid):
     """realpath of the config dir recorded for `sid`; "" when absent, unreadable or oversized."""
-    if not isinstance(sid, str) or not _SID_OK.match(sid):
+    if not isinstance(sid, str) or not _SID_OK.fullmatch(sid):
         return ""
     p = os.path.join(ACCT_DIR, sid)
     try:

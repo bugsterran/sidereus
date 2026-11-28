@@ -32,7 +32,7 @@ _PAIR_CS_PROJ = re.compile(r"^(.+)\.(?:Unit|Integration)?Tests?$")       # .NET 
 def _struct_pair_subject(base):
     """Test file name -> (stem of the code under test, its extension family) or ("", "")."""
     for rx, ext in _PAIR_TEST_DECOR:
-        m = rx.match(base)
+        m = rx.fullmatch(base)
         if m:
             e = ext or ("." + m.group(2))
             return m.group(1), e
@@ -47,7 +47,7 @@ def _struct_pair_proj(rel):
     """`tests/X.Tests/a/b.cs` -> `src/X/a/b.cs` (test project -> source project; a `test(s)` parent -> `src`), or ""."""
     parts = rel.split("/")
     for k, p in enumerate(parts[:-1]):
-        m = _PAIR_CS_PROJ.match(p)
+        m = _PAIR_CS_PROJ.fullmatch(p)
         if m:
             parts[k] = m.group(1)
             if k and parts[k - 1].lower() in ("test", "tests"):
@@ -121,7 +121,7 @@ def _struct_pair_py_code(body):
     for i, t in enumerate(toks):
         if (t.type == tokenize.STRING and 2 <= i < len(toks) - 1 and toks[i - 1].string == "("
                 and toks[i - 2].type == tokenize.NAME and toks[i + 1].string == ")"):
-            m = re.match(r"^[\"']([\w.]+)[\"']$", t.string)
+            m = re.fullmatch(r"^[\"']([\w.]+)[\"']$", t.string)
             if m:
                 loads.append((toks[i - 2].string, m.group(1)))
     for t in reversed(toks):                  # blank from the end so earlier offsets stay valid
