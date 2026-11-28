@@ -1,21 +1,17 @@
 """«Pipelines» schema (split from sidereus/pipeline.py at the 620-line cap): `validate(P, name)` — port of the runner's
-validate block (`.claude/workflows/pipeline.js`) — and `dump(P)` (hand-written file style). Pure: no I/O, no sidereus imports.
+validate block (`.claude/workflows/pipeline.js`) — and `dump(P)` (hand-written file style). Pure: no I/O; imports only pipeline_rules
+(the constants are re-bound, owner pipeline_rules).
 """
 import json
 import re
 
-# ⚠Must equal the runner's recommended STAGE_TITLES (without the «Custom stage N» slots) / MODELS.
+from sidereus.pipeline_rules import EFFORTS, MODELS, RENAMED, AGENT as _AGENT, JS_WS as _JS_WS, NAME as _NAME, is_int as _is_int, ulen as _ulen
+
+# ⚠Must equal the runner's recommended STAGE_TITLES (without the «Custom stage N» slots).
 # Any other title is a custom stage (1-40 chars, needs `task`, at most CUSTOM_MAX — one runner phase slot each).
 STAGE_TITLES = ("설계", "구현", "검증", "리뷰", "재검증", "재현", "원인", "수정", "회귀", "트리아지", "라이브 검증", "AI 설정 점검", "프롬프트 검증")
 SLOT_PREFIX = "사용자 단계"
-# Renamed recommended titles (old -> new): legacy files and runs keep matching. ⚠Same map in hooks/pl_flow.py, the runner and 48c PL_RENAMED.
-RENAMED = {"최종 검증": "재검증"}
 CUSTOM_MAX = 12
-MODELS = ("inherit", "opus", "sonnet", "haiku")
-# Claude Code reasoning effort per stage/default; optional. ⚠Same literal as the runner's EFFORTS (validate block).
-EFFORTS = ("low", "medium", "high", "xhigh", "max")
-_NAME = re.compile(r"[a-z0-9-]{1,40}")      # ⚠fullmatch only: Python `$` also matches before a trailing "\n"
-_AGENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,59}")   # built-in agent types are capitalised (Explore, Plan)
 _SKILL = re.compile(r"[a-z0-9-]{1,60}")
 # Gate command -> evidence mode (scripts/evidence_rec.py rows); first match wins. guards.requireGates needs a match.
 # ⚠Same table in hooks/pl_guard.py and the runner's validate block; tests/test_pl_guard.py pins all three equal.
@@ -32,21 +28,6 @@ def gate_mode(gate):
     if not isinstance(gate, str):
         return None
     return next((m for p, m in GATE_MODES if re.search(p, gate)), None)
-
-
-def _is_int(x, lo, hi):
-    """JS Number.isInteger(x) && lo <= x <= hi (bool excluded, 2.0 counts)."""
-    if isinstance(x, bool) or not isinstance(x, (int, float)):
-        return False
-    return float(x).is_integer() and lo <= x <= hi
-
-
-# ⚠Mirrors the runner's validate block: JS `.length` counts UTF-16 units and `.trim()` strips its own whitespace set.
-_JS_WS = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-
-
-def _ulen(x):
-    return len(x.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def _trim(x):

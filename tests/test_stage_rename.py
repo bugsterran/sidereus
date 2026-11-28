@@ -31,6 +31,7 @@ class Copies(unittest.TestCase):
         want = {OLD: NEW}
         self.assertEqual(sidereus("pipeline_schema").RENAMED, want)
         self.assertEqual(sidereus("pl_runs").RENAMED, want)
+        self.assertEqual(sidereus("pipeline_rules").RENAMED, want)
         self.assertEqual(H.RENAMED, want)
         with open(os.path.join(ROOT, ".claude", "workflows", "pipeline.js"), encoding="utf-8") as f:
             src = f.read()

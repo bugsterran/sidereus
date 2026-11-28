@@ -17,7 +17,7 @@ from sidereus.config import DATA_DIR
 from sidereus.bus import RELAY_SID, _atomic_write
 from sidereus import arch_map, arch_track, gitinfo
 from sidereus.memo import Refresher
-from sidereus.pl_runs import RENAMED   # core copy; pipeline_schema is feature-owned (test_arch feature_couplings)
+from sidereus.pipeline_rules import RENAMED, NAME as _NAME   # ⚠NAME: fullmatch only; pipeline_schema is feature-owned (test_arch feature_couplings)
 
 PLREQ_PATH = os.path.join(DATA_DIR, "plreq.json")   # None = memory only (--demo)
 PLSTOP_DIR = os.path.join(DATA_DIR, "plstop")       # None = no marker writes (--demo)
@@ -41,7 +41,6 @@ RUN_SLACK_S = 60          # a run whose t0 is this far before the request still 
 _ID = re.compile(r"^[0-9A-Za-z]{1,32}$")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _KEY_CTRL = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")   # ⚠a finding key (84l archChkKey) joins its fields with TAB: tab only is allowed
-_NAME = re.compile(r"[a-z0-9-]{1,40}")   # = pipeline_schema._NAME (no cross-feature import); ⚠fullmatch only
 STAGE_MAX = 200           # redcheck: stage title (one line)
 NAMED = ("eval-fix", "redcheck")   # requests that name one pipeline file
 _LOCK = threading.Lock()

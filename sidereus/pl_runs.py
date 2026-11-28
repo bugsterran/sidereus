@@ -14,6 +14,7 @@ import time
 from sidereus.config import DATA_DIR
 from sidereus.memo import BoundedMemo
 from sidereus.redact import redact
+from sidereus.pipeline_rules import RENAMED   # owner pipeline_rules (pipeline_schema is feature-owned: test_arch feature_couplings)
 from sidereus.agents import _agent_meta, _subs_mt
 
 PLR_DIR = os.path.join(DATA_DIR, "plmark")
@@ -42,7 +43,6 @@ PLR_PS_MAX = 6            # = hooks/pl_flow.py PS_MAX
 PLR_OPEN_S = 1800         # open run with no evidence this long and nothing live -> shown ended at its last evidence
 PLR_STALE_S = 600         # cur «run» with no tagged evidence this long -> «hold» idle (busy signal alone cannot keep it lit)
 PLR_TITLE_MAX = 80       # stage title cap = `_PLR_TAG` group 2; ⚠every cut must use it or one stage splits in two
-RENAMED = {"최종 검증": "재검증"}   # = sidereus/pipeline_schema.RENAMED (feature modules stay uncoupled; a test keeps them equal)
 
 
 def _title(t):

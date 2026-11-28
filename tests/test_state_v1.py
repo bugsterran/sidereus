@@ -294,8 +294,6 @@ class StateV1Runs(unittest.TestCase):
 
     def test_def_ok_never_more_lenient_than_schema(self):
         ps = sidereus("pipeline_schema")
-        self.assertEqual((sv.V1_MODELS, sv.V1_EFFORTS, sv.V1_RENAMED, sv._V1_WS, sv._V1_AGENT.pattern),
-                         (ps.MODELS, ps.EFFORTS, ps.RENAMED, ps._JS_WS, ps._AGENT.pattern))
         self.assertEqual(ps.validate(DEF, "change"), [])
         self.assertTrue(sv._def_ok(DEF, "change"))
         for d in _bad_defs():

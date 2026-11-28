@@ -6,7 +6,6 @@ Built straight from `sessions_cached` + `quota` + `_saver_state` + rooms.json �
 """
 import json
 import os
-import re
 import threading
 import time
 
@@ -15,6 +14,7 @@ from sidereus.memo import BoundedMemo
 from sidereus.features import state_off
 from sidereus.bus import _load
 from sidereus.redact import redact_rooms
+from sidereus.pipeline_rules import AGENT, EFFORTS, JS_WS, MODELS, NAME, RENAMED, is_int, ulen
 from sidereus.sessions import sessions_cached
 from sidereus.quota import quota
 from sidereus.saver import _saver_state
@@ -30,12 +30,6 @@ V1_PAST_MAX = 5        # = sidereus/pl_runs.py PLR_PAST_MAX: earlier runs per na
 V1_ROWS_MAX = 8        # = sidereus/pl_runs.py PLR_MAX: head runs per session row
 V1_DEF_MAX = 65536     # bytes of one pipeline definition; larger -> unreadable (verdict unknown)
 V1_DEFS = BoundedMemo(64)   # definition path -> (titles | None, builtin), stamped (st_mtime_ns, st_size)
-_V1_NAME = re.compile(r"[a-z0-9-]{1,40}")
-_V1_AGENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,59}")   # = pipeline_schema._AGENT
-V1_MODELS = ("inherit", "opus", "sonnet", "haiku")          # = pipeline_schema.MODELS
-V1_EFFORTS = ("low", "medium", "high", "xhigh", "max")      # = pipeline_schema.EFFORTS
-V1_RENAMED = {"\ucd5c\uc885 \uac80\uc99d": "\uc7ac\uac80\uc99d"}   # = pipeline_schema.RENAMED (duplicate check renames first)
-_V1_WS = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"   # = pipeline_schema._JS_WS
 _V1_PASS = ("done", "skip")
 
 _S_STR = ("sid", "id", "plat", "project", "cwd", "branch", "model", "state", "kind", "tool")
@@ -88,34 +82,27 @@ def _def_dirs():
     return (CODE_DIR, DATA_DIR)
 
 
-def _ulen(x):
-    return len(x.encode("utf-16-le", "surrogatepass")) // 2   # JS .length, as pipeline_schema counts
-
-
 def _line(x, mx):
-    return isinstance(x, str) and 0 < _ulen(x) <= mx and "\r" not in x and "\n" not in x and bool(x.strip(_V1_WS))
-
-
-def _int_in(x, lo, hi):
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and float(x).is_integer() and lo <= x <= hi
+    """Stricter than pipeline_schema._one_line on purpose: non-empty and not blank after the JS trim."""
+    return isinstance(x, str) and 0 < ulen(x) <= mx and "\r" not in x and "\n" not in x and bool(x.strip(JS_WS))
 
 
 def _def_ok(P, name):
     """Subset of pipeline_schema.validate deciding whether the strip gets titles (pipeline._row adds `stages` only when
     it passes): v, name == stem, title, defaults, 1..20 stages with a unique one-line title and an agent.
-    ⚠Never more lenient on these; the rest (optional stage keys, custom-stage task, guards) is left out —
-    pipeline_schema belongs to the pipeline feature (feature_couplings). tests/test_state_v1.py pins MODELS/EFFORTS."""
-    if not (isinstance(P, dict) and _int_in(P.get("v"), 1, 1) and P.get("name") == name and _line(P.get("title"), 80)):
+    ⚠Never more lenient on these; the rest (optional stage keys, custom-stage task, guards) is left out.
+    Building blocks come from pipeline_rules; never import pipeline_schema — it belongs to the pipeline feature (feature_couplings)."""
+    if not (isinstance(P, dict) and is_int(P.get("v"), 1, 1) and P.get("name") == name and _line(P.get("title"), 80)):
         return False
     D = P.get("defaults") if isinstance(P.get("defaults"), dict) else {}
-    if D.get("model") not in V1_MODELS or ("effort" in D and D["effort"] not in V1_EFFORTS) or not _int_in(D.get("retry"), 0, 3):
+    if D.get("model") not in MODELS or ("effort" in D and D["effort"] not in EFFORTS) or not is_int(D.get("retry"), 0, 3):
         return False
     S = P.get("stages")
     if not (isinstance(S, list) and 0 < len(S) <= 20 and all(isinstance(s, dict) for s in S)):
         return False
     ts = [s.get("title") for s in S]
-    return (all(_line(t, 40) for t in ts) and len({V1_RENAMED.get(t, t) for t in ts}) == len(ts)
-            and all(isinstance(s.get("agent"), str) and _V1_AGENT.fullmatch(s["agent"]) for s in S))
+    return (all(_line(t, 40) for t in ts) and len({RENAMED.get(t, t) for t in ts}) == len(ts)
+            and all(isinstance(s.get("agent"), str) and AGENT.fullmatch(s["agent"]) for s in S))
 
 
 def _read_def_bytes(fp):
@@ -158,7 +145,7 @@ def _def_at(d, name):
 def _titles(proj, name, hints, memo):
     """Stage titles of pipeline `name` or None (unknown). Order: proj, then a builtin in _def_dirs(), then the hints;
     the first file that exists decides (invalid -> None), like /api/pipelines local -> builtin owner -> run hints."""
-    if not (isinstance(name, str) and _V1_NAME.fullmatch(name)):
+    if not (isinstance(name, str) and NAME.fullmatch(name)):
         return None
     key = (proj, name, tuple(hints))
     if key in memo:
