@@ -542,6 +542,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠pl_outcome never imports `pipeline`/`pipeline_schema` (STAGE3 order): the budget arrives as a plain int from `pl_eval_view`. No budget = no `bud` key, so the panel shows no budget text. `tests/test_pl_budget.py`.
 
 ## A schema constant a core module needs (`sidereus/pipeline_rules.py`)
-- Cause: core modules (`pl_runs`, `pl_reqs`, `state_v1`) may not import the feature-owned `pipeline_schema` (test_arch feature_couplings), so each kept its own copy of `RENAMED`/`NAME`/`MODELS`/... and only value-equality tests kept them in step.
+- Cause: core modules (`pl_runs`, `pl_reqs`, `state_v1`, `pl_outcome`, `harness_cost`, `harness_flow`) may not import the feature-owned `pipeline_schema` (test_arch feature_couplings), so each kept its own copy of `RENAMED`/`NAME`/`MODELS`/... and only value-equality tests kept them in step.
 - ⇒ `pipeline_rules` (no sidereus imports, in no feature manifest) owns them; `pipeline_schema` and the core modules import the same objects. `tests/test_pipeline_rules.py` pins identity.
-- ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/pl_flow.py`, the runner and 48c (outside the sidereus package).
+- ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/pl_flow.py`, the runner and 48c (outside the sidereus package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `sidereus/`.
+- ⚠Check a run name with `NAME.fullmatch`, never `re.match(r"^...$")`: `$` also matches before a trailing "\n", so `pl_runs.pl_runs_of` and `harness_flow._parse` accepted a run keyed `"ok\n"`. `test_trailing_newline_name_refused`.

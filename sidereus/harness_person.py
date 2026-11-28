@@ -20,7 +20,6 @@ PS_PATH_MAX = 200
 PS_CACHE_MAX = 32
 PS_GIT_TIMEOUT = 3
 PS_GIT_WAIT = 0.5
-PS_NAME = re.compile(r"[a-z0-9-]{1,40}")
 PS_HEX = re.compile(r"[0-9a-f]{4,40}")
 _PS_CACHE = {}            # (key, HEAD, newest end, pipes) -> person() · ("head", repo) -> (at, HEAD)
 _now = time.time

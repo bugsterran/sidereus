@@ -10,17 +10,16 @@ Gate time = passes of stages whose `gate` key is set in the pipeline file; hook 
 """
 import json
 import os
-import re
 import time
 
-from sidereus import harness_flow, otel_hooks, pl_reqs, pl_runs
+from sidereus import harness_flow, otel_hooks, pipeline_rules, pl_reqs, pl_runs
 from sidereus.timefmt import ymd
 
 HC_WIN_S = 1800            # a signal this soon after a block overrides it
 HC_EV_MAX = 30             # evidence rows per list
 HC_POLICY_MAX = 4096       # bytes read from _policy.json
 HC_PIPE_MAX = 262144       # bytes read from a pipeline file
-_HC_NAME = re.compile(r"[a-z0-9-]{1,40}")
+_HC_NAME = pipeline_rules.NAME
 _now = time.time
 
 

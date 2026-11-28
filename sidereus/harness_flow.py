@@ -13,7 +13,7 @@ import re
 import subprocess
 import time
 
-from sidereus import gitinfo, pl_runs
+from sidereus import gitinfo, pipeline_rules, pl_runs
 from sidereus.config import DATA_DIR
 
 HF_DIR = os.path.join(DATA_DIR, "plmark")
@@ -68,7 +68,7 @@ def _repos(proj):
 
 
 def _parse(sid, name, r, now):
-    if not (isinstance(name, str) and re.match(r"^[a-z0-9-]{1,40}$", name) and isinstance(r, dict)):
+    if not (isinstance(name, str) and pipeline_rules.NAME.fullmatch(name) and isinstance(r, dict)):
         return None
     t1 = pl_runs._num(r.get("t1"))
     if not t1 or now - t1 > HF_KEEP_S:

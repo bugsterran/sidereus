@@ -55,6 +55,26 @@ class Identity(unittest.TestCase):
         sv = sidereus("state_v1")
         for n in ("AGENT", "EFFORTS", "JS_WS", "MODELS", "NAME", "RENAMED", "is_int", "ulen"):
             self.assertIs(getattr(sv, n), getattr(R, n), n)
+        self.assertIs(sidereus("pl_outcome").OC_NAME, R.NAME)
+        self.assertIs(sidereus("harness_cost")._HC_NAME, R.NAME)
+
+    def test_no_name_copy(self):
+        # A second literal of the pipeline-name pattern drifts silently, and the `^...$` + re.match form also
+        # accepts a trailing "\n"; use pipeline_rules.NAME.fullmatch. pl_eval SEED_ID is a seed id, not a name.
+        bad, allow = {"[a-z0-9-]{1,40}", "^[a-z0-9-]{1,40}$"}, {"pipeline_rules.py", "pl_eval.py"}
+        hits = []
+        for fp in sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py"))):
+            if os.path.basename(fp) in allow:
+                continue
+            with open(fp, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            hits += ["%s:%d" % (os.path.basename(fp), n.lineno) for n in ast.walk(tree)
+                     if isinstance(n, ast.Constant) and n.value in bad]
+        self.assertEqual(hits, [])
+
+    def test_trailing_newline_name_refused(self):
+        self.assertEqual(sidereus("pl_runs").pl_runs_of("s", 0, _raw={"ok\n": {"t1": 1}}), [])
+        self.assertIsNone(sidereus("harness_flow")._parse("s", "ok\n", {"t1": 1}, 1))
 
 
 class Purity(unittest.TestCase):

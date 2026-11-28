@@ -14,7 +14,7 @@ import time
 from sidereus.config import DATA_DIR
 from sidereus.memo import BoundedMemo
 from sidereus.redact import redact
-from sidereus.pipeline_rules import RENAMED   # owner pipeline_rules (pipeline_schema is feature-owned: test_arch feature_couplings)
+from sidereus.pipeline_rules import NAME, RENAMED   # owner pipeline_rules (pipeline_schema is feature-owned: test_arch feature_couplings)
 from sidereus.agents import _agent_meta, _subs_mt
 
 PLR_DIR = os.path.join(DATA_DIR, "plmark")
@@ -198,7 +198,7 @@ def pl_runs_of(sid, now, _raw=None):
     runs = _load(sid, now) if _raw is None else _raw
     out = []
     for name, r in runs.items():
-        if not (isinstance(name, str) and re.match(r"^[a-z0-9-]{1,40}$", name) and isinstance(r, dict)):
+        if not (isinstance(name, str) and NAME.fullmatch(name) and isinstance(r, dict)):
             continue
         t1 = _num(r.get("t1"))
         # ⚠A far-future t1 (corrupt or hand-edited ledger) would never age out and stay «working» forever.
