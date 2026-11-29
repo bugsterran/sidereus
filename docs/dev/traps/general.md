@@ -106,3 +106,6 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Do not add a probe command to an allow-list to make a test pass — fake it in that test.
 - ⚠**A key added to one session-row producer passed `--fast`** — `--fast` ran no unit tests, so a key added to rollout rows only (90d92de5) broke `test_ext_rollout`/`test_demo_data` under `--full` after the commit.
   - ⇒ `scripts/check.sh` step `rows` runs those two key-set tests in every mode (~0.3 s). ⚠Keep it to key-set tests; heavier tests belong in `--full`.
+- ★**The Orbit suite ran nowhere** (2026-11-29, 39 tests in `plugins/orbit/tests`). `tests/run_parallel.py`, `tests/run.sh` and CI collect `tests/test_*.py` only.
+  - ⇒ `tests/test_orbit_suite.py` loads each Orbit test file and re-exports its classes (`Orbit*`), skipped on Windows (Orbit is bash/zsh only); `test_suite_is_collected` fails if fewer than 2 classes are found.
+  - ⚠A test folder outside `tests/` needs such a wrapper, or it never runs.
