@@ -25,7 +25,7 @@ def main():
             return
         sid = ev.get("session_id")
         name = ev.get("hook_event_name") or ""
-        if not isinstance(sid, str) or not SID.match(sid) or name not in ("PreCompact", "PostCompact"):
+        if not isinstance(sid, str) or not SID.fullmatch(sid) or name not in ("PreCompact", "PostCompact"):
             return
         path = os.path.join(MARK_DIR, sid + ".json")
         if name == "PostCompact":

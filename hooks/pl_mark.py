@@ -185,7 +185,7 @@ def session_dirs(ev, every=False):
     """[cwd] + other project roots with pipelines this session works in (cached DIRS_TTL s per session).
     No transcript = [cwd] alone (the old behaviour). `every` = scan even when the cwd has pipelines (pl_flow picks by fit)."""
     cwd, sid, tp = ev.get("cwd"), ev.get("session_id"), ev.get("transcript_path")
-    if not (isinstance(tp, str) and os.path.isabs(tp) and isinstance(sid, str) and SID.match(sid)) or (not every and _has_pl(cwd)):
+    if not (isinstance(tp, str) and os.path.isabs(tp) and isinstance(sid, str) and SID.fullmatch(sid)) or (not every and _has_pl(cwd)):
         return [cwd]   # ⚠a cwd with its own pipelines never borrows another project's
     path = os.path.join(DIRS_DIR, sid + ".dirs")
     dirs = None
@@ -380,7 +380,7 @@ def main(argv=None):
     if plat != "cc":
         ev = norm_ev(ev, plat)
         sid = ev.get("session_id") if isinstance(ev, dict) else None
-        if isinstance(sid, str) and SID.match(sid) and ev.get("tool_name") in SHELL:
+        if isinstance(sid, str) and SID.fullmatch(sid) and ev.get("tool_name") in SHELL:
             shell_mark(ev, sid, plat)
         return
     # ⚠A tagged Agent/Task/SendMessage only CLEARS main's mark: dispatching means main hands off and waits,
@@ -390,7 +390,7 @@ def main(argv=None):
     if not field:
         return
     sid = ev.get("session_id")
-    if not isinstance(sid, str) or not SID.match(sid):
+    if not isinstance(sid, str) or not SID.fullmatch(sid):
         return
     ti = ev.get("tool_input") or {}
     desc = ti.get(field) if isinstance(ti, dict) else None

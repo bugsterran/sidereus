@@ -51,7 +51,7 @@ def read_steps(path):
         return out
     for ln in lines:
         p = ln.split('\t')
-        if len(p) != 5 or not _NAME.match(p[0]):
+        if len(p) != 5 or not _NAME.fullmatch(p[0]):
             continue
         nums = [_int(x) for x in p[1:]]
         if any(x is None for x in nums):
@@ -75,7 +75,7 @@ def read_screen(path):
         if not isinstance(x, dict):
             continue
         w, d, lang = _int(x.get('w')), _int(x.get('diff')), x.get('lang')
-        if w is None or d is None or not isinstance(lang, str) or not _LANG.match(lang):
+        if w is None or d is None or not isinstance(lang, str) or not _LANG.fullmatch(lang):
             continue
         out.append({'w': w, 'lang': lang, 'ok': x.get('ok') is True, 'diff': d})
     return out
@@ -91,7 +91,7 @@ def build(argv, ts):
         return None
     rec = {'v': 1, 'kind': 'check', 'ts': int(ts), 'mode': mode,
            'repo': os.path.realpath(repo) if repo else '',
-           'head': head if _HEAD.match(head or '') else '',
+           'head': head if _HEAD.fullmatch(head or '') else '',
            'dirty': dirty == '1', 'rc': rc, 'steps': read_steps(steps)}
     if len(argv) == 8:
         sc = read_screen(argv[7])

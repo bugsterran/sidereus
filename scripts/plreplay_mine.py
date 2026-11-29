@@ -117,7 +117,7 @@ class Miner(object):
         title = title.strip()
         title = title if title in self.titles else "x"
         if kind == "-model":
-            extra = extra if re.match(r"^[A-Za-z0-9._-]{1,40}$", extra) else "x"
+            extra = extra if re.fullmatch(r"^[A-Za-z0-9._-]{1,40}$", extra) else "x"
             return "[pl-model:%s/%s=%s]" % (nm, title, extra)
         tail = "|fail" if extra == "fail" else ""
         return "[pl%s:%s/%s%s]" % (kind, nm, title, tail)
@@ -263,7 +263,7 @@ def main(argv=None):
     ap.add_argument("--name", default="pipe")
     ap.add_argument("-o", "--out")
     a = ap.parse_args(argv)
-    if not re.match(r"^[a-z0-9-]{1,40}$", a.name):
+    if not re.fullmatch(r"^[a-z0-9-]{1,40}$", a.name):
         ap.error("--name must match [a-z0-9-]{1,40}")
     out = json.dumps(mine(a.session, a.pipeline, a.subagents, a.name), ensure_ascii=False, indent=1)
     if a.out:

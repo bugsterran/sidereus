@@ -1,9 +1,10 @@
 """Anchored validators use fullmatch: `^...$` with match/search also accepts a value ending in "\\n".
 
 `$` matches before a trailing newline, so `RELAY_SID.match("abcdef12\\n")` passed and pl_reqs built `plstop/<sid>\\n.json`.
-The guard walks sidereus/*.py; the behaviour tests feed a trailing newline to the validators that guard paths or ids.
+The guard walks sidereus/*.py and the hook/script folders; the behaviour tests feed a trailing newline to the validators that guard paths or ids.
 """
 import ast
+import importlib.util
 import os
 import shutil
 import tempfile
@@ -14,7 +15,9 @@ from tests._load import ROOT, sidereus
 
 SRC = os.path.join(ROOT, "sidereus")
 # Not validators: findall with re.M, or used through .sub only.
-ALLOW = {("commit_link", "_OUT_RE"), ("transcript", "_LABEL_WRAP"), ("usage_index", "_MODEL_WRAP")}
+ALLOW = {("commit_link", "_OUT_RE"), ("transcript", "_LABEL_WRAP"), ("usage_index", "_MODEL_WRAP"),
+         # leakscan: a match flags a possible secret; staying lenient flags more, which is the safe side.
+         ("leakscan", "_OPAQUE")}
 NL_SID = "abcdef12\n"
 
 
@@ -43,8 +46,11 @@ def _anchored_compile(node):
     return _re_call(node, ("compile",)) and _anchored(node.args[0], _flags(node, 1))
 
 
-def scan(trees):
-    """file:line hits — an anchored pattern applied with .match/.search (named, imported, module.attr or loop var)."""
+def scan(trees, aliases=None):
+    """file:line hits — an anchored pattern applied with .match/.search (named, imported, module.attr or loop var).
+
+    aliases: {name: module} for module objects passed around as parameters (pl_guard gets pl_flow as `flow`).
+    """
     compiled, boxes = {}, {}
     for mod, tree in trees.items():
         d, b = compiled.setdefault(mod, {}), boxes.setdefault(mod, set())
@@ -59,7 +65,7 @@ def scan(trees):
                 b.update(names)   # a tuple/list of patterns iterated later
     hits = []
     for mod, tree in trees.items():
-        names, mods, loopvars = {}, {}, {}
+        names, mods, loopvars = {}, dict(aliases or {}), {}
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] == "sidereus":
                 for a in node.names:
@@ -114,6 +120,20 @@ class Guard(unittest.TestCase):
                 with open(os.path.join(SRC, fn), encoding="utf-8") as f:
                     files[fn[:-3]] = f.read()
         hits = scan(_trees(files))
+        self.assertEqual(hits, [], "anchored ^...$ applied with match/search; use fullmatch:\n" + "\n".join(hits))
+
+    def test_no_anchored_match_in_hooks_and_scripts(self):
+        # Hook stdin session ids become MARK_DIR/<sid>.json paths, same hole as the sidereus/ validators.
+        # plugin/hooks/ is built from hooks/ by scripts/build_plugin.py, so the source folder covers it.
+        hits = []
+        for sub in ("hooks", "scripts", "ext-hooks"):
+            d = os.path.join(ROOT, sub)
+            files = {}
+            for fn in sorted(os.listdir(d)):
+                if fn.endswith(".py"):
+                    with open(os.path.join(d, fn), encoding="utf-8") as f:
+                        files[fn[:-3]] = f.read()
+            hits += ["%s/%s" % (sub, h) for h in scan(_trees(files), {"flow": "pl_flow"})]
         self.assertEqual(hits, [], "anchored ^...$ applied with match/search; use fullmatch:\n" + "\n".join(hits))
 
     def test_guard_catches_each_shape(self):
@@ -183,6 +203,14 @@ class TrailingNewline(unittest.TestCase):
         self.patch(gv, "_branch_ok", lambda cwd: True)
         self.patch(gv, "_git_run", lambda *a, **k: self.fail("git must not run"))
         self.assertEqual(gv.git_commit(self.tmp, "abc1234\n"), (400, {"ok": False, "err": "sha must be 4-40 hex chars"}))
+
+    def test_hook_start_path_refuses_tool_use_id(self):
+        spec = importlib.util.spec_from_file_location("ev_hook_nl", os.path.join(ROOT, "hooks", "ev_hook.py"))
+        ev = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ev)
+        self.patch(ev, "START_DIR", self.tmp)
+        self.assertEqual(ev._start_path("toolu_01\n"), "")
+        self.assertEqual(ev._start_path("toolu_01"), os.path.join(self.tmp, "toolu_01"))
 
 
 if __name__ == "__main__":

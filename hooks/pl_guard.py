@@ -223,7 +223,7 @@ def _stop_of(flow, sid, name):
     if not isinstance(at, (int, float)) or isinstance(at, bool):
         return None
     of = e.get("of")
-    return float(at), (of if isinstance(of, str) and _STOP_ID.match(of) else "-")
+    return float(at), (of if isinstance(of, str) and _STOP_ID.fullmatch(of) else "-")
 
 
 def _stop_active(flow, path, sid, name, now):
@@ -282,7 +282,7 @@ def _skip_stops(plat, ev, flow):
         return None
     sid, ti = ev.get("session_id"), ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
     desc = ti.get("description") if isinstance(ti.get("description"), str) else ""
-    if "[pl-skip:" not in desc or not (isinstance(sid, str) and flow.SID.match(sid)):
+    if "[pl-skip:" not in desc or not (isinstance(sid, str) and flow.SID.fullmatch(sid)):
         return None
     path, now, out = os.path.join(flow.MARK_DIR, sid + ".runs.json"), flow._now(), []
     for name in dict.fromkeys(m.group(1) for m in flow.SKIP_TAG.finditer(desc)):
@@ -298,7 +298,7 @@ def check(plat, ev, flow, hit=None):
     if plat != "cc" or ev.get("hook_event_name") != "PreToolUse":
         return None
     sid, cwd, tool = ev.get("session_id"), ev.get("cwd"), ev.get("tool_name")
-    if not (isinstance(sid, str) and flow.SID.match(sid) and isinstance(cwd, str) and os.path.isabs(cwd)):
+    if not (isinstance(sid, str) and flow.SID.fullmatch(sid) and isinstance(cwd, str) and os.path.isabs(cwd)):
         return None
     ti = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
     path = os.path.join(flow.MARK_DIR, sid + ".runs.json")
@@ -323,7 +323,7 @@ def _post_tag(plat, ev, flow):
     ti = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
     desc = ti.get(flow.FIELD[ev["tool_name"]])
     m = flow.TAG.search(desc) if isinstance(desc, str) else None
-    return (sid, m.group(1)) if m and isinstance(sid, str) and flow.SID.match(sid) else None
+    return (sid, m.group(1)) if m and isinstance(sid, str) and flow.SID.fullmatch(sid) else None
 
 
 def _post_budget(plat, ev, flow):

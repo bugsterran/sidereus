@@ -238,7 +238,7 @@ def _platform(argv):
 
 def record_acct(event, sid):
     """SessionStart: write ACCT_DIR/<sid> = this session's Claude config dir; prune old records. Errors are silent."""
-    if event != "SessionStart" or not isinstance(sid, str) or not _SID_RE.match(sid):
+    if event != "SessionStart" or not isinstance(sid, str) or not _SID_RE.fullmatch(sid):
         return
     try:
         cfg = os.path.abspath(os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude"))
@@ -304,7 +304,7 @@ def record_clear(event, source, sid):
     """SessionStart: SESSPID_DIR/<pid> = sid; on source "clear" append the pid's previous sid -> new sid. Errors are silent.
 
     ⚠`claude agents` keeps listing the pre-/clear sid; this pid record is the only link between the two."""
-    if event != "SessionStart" or not isinstance(sid, str) or not _SID_RE.match(sid):
+    if event != "SessionStart" or not isinstance(sid, str) or not _SID_RE.fullmatch(sid):
         return
     try:
         pid = int(_claude_pid())
@@ -318,7 +318,7 @@ def record_clear(event, source, sid):
                     old = f.read().strip()
             except OSError:
                 old = ""
-            if _SID_RE.match(old) and old != sid:
+            if _SID_RE.fullmatch(old) and old != sid:
                 line = json.dumps({"at": int(time.time()), "pid": str(pid), "old": old, "new": sid}) + "\n"
                 with open(CLEAR_FILE, "a", encoding="utf-8") as f:
                     f.write(line)

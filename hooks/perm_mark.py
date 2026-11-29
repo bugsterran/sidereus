@@ -58,12 +58,12 @@ def main():
     try:
         ev = json.loads(sys.stdin.read() or "{}")
         sid = ev.get("session_id") if isinstance(ev, dict) else None
-        if not isinstance(sid, str) or not SID.match(sid) or not _is_prompt(ev):
+        if not isinstance(sid, str) or not SID.fullmatch(sid) or not _is_prompt(ev):
             return
         os.makedirs(MARK_DIR, exist_ok=True)
         now = time.time()
         aid = ev.get("agent_id")
-        aid = aid if isinstance(aid, str) and AID.match(aid) else ""
+        aid = aid if isinstance(aid, str) and AID.fullmatch(aid) else ""
         # ⚠A subagent's event carries the parent's session_id plus agent_id: its own file, so a later main prompt cannot overwrite it.
         path = os.path.join(MARK_DIR, sid + ("." + aid if aid else "") + ".json")
         kind = _kind(ev)

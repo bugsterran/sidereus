@@ -233,7 +233,7 @@ def session_dirs(ev, every=False):
     """[cwd] + other project roots with pipelines this session works in (cached DIRS_TTL s per session).
     No transcript = [cwd] alone (the old behaviour). `every` = scan even when the cwd has pipelines (pl_flow picks by fit)."""
     cwd, sid, tp = ev.get("cwd"), ev.get("session_id"), ev.get("transcript_path")
-    if not (isinstance(tp, str) and os.path.isabs(tp) and isinstance(sid, str) and SID.match(sid)) or (not every and _has_pl(cwd)):
+    if not (isinstance(tp, str) and os.path.isabs(tp) and isinstance(sid, str) and SID.fullmatch(sid)) or (not every and _has_pl(cwd)):
         return [cwd]   # ⚠a cwd with its own pipelines never borrows another project's
     path = os.path.join(DIRS_DIR, sid + ".dirs")
     dirs = None
@@ -290,9 +290,9 @@ def _why(ev, code):
     ⚠Metadata only (sid from the payload, never tool input); must never raise."""
     try:
         sid = ev.get("session_id") if isinstance(ev, dict) else None
-        if not isinstance(sid, str) or not SID.match(sid):
+        if not isinstance(sid, str) or not SID.fullmatch(sid):
             return
-        w = [x if isinstance(x, str) and _WORD.match(x) else "-" for x in (ev.get("hook_event_name"), ev.get("tool_name"), code)]
+        w = [x if isinstance(x, str) and _WORD.fullmatch(x) else "-" for x in (ev.get("hook_event_name"), ev.get("tool_name"), code)]
         if not os.path.isdir(MARK_DIR):   # a silent exit never creates the data dir
             return
         p = os.path.join(MARK_DIR, sid + ".why")
@@ -2018,7 +2018,7 @@ def _fix_reviewed(sid, at):
     """True when recipient session `sid` has a security-fix run (current or in "past") started at/after `at` whose
     review stage is done. ⚠pl_reqs stamps `closed` only while a viewer tab polls, so the hook cannot wait for it."""
     try:
-        if not (isinstance(sid, str) and SID.match(sid)):
+        if not (isinstance(sid, str) and SID.fullmatch(sid)):
             return False
         d = _load(os.path.join(MARK_DIR, sid + ".runs.json"))
         past = d.get("past") if isinstance(d.get("past"), dict) else {}
@@ -2153,7 +2153,7 @@ def _none_clear(ev, now):
         sid, ti = ev.get("session_id"), ev.get("tool_input")
         desc = ti.get(FIELD.get(ev.get("tool_name"), "description")) if isinstance(ti, dict) else None
         cmd = _shell_cmd(ti) or ""
-        if ev.get("hook_event_name") not in ("PreToolUse", "BeforeTool") or not (isinstance(sid, str) and SID.match(sid)) \
+        if ev.get("hook_event_name") not in ("PreToolUse", "BeforeTool") or not (isinstance(sid, str) and SID.fullmatch(sid)) \
                 or not (TAG.search(desc if isinstance(desc, str) else "") or mark_match(cmd)):
             return
         p = os.path.join(MARK_DIR, sid + ".none.json")
@@ -2174,7 +2174,7 @@ def _none_pre(plat, ev):
     """cc main-session Pre: `[pl-none:]` declaration, then the first-edit / commit gate. True when denied; fail-open."""
     try:
         sid, tool, ti = ev.get("session_id"), ev.get("tool_name"), ev.get("tool_input")
-        if plat != "cc" or ev.get("hook_event_name") != "PreToolUse" or not (isinstance(sid, str) and SID.match(sid)) \
+        if plat != "cc" or ev.get("hook_event_name") != "PreToolUse" or not (isinstance(sid, str) and SID.fullmatch(sid)) \
                 or not (isinstance(ev.get("cwd"), str) and os.path.isabs(ev["cwd"])):
             return False
         desc = ti.get("description") if tool == "Bash" and isinstance(ti, dict) else None
@@ -2297,7 +2297,7 @@ def _commit_close(ev, now):
         sub = bool(ev.get("agent_id"))
         sid, cwd, cmd = ev.get("session_id"), ev.get("cwd"), _shell_cmd(ev.get("tool_input"))
         m = _commit_m(cmd)
-        if not m or not (isinstance(sid, str) and SID.match(sid) and isinstance(cwd, str) and os.path.isabs(cwd)):
+        if not m or not (isinstance(sid, str) and SID.fullmatch(sid) and isinstance(cwd, str) and os.path.isabs(cwd)):
             return
         # ⚠The commit's own tag picks the runs it may close: `[pl:-]` = work outside every run, `[pl:<name>/...]` = that
         #   run only. A pipeline whose file lives in this repo but drives another one (arch-map) was closed mid-run by an
@@ -2382,7 +2382,7 @@ def bash_denied(ev, desc, mark_dir):
         m = TAG.search(desc or "")
         sid, cwd = ev.get("session_id"), ev.get("cwd")
         # ⚠"[pl-" declarations are applied by _declare in the same Pre; their outcome is not simulated here
-        if not m or "[pl-" in desc or not (isinstance(sid, str) and SID.match(sid)) \
+        if not m or "[pl-" in desc or not (isinstance(sid, str) and SID.fullmatch(sid)) \
                 or not (isinstance(cwd, str) and os.path.isabs(cwd)):
             return False
         name, title = m.group(1), _ren(m.group(2).strip())
@@ -2412,7 +2412,7 @@ def _flow_pi(plat, ev):
     sid, cwd, tool = ev.get("session_id"), ev.get("cwd"), ev.get("tool_name")
     line = (_shell_cmd(ev.get("tool_input")) or "").split("\n", 1)[0] if tool in SHELL else ""
     if plat != "pi" or EVENT.get(ev.get("hook_event_name"), ev.get("hook_event_name")) != "PreToolUse" \
-            or not DECL_MARK.match(line) or not (isinstance(sid, str) and SID.match(sid)) \
+            or not DECL_MARK.match(line) or not (isinstance(sid, str) and SID.fullmatch(sid)) \
             or not (isinstance(cwd, str) and os.path.isabs(cwd)):
         return _flow(plat, ev)
     # ⚠first line only, [pl-end:] stripped: an end is the shell marker's job
@@ -2423,7 +2423,7 @@ def _flow_pi(plat, ev):
 def _flow(plat, ev):
     event, tool = ev.get("hook_event_name"), ev.get("tool_name")
     sid, cwd = ev.get("session_id"), ev.get("cwd")
-    if not isinstance(sid, str) or not SID.match(sid) or not (isinstance(cwd, str) and os.path.isabs(cwd)):
+    if not isinstance(sid, str) or not SID.fullmatch(sid) or not (isinstance(cwd, str) and os.path.isabs(cwd)):
         return
     shell = ""   # "" = cc tag · "start" · "end" · "fail" (shell marker)
     if plat == "cc":

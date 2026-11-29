@@ -121,7 +121,7 @@ def gates(repo):
     out = set()
     d = os.path.join(repo, ".claude", "pipelines")
     try:
-        names = [n for n in os.listdir(d) if _PLNAME.match(n)]
+        names = [n for n in os.listdir(d) if _PLNAME.fullmatch(n)]
     except OSError:
         return out
     for n in names:
@@ -193,7 +193,7 @@ def head_of(repo):
                         if len(p) == 2 and p[1] == ref:
                             h = p[0]
                             break
-        return h[:7] if re.match(r"^[0-9a-f]{40,64}$", h) else ""
+        return h[:7] if re.fullmatch(r"^[0-9a-f]{40,64}$", h) else ""
     except OSError:
         return ""
 
@@ -216,7 +216,7 @@ def git_status(repo):
 
 
 def _start_path(tuid):
-    return os.path.join(START_DIR, tuid) if isinstance(tuid, str) and _TUID.match(tuid) else ""
+    return os.path.join(START_DIR, tuid) if isinstance(tuid, str) and _TUID.fullmatch(tuid) else ""
 
 
 def _sweep(now):

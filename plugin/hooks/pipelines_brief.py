@@ -146,7 +146,7 @@ def session_dirs(ev, every=False):
     """[cwd] + other project roots with pipelines this session works in (cached DIRS_TTL s per session).
     No transcript = [cwd] alone (the old behaviour). `every` = scan even when the cwd has pipelines (pl_flow picks by fit)."""
     cwd, sid, tp = ev.get("cwd"), ev.get("session_id"), ev.get("transcript_path")
-    if not (isinstance(tp, str) and os.path.isabs(tp) and isinstance(sid, str) and SID.match(sid)) or (not every and _has_pl(cwd)):
+    if not (isinstance(tp, str) and os.path.isabs(tp) and isinstance(sid, str) and SID.fullmatch(sid)) or (not every and _has_pl(cwd)):
         return [cwd]   # ⚠a cwd with its own pipelines never borrows another project's
     path = os.path.join(DIRS_DIR, sid + ".dirs")
     dirs = None
@@ -192,7 +192,7 @@ def _todo_line(cwd):
             ft = json.load(f).get("features") or {}
         # ⚠same check as sidereus/prefs.py _v_features: an invalid dict is ignored there (all on), so here too
         ok = isinstance(ft, dict) and len(ft) <= 64 and all(
-            isinstance(k, str) and re.match(r"^[a-z][a-z0-9_]{0,31}$", k) and isinstance(v, bool) for k, v in ft.items())
+            isinstance(k, str) and re.fullmatch(r"^[a-z][a-z0-9_]{0,31}$", k) and isinstance(v, bool) for k, v in ft.items())
         if ok and ft.get("todo") is False:
             return ""
     except Exception:
@@ -406,7 +406,7 @@ def main(argv=None):
         event = "UserPromptSubmit" if data.get("hook_event_name") == "UserPromptSubmit" else "SessionStart"
         sid = data.get("session_id")
         dirs = [cwd]
-        if isinstance(sid, str) and SID.match(sid) and isinstance(cwd, str) and os.path.isabs(cwd):
+        if isinstance(sid, str) and SID.fullmatch(sid) and isinstance(cwd, str) and os.path.isabs(cwd):
             dirs = session_dirs(data)
             if not _changed(sid, dirs, event == "SessionStart"):
                 return 0
