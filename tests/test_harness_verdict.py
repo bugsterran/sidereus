@@ -243,5 +243,28 @@ class HookRowFieldsTest(unittest.TestCase):
         self.assertEqual(H._health({}, ["mcp:m"]), ("none", "", 0, 0))
 
 
+class OrchestratorStageTest(unittest.TestCase):
+    def _row(self, name, stage="s"):
+        return {"name": name, "scope": "", "open": "", "pipes": [{"pipe": "quick-fix", "stage": stage}]}
+
+    def test_main_and_claude_agents_not_ref_missing(self):
+        b = V.verdict({"agents": [self._row("main"), self._row("claude"), self._row("ghost")],
+                       "skills": [self._row("main")]}, 30)
+        self.assertNotIn("vd", b["agents"][0])
+        self.assertNotIn("vd", b["agents"][1])
+        self.assertEqual(b["agents"][2]["vd"]["why"], "ref_missing")
+        self.assertEqual(b["skills"][0]["vd"]["why"], "ref_missing")   # skills get no orchestrator exemption
+        self.assertEqual(b["verdict"], {"bad": 2, "check": 0, "ok": 2})
+
+    def test_pins_pl_flow_no_agent(self):
+        import ast
+        import re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "hooks", "pl_flow.py"), encoding="utf-8") as f:
+            m = re.search(r"^NO_AGENT\s*=\s*(\([^)\n]*\))", f.read(), re.M)
+        self.assertIsNotNone(m)
+        self.assertEqual(tuple(x for x in ast.literal_eval(m.group(1)) if x), V.VD_NO_AGENT)
+
+
 if __name__ == "__main__":
     unittest.main()

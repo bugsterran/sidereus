@@ -13,6 +13,9 @@ VD_BLOCK_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "Su
 VD_BLOCK_TIMEOUT = 30        # seconds
 VD_RULE_BYTES = 40000        # ★Claude Code warns on instruction files over 40k chars
 VD_BUILTIN_AGENTS = ("general-purpose", "Explore", "Plan")
+# Stage agent names the orchestrator runs itself (no subagent). ⚠Mirrors hooks/pl_flow.py NO_AGENT minus "";
+# hooks/ is not importable here, so tests/test_harness_verdict.py pins the two equal.
+VD_NO_AGENT = ("main", "claude")
 VD_FIRE_MIN_D = 3           # fewer covered days than this cannot tell an unused hook from a quiet stretch
 # ⚠Starting values, to be calibrated against real hook-run data: avg ms per firing (all matching hooks combined)
 # and firings with no block and no output before a hook is called «no visible effect».
@@ -47,8 +50,10 @@ def _hook_vd(ev, h, seen, days, partial, lane=""):
     return None
 
 
-def _ref_vd(r):
+def _ref_vd(r, key="agents"):
     if r.get("scope") or r.get("open") or r.get("name") in VD_BUILTIN_AGENTS or not r.get("pipes"):
+        return None
+    if key == "agents" and r.get("name") in VD_NO_AGENT:   # ⚠agents only: a skill named main is still a missing ref
         return None
     p = r["pipes"][0]
     return "bad", "ref_missing", {"pipe": p.get("pipe", ""), "stage": p.get("stage", "")}
@@ -75,7 +80,7 @@ def verdict(body, days):
     for key in ("agents", "skills"):
         for r in body.get(key) or []:
             total += 1
-            flagged.append((r, _ref_vd(r)))
+            flagged.append((r, _ref_vd(r, key)))
     for r in body.get("mcps") or []:
         total += 1
         fail = r.get("status") == "fail"

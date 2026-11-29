@@ -546,3 +546,12 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `pipeline_rules` (no sidereus imports, in no feature manifest) owns them; `pipeline_schema` and the core modules import the same objects. `tests/test_pipeline_rules.py` pins identity.
 - ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/pl_flow.py`, the runner and 48c (outside the sidereus package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `sidereus/`.
 - ⚠Check a run name with `NAME.fullmatch`, never `re.match(r"^...$")`: `$` also matches before a trailing "\n", so `pl_runs.pl_runs_of` and `harness_flow._parse` accepted a run keyed `"ok\n"`. `test_trailing_newline_name_refused`.
+
+## Stage «Delete» and file «Delete» share no attribute (`48d-pipeline-canvas.js`)
+- Cause: the stage inspector «Delete» used `data-pldel`, the file delete's attribute; two document click listeners (`48-pipeline.js` → `plDelete`, `48d-pipeline-cv-input.js` → `plDelSel`) both fired, so deleting a stage also opened the whole-file «Delete pipeline» preview.
+- ⇒ Inspector buttons use `data-plsdel`. Test `tests/test_pipeline_stage_del_js.py` (old code: one click reached both).
+- ⚠A new button handled by a document-level listener gets its own `data-*` name; never reuse one another listener matches.
+
+## Orchestrator stage agents are not missing agents (`sidereus/harness_verdict.py`)
+- Cause: `_ref_vd` flagged agent `main` (a stage the main agent runs itself) as `ref_missing`; it was half of the live «bad» count.
+- ⇒ `VD_NO_AGENT = ("main", "claude")` skipped for agents only (a skill named `main` is still checked); a test pins it to `hooks/pl_flow.py` `NO_AGENT`.

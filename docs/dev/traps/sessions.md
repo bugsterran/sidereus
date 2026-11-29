@@ -448,3 +448,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ Both shrink with an ellipsis (`.tn` min `min(4ch,20%)`, `.stq` min 3ch); `.tn` carries the full name as its title. Test `tests/test_sess_agent_row_shrink_css.py`.
 - ★Injected rows at 300px: overflow 132 / 315 / 15px → 0; at 560px nothing is cut.
 - ⚠Do not set `flex:0 0 auto` back on either; the pinned Sessions column can be dragged down to 320px.
+
+## Worktree sub-line at the 320px pinned column (`.stiw.swts`)
+- Cause: the state label `.swtst` was `flex:0 0 auto` and the age does not shrink, so the worktree name `.v` collapsed to 0px and the list scrolled sideways (★`#sess` scrollWidth 323 vs 288).
+- ⇒ `.swtst` shrinks to 3ch with an ellipsis and carries its text as title; `.v` keeps a `min(6ch,30%)` floor. Test `tests/test_sess_wt_subline_shrink_css.py`. ★Injected row at 288px: name 51px, overflow 0.
+- ⚠Same rule as the subagent row above: no `flex:0 0 auto` on a text label in a nowrap `.sti` row.

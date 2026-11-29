@@ -149,8 +149,8 @@ document.addEventListener('click', e => {
   E.first = false;
   const pk = e.target.closest('[data-plpick]');
   if(pk){ E.sel = { k: 'n', id: pk.dataset.plpick }; plPaint(); return; }
-  if(plRO() && e.target.closest('[data-pldel],[data-plmv],[data-plcol],[data-pldrag],[data-pladd],[data-plcadd],[data-plfit]')) return;   // borrowed: view and zoom only
-  if(e.target.closest('[data-pldel]')) return plDelSel(E);
+  if(plRO() && e.target.closest('[data-plsdel],[data-plmv],[data-plcol],[data-pldrag],[data-pladd],[data-plcadd],[data-plfit]')) return;   // borrowed: view and zoom only
+  if(e.target.closest('[data-plsdel]')) return plDelSel(E);   // ⚠not data-pldel: that is the file Delete (48 plDelete)
   const mv = e.target.closest('[data-plmv]');
   if(mv){ if(E.sel && E.sel.k === 'n' && plgMove(E.G, E.sel.id, +mv.dataset.plmv)){ plTouch(); plPaint(); } return; }
   const sw = e.target.closest('[data-plcol]');

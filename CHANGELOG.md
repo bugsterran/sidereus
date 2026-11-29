@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Hooks and the viewer refuse a session id, tool-use id or name that ends in a newline instead of building a file path from it.
 - Orbit: an account name ending in a newline is refused instead of creating a `.claude-<name>` folder with a newline in it.
+- Pipeline editor: the stage «Delete» button no longer also opens the whole-file «Delete pipeline» preview.
+- Harness report: a pipeline stage run by the main agent (`main`) is no longer flagged as an undefined agent.
+- Sessions: a worktree sub-line in a narrow pinned column keeps its name visible instead of scrolling the list sideways.
 
 ## [0.24.0] - 2026-11-27
 

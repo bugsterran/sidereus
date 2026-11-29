@@ -386,12 +386,14 @@ html[data-ui=next][data-ui][data-theme=light] .tlpar.tlwff{border-color:#b0564a}
 .swtgr .stree{margin-left:calc(var(--sxlead,44px) - var(--swtin))}
 .swtgr:last-child{margin-bottom:0}
 .swtgr > .sxw:last-child{border-bottom:0}
-/* Worktree sub-line inside the main card (40bb sessWtSubHtml): subagent .sti metrics, one line; only the name ellipsizes. */
+/* Worktree sub-line inside the main card (40bb sessWtSubHtml): subagent .sti metrics, one line.
+   ⚠Name and state label both shrink: the name keeps a 6ch floor, the state label (~100px mid-tool) ellipsizes down to 3ch; a fixed label pushed the name to 0px and scrolled a 320px column sideways. */
 .stiw.swts{cursor:pointer;border-radius:5px;margin-left:-4px;padding-left:4px;min-width:0}
 .stiw.swts:hover{background:#1a2130}
 .stiw.swts .sti{flex-wrap:nowrap;min-width:0}
 .swts .sti .k.w{color:#7fc4c9}
-.swts .swtst{flex:0 0 auto;font-size:10px;color:#8b95a7;white-space:nowrap}
+.swts .sti .v{min-width:min(6ch,30%)}
+.swts .swtst{flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis;font-size:10px;color:#8b95a7;white-space:nowrap}
 .swts .sti .e{white-space:nowrap}
 .swts.swta-blocked .swtst{color:#f28b82}
 .swts.swta-ask .swtst{color:#f0c674}

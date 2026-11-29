@@ -238,12 +238,12 @@ function plAgOpts(ags, agents, cur){ return plGrpOpts(ags, cur, n => plAgMissing
 function plSkOpts(sks, skills, cur){ return plGrpOpts(sks, cur, n => (skills || []).some(k => k && k.name === n) ? 'outside this project' : 'not installed', 'General'); }
 function plPanel(E, d){
   const G = E.G, s = E.sel, models = d.models || PLG_MODELS;
-  let h = '';
+  let h = '';   // ⚠inspector Delete is data-plsdel: data-pldel is the file Delete and both document listeners (48, 48d) act on it
   if(s && s.k === 'n' && plgNode(G, s.id)){
     const n = plgNode(G, s.id), ags = plPickAgents(d.agents, n.agent, PLS.proj);   // d = PLS.data[PLS.proj]: follows the project picker
     const sks = plPickSkills(d.skills, n.skill, PLS.proj, ((PLS.projs && PLS.projs.projects) || []).map(x => x.path).concat(Object.keys(PLS.data)));   // same scoping as agents: another project's skill is not offered
     const tp = plgTpl(d.catalog, n.title) || {}, pt = !PLG_TITLES.includes(plTk(n.title)) && tp.instr;   // catalog stage with its own instruction: instr was prefilled
-    h = '<div class=plph><input class=plti data-plti maxlength=24 value="' + esc(n.title) + '" aria-label="' + esc(T('Stage name')) + '" title="' + esc(T('Rename the stage — loop-backs follow; saved with «Save»')) + '"><button class=wkrgb data-pldel>' + esc(T('Delete')) + '</button></div>'
+    h = '<div class=plph><input class=plti data-plti maxlength=24 value="' + esc(n.title) + '" aria-label="' + esc(T('Stage name')) + '" title="' + esc(T('Rename the stage — loop-backs follow; saved with «Save»')) + '"><button class=wkrgb data-plsdel>' + esc(T('Delete')) + '</button></div>'
       + plRow('Agent', '<select data-plf=agent>' + plAgOpts(ags, d.agents, n.agent) + '</select>')
       + plRow('Model', '<select data-plf=model>' + plOpt('', T('default', 'short') + ' (' + G.defaults.model + ')', n.model || '') + models.map(m => plOpt(m, m, n.model || '')).join('') + '</select>')
       + plRow('Effort', '<select data-plf=effort>' + plEffOpts(n.effort || '') + '</select>')
@@ -267,7 +267,7 @@ function plPanel(E, d){
   } else if(s && s.k === 'l' && G.loops[s.i]){
     const l = G.loops[s.i], a = plgNode(G, l.from), b = plgNode(G, l.to), o = plgOrder(G).order;
     const later = o.slice(o.indexOf(l.from) + 1).map(id => plgNode(G, id).title);
-    h = '<div class=plph><b>' + esc(plgShow(a.title) + ' ↩ ' + plgShow(b.title)) + '</b><button class=wkrgb data-pldel>' + esc(T('Delete')) + '</button></div>'
+    h = '<div class=plph><b>' + esc(plgShow(a.title) + ' ↩ ' + plgShow(b.title)) + '</b><button class=wkrgb data-plsdel>' + esc(T('Delete')) + '</button></div>'
       + '<div class=plfd>' + esc(T('On failure it goes back to the earlier stage, fixes, and comes back')) + '</div>'
       + plRow(T('Max loops'), '<select data-plf=max>' + [1, 2, 3, 4, 5].map(k => plOpt(k, k, l.max)).join('') + '</select>')
       + plRow(T('After it passes'), '<select data-plf=then>' + plOpt('', T('next stage'), l.then || '') + later.map(t => plOpt(t, plgShow(t), l.then || '')).join('') + '</select>')
@@ -275,7 +275,7 @@ function plPanel(E, d){
         + plOpt('none', T('never stop'), l.stopOn && !l.stopOn.length ? 'none' : '') + '</select>');
   } else if(s && s.k === 'f' && G.flow[s.i]){
     const e = G.flow[s.i];
-    h = '<div class=plph><b>' + esc(plgShow(plgNode(G, e[0]).title) + ' → ' + plgShow(plgNode(G, e[1]).title)) + '</b><button class=wkrgb data-pldel>' + esc(T('Delete')) + '</button></div>';
+    h = '<div class=plph><b>' + esc(plgShow(plgNode(G, e[0]).title) + ' → ' + plgShow(plgNode(G, e[1]).title)) + '</b><button class=wkrgb data-plsdel>' + esc(T('Delete')) + '</button></div>';
   } else {
     h = '<div class=plph><b>' + esc(T('default')) + '</b></div>'
       + plRow(T('Default model'), '<select data-pld=model>' + models.map(m => plOpt(m, m, G.defaults.model)).join('') + '</select>')
