@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Hooks and the viewer refuse a session id, tool-use id or name that ends in a newline instead of building a file path from it.
+- Orbit: an account name ending in a newline is refused instead of creating a `.claude-<name>` folder with a newline in it.
 
 ## [0.24.0] - 2026-11-27
 

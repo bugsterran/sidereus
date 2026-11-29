@@ -137,7 +137,7 @@ class Registry(object):
         out, seen = [], set()
         for _, e in self.entries("account"):
             # ⚠Hand edits: a bad label or a control char (tab) in the dir would corrupt the launcher's name<TAB>dir.
-            if not NAME_RE.match(e[1]) or bad_chars(e[2]):
+            if not NAME_RE.fullmatch(e[1]) or bad_chars(e[2]):
                 continue
             if e[1] not in seen:
                 seen.add(e[1])
@@ -191,7 +191,7 @@ def write_atomic(path, text, mode=None):
 
 
 def check_name(name):
-    if not NAME_RE.match(name or "") or name in RESERVED:
+    if not NAME_RE.fullmatch(name or "") or name in RESERVED:
         raise UsageError("invalid account name %r (a-z 0-9 _ -, max 32, not %s)" % (name, "/".join(RESERVED)))
 
 
@@ -621,7 +621,7 @@ def cmd_list(args, out):
         p = os.path.join(h, x)
         if not os.path.isdir(p) or os.path.realpath(p) in known:
             continue
-        if not NAME_RE.match(x[len(".claude-"):]):
+        if not NAME_RE.fullmatch(x[len(".claude-"):]):
             continue
         if os.path.isdir(os.path.join(p, "projects")) or os.path.isfile(os.path.join(p, ".claude.json")):
             out.write("  found %s  (not registered; orbit add %s)\n" % (tilde(p), x[len(".claude-"):]))

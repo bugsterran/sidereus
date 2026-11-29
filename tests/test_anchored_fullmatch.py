@@ -122,18 +122,23 @@ class Guard(unittest.TestCase):
         hits = scan(_trees(files))
         self.assertEqual(hits, [], "anchored ^...$ applied with match/search; use fullmatch:\n" + "\n".join(hits))
 
-    def test_no_anchored_match_in_hooks_and_scripts(self):
+    def test_no_anchored_match_outside_sidereus(self):
         # Hook stdin session ids become MARK_DIR/<sid>.json paths, same hole as the sidereus/ validators.
         # plugin/hooks/ is built from hooks/ by scripts/build_plugin.py, so the source folder covers it.
+        # Same folder list as the py_compile gate in scripts/check.sh (sidereus/ has its own test above).
+        subs = [".", "mcp", "hooks", "scripts", "ext-hooks"]
+        pdir = os.path.join(ROOT, "plugins")
+        subs += sorted(os.path.join("plugins", p, "scripts") for p in os.listdir(pdir)
+                       if os.path.isdir(os.path.join(pdir, p, "scripts")))
         hits = []
-        for sub in ("hooks", "scripts", "ext-hooks"):
+        for sub in subs:
             d = os.path.join(ROOT, sub)
             files = {}
             for fn in sorted(os.listdir(d)):
                 if fn.endswith(".py"):
                     with open(os.path.join(d, fn), encoding="utf-8") as f:
                         files[fn[:-3]] = f.read()
-            hits += ["%s/%s" % (sub, h) for h in scan(_trees(files), {"flow": "pl_flow"})]
+            hits += [os.path.join(sub, h) for h in scan(_trees(files), {"flow": "pl_flow"})]
         self.assertEqual(hits, [], "anchored ^...$ applied with match/search; use fullmatch:\n" + "\n".join(hits))
 
     def test_guard_catches_each_shape(self):

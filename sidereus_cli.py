@@ -720,7 +720,7 @@ def _shq(p):
     """Quote a path for the printed shell line only when needed."""
     if IS_WIN:
         return '"%s"' % p    # ⚠always: cmd metacharacters (& ( ) ^ | < > % !) break unquoted paths; `"` cannot occur in one
-    return p if re.match(r"^[\w@%+=:,./-]+$", p) else "'" + p.replace("'", "'\\''") + "'"
+    return p if re.fullmatch(r"^[\w@%+=:,./-]+$", p) else "'" + p.replace("'", "'\\''") + "'"
 
 
 _PLUGIN_CMD = re.compile(r'^sh "\$\{CLAUDE_PLUGIN_ROOT\}/hooks/pyrun\.sh" "\$\{CLAUDE_PLUGIN_ROOT\}/hooks/([\w.-]+\.py)"$')
@@ -734,7 +734,7 @@ def setup_hooks(python, code=ASSET_DIR):
 
     def fix(h):
         h = dict(h)
-        m = _PLUGIN_CMD.match(h.get("command") or "")
+        m = _PLUGIN_CMD.fullmatch(h.get("command") or "")
         if m:
             h["command"] = "%s %s" % (_shq(python), _shq(os.path.join(code, "hooks", m.group(1))))
         return h
