@@ -152,7 +152,41 @@ class AgentViewAccounts(unittest.TestCase):
         self.sub.outs[PRIM] = _rows(1)
         self.sub.outs[""] = _rows(9)
         self.assertEqual(set(la.agent_view()), {"1", "9"})
-        self.assertNotIn("CLAUDE_CONFIG_DIR", self.sub.calls[1][1])
+        # Accounts are asked on parallel threads, so call order is not fixed.
+        self.assertEqual(sorted(c[1].get("CLAUDE_CONFIG_DIR") or "" for c in self.sub.calls), ["", PRIM])
+
+    def test_accounts_asked_in_parallel(self):
+        # Each stand-in call waits for the other account's call: a sequential loop (or one shared lock) breaks the
+        # barrier and both accounts end up unknown.
+        import threading
+        self.two()
+        self.sub.outs[PRIM] = _rows(1)
+        self.sub.outs[WORK] = _rows(2)
+        gate = threading.Barrier(2, timeout=5)
+        run = self.sub.run
+
+        def meet(argv, env=None, **kw):
+            gate.wait()
+            return run(argv, env=env, **kw)
+        with mock.patch.object(self.sub, "run", meet):
+            self.assertEqual(set(la.agent_view()), {"1", "2"})
+        self.assertEqual(la.agent_view_unknown(), set())
+
+    def test_request_path_stays_on_the_caller_thread(self):
+        # The request-path flag is thread-local: helper threads there would spawn inline instead of kicking.
+        self.two()
+        self.sub.outs[PRIM] = _rows(1)
+        self.sub.outs[WORK] = _rows(2)
+        import threading
+        seen = []
+        run = self.sub.run
+
+        def where(argv, env=None, **kw):
+            seen.append(threading.current_thread())
+            return run(argv, env=env, **kw)
+        with mock.patch.object(la, "on_request_path", lambda: True), mock.patch.object(self.sub, "run", where):
+            self.assertEqual(set(la.agent_view()), {"1", "2"})
+        self.assertEqual(seen, [threading.current_thread()] * 2)
 
     def test_never_signed_in_dir_is_not_asked(self):
         # The CLI would create .claude.json + backups/ in a dir it never ran in; such a dir runs nothing.

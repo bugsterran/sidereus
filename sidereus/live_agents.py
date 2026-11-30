@@ -33,7 +33,9 @@ AGENTS_FAIL_TTL = 15        # ★failure (= unknown) cached this long: 6 calls i
 AGENTS_TIMEOUT = 6
 _av_cache = [0.0, None]     # (success time, {pid(str): entry}) — primary's state; with several accounts, the merged view
 _av_fail = [0.0]            # last failure time (negative cache) — 0.0 means "no recent failure"
-_av_lock = threading.Lock()
+_av_lock = threading.Lock()   # single-account (sig_key "") lock; each extra account gets its own in _av_locks
+# ⇒ One lock per account: a shared lock serialised the per-account spawns even when they ran on separate threads.
+_av_locks = {}
 _av_held = {}               # account key ("" single, else realpath) -> last successful view; never cut (live._live_held)
 # Each account's CLI lists only its own sessions (CLAUDE_CONFIG_DIR) ⇒ one lookup per account, merged by pid.
 _av_acct = {}               # realpath(dir) -> ([ok_at, view], [fail_at]) per account when more than one is signed in
@@ -100,6 +102,7 @@ def agent_view(ttl=None):
         return _av_one(env, _av_cache, _av_fail, ttl, "agents", d, "")
     merged, unknown, any_ok = {}, set(), False
     deflt = os.path.realpath(os.path.join(claude_roots.SCAN_HOME, ".claude"))
+    jobs = []
     for label, d, prim in accs:
         env = rich_env()                        # primary: today's env as is
         if not prim:
@@ -109,7 +112,25 @@ def agent_view(ttl=None):
             else:
                 env["CLAUDE_CONFIG_DIR"] = d
         cache, fail = _av_acct.setdefault(os.path.realpath(d), ([0.0, None], [0.0]))
-        v = _av_one(env, cache, fail, ttl, "agents" if prim else None, d, os.path.realpath(d))
+        jobs.append((label, (env, cache, fail, ttl, "agents" if prim else None, d, os.path.realpath(d))))
+    vals = [None] * len(jobs)
+
+    def ask(i):
+        vals[i] = _av_one(*jobs[i][1])
+    # ★Cold state() spent 1.26 s of 1.8 s in two sequential `claude agents --json` spawns (2 accounts) ⇒ ask the
+    #   accounts on parallel threads. ⚠Only off the request path: the request-path flag is thread-local, so a helper
+    #   thread there would spawn inline instead of kicking the background refresh.
+    if on_request_path():
+        for i in range(len(jobs)):
+            ask(i)
+    else:
+        threads = [threading.Thread(target=ask, args=(i,), name="agents-acct", daemon=True) for i in range(1, len(jobs))]
+        for t in threads:
+            t.start()
+        ask(0)
+        for t in threads:
+            t.join()
+    for (label, _a), v in zip(jobs, vals):
         if v is None:
             unknown.add(label)
             continue
@@ -157,8 +178,8 @@ def _av_one(env, cache, fail, ttl, skey, cfg_dir="", sig_key=None):
 
 
 def _av_fetch(env, cache, fail, skey, sig, sig_key, fresh):
-    """Run `claude agents --json` once under `_av_lock` and store the result in `cache`/`fail` (see `_av_one`)."""
-    with _av_lock:
+    """Run `claude agents --json` once under the account's lock and store the result in `cache`/`fail` (see `_av_one`)."""
+    with (_av_locks.setdefault(sig_key, threading.Lock()) if sig_key else _av_lock):
         now = time.time()
         if fresh(now):
             return cache[1]              # another thread just filled it — don't spawn again

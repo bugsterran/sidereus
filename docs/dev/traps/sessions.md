@@ -392,6 +392,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `_av_accounts` leaves out an extra dir where `_av_signed_in(d)` is false: not called, not ok, not unknown. Tests `tests/test_agent_view_accounts.py` (`test_never_signed_in_dir_*`).
 - ⚠Do not count the skipped account as an empty answer: with a failed primary that would turn `None` (unknown) into `{}` (none running). The default `~/.claude` runs with the variable unset and keeps `~/.claude.json` outside, so it is not checked.
 
+## Accounts were asked one after another (`live_agents.agent_view` · `_av_fetch`)
+
+- Cause: the per-account loop ran each `claude agents --json` in turn under one shared `_av_lock`. ★2026-11-30 cold `state()` 1.8 s, of it 1.26 s waiting on two sequential spawns (2 accounts).
+- ⇒ Off the request path the accounts are asked on parallel threads, each spawn under its own lock (`_av_locks[sig_key]`; single account keeps `_av_lock`). Merge order stays the account order. Tests `tests/test_agent_view_accounts.py` (`test_accounts_asked_in_parallel`, `test_request_path_stays_on_the_caller_thread`).
+- ⚠Never start the helper threads on the request path: `memo.request_path` is thread-local, so a helper there would spawn inline instead of kicking `_AV_BG`.
+
 ## «Compacting» marker can be orphaned or hidden (`compact_marks.compacting`)
 
 - Cause: hooks/compact_mark.py writes `compacting/<sid>.json` on PreCompact and removes it on PostCompact; a crash, kill or failed compaction never fires PostCompact and leaves the marker behind.
