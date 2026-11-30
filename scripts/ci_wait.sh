@@ -5,7 +5,7 @@
 # ⚠A green re-run (attempt > 1) is reported as FAIL: it hides a flaky test.
 # ⚠Local check.sh runs one OS and one Python; Windows and 3.9 only run here.
 set -u
-sha=${1:-$(git rev-parse HEAD)}
+sha=$(git rev-parse --verify "${1:-HEAD}^{commit}") || { echo "CI: unknown commit ${1:-HEAD}"; exit 2; }   # gh --commit matches the full sha only
 branch=${2:-$(git rev-parse --abbrev-ref HEAD)}
 command -v gh >/dev/null 2>&1 || { echo "CI: gh not installed"; exit 2; }
 
