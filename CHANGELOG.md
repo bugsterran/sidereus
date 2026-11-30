@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-11-30
+
 ### Fixed
 
 - Hooks and the viewer refuse a session id, tool-use id or name that ends in a newline instead of building a file path from it.
@@ -1235,7 +1237,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.sidereus.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.24.1...HEAD
+[0.24.1]: https://github.com/bugsterran/sidereus/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/bugsterran/sidereus/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/bugsterran/sidereus/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/bugsterran/sidereus/compare/v0.21.0...v0.22.0
