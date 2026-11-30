@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - With several Claude Code accounts signed in, the official session lookup asks every account at once instead of one after another, so the first screen after a restart fills sooner.
 
+### Fixed
+
+- Structure: the first drawing of a large map no longer freezes the page for about 0.4 s (now about 0.15 s), and the same map is drawn with the same routes on every load and every machine.
+
 ## [0.24.1] - 2026-11-30
 
 ### Fixed

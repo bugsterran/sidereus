@@ -409,6 +409,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ after the relaxed-port retries, a still-null route retries once with group interiors open (`blk.set(base)`: node boxes and titles stay walls) before the elbow. ★real project map: title/box hits 4 → 0, crossings 107 → 112; ARCHITECTURE.md crossings 15 → 15.
 - ⚠Do not drop to the elbow first, and do not open interiors for routes that already succeed — `tests/test_mermaid_band_ports_js.py` `test_band_wide_group_routes_clear_of_titles_and_boxes`.
 
+## Clock caps in the mermaid router gave different routes per run (`81g mmdRouteAll` `MMD_BUDGET`, `mmdUncross` `MMD_UNCROSS`)
+
+- Cause: routing stopped at 600 ms (`performance.now`) and `mmdUncross` at 120 ms (`Date.now`); ★live overview (120 nodes · 27 subgraphs · 132 edges) hit the 120 ms cap on every run (uncapped 14.4 s), so the same map drew different routes per run and machine, and the first Structure paint was one ~400 ms task.
+- ⇒ `MMD_UNCROSS` = 14000 `mmdCross` calls, checked before each call; pair counts cached in a matrix; strict bounding-box prefilter in `mmdCross`. ★node: mmdUncross 122 → 35 ms, mmdRouteAll 183 → 95 ms, crossings 1359 → 1349; uncapped output byte-identical to the old code (2.5 s).
+- ⇒ `MMD_BUDGET` = 2e6 relRoute heap pops (`G.pops`, added by 81g0 `relRoute`), checked per edge as before; over it the remaining edges get the `mmdRoute` elbow. ★pops: overview 115,843 (5.8%), full mode 354 edges 1,321,109 (66%, ~360 ms), ARCHITECTURE.md 4,014, demo layered map 211.
+- ⚠Never put a clock read back in `mmdRouteAll` or `mmdUncross`, and keep the prefilter strict (`<`: touching boxes run the exact test) — `tests/test_mermaid_uncross_js.py`.
+
 ## Zoom lost or scroll clamped on repaint (`84j8 archZmApply`)
 
 - Cause: every repaint re-emits the cached 1x svg string (`ARCH.svg[k]`); restoring the scroll onto that smaller svg clamps it.

@@ -136,6 +136,7 @@ function relRoute(G, a, b, ra, rb, ga, gb, occ, hw, cap){
     }
   }
   tcs.forEach(c => { B.tg[c] = 0; B.ts[c] = 0; });
+  G.pops = (G.pops || 0) + Math.min(pops, cap);   // heap pops so far on this grid: 81g mmdRouteAll's work cap (MMD_BUDGET)
   if(end < 0) return null;
   const cells = [];
   for(let s = end; s >= 0; s = B.par[s]) cells.push(s);

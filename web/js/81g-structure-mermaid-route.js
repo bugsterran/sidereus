@@ -2,8 +2,12 @@
 // ⚠Walls are per edge: every node box and subgraph title, every subgraph box that is not an ancestor of either end, and —
 // when both ends share a subgraph — everything outside it. The grid keeps one group id per cell, which can't express
 // nested subgraphs, so relRoute runs on relGridOf (81g0) with this edge's walls copied in first.
-// ⚠Past MMD_BUDGET ms the remaining edges get the plain elbow (mmdRoute), which may cross boxes; mmdQuality counts that.
-const MMD_BUDGET = 600, MMD_UNCROSS = 120;   // ms: routing, then crossing clean-up (mmdUncross)
+// ⚠Past MMD_BUDGET relRoute heap pops the remaining edges get the plain elbow (mmdRoute), which may cross boxes; mmdQuality counts that.
+// ⚠Both caps count work, never time: the old clock caps (600 ms routing, 120 ms clean-up) gave different routes per run and machine.
+// ★Live overview (120 nodes · 27 subgraphs · 132 edges, node): mmdUncross ended every run at its 120 ms cap (uncapped 14.4 s)
+// ⇒ MMD_UNCROSS 14000 mmdCross calls: mmdUncross 122 -> 35 ms, mmdRouteAll 183 -> 95 ms, crossings 1359 -> 1349 (uncapped 1219, 2.5 s).
+// ★Routing pops: overview 115,843 (~60 ms), full mode (354 edges) 1,321,109 (~360 ms), ARCHITECTURE.md 4,014 ⇒ MMD_BUDGET 2e6 ≈ the old 600 ms.
+const MMD_BUDGET = 2000000, MMD_UNCROSS = 14000;   // routing cap in relRoute pops (mmdRouteAll) · clean-up cap in mmdCross calls (mmdUncross)
 
 // Subgraph ancestors of a node or subgraph id, innermost first.
 function mmdAnc(g, id){
@@ -83,13 +87,37 @@ function mmdSpread(pts, ends, rects, clear){
     });
   });
 }
+// Proper crossings between polylines P and Q ([{x, y}]). Disjoint bounding boxes return 0 untested (a proper crossing lies
+// inside both boxes); ★live overview: 69% of edge pairs were disjoint.
+function mmdCross(P, Q){
+  let px0 = Infinity, px1 = -Infinity, py0 = Infinity, py1 = -Infinity, qx0 = Infinity, qx1 = -Infinity, qy0 = Infinity, qy1 = -Infinity;
+  for(const p of P){ if(p.x < px0) px0 = p.x; if(p.x > px1) px1 = p.x; if(p.y < py0) py0 = p.y; if(p.y > py1) py1 = p.y; }
+  for(const q of Q){ if(q.x < qx0) qx0 = q.x; if(q.x > qx1) qx1 = q.x; if(q.y < qy0) qy0 = q.y; if(q.y > qy1) qy1 = q.y; }
+  if(px1 < qx0 || qx1 < px0 || py1 < qy0 || qy1 < py0) return 0;   // ⚠strict: touching boxes still run the exact test
+  const cr = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  let n = 0;
+  for(let i = 0; i + 1 < P.length; i++){
+    const a = P[i], b = P[i + 1], x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    if(x1 < qx0 || qx1 < x0 || y1 < qy0 || qy1 < y0) continue;   // same box rule per segment
+    for(let j = 0; j + 1 < Q.length; j++){
+      const c = Q[j], d = Q[j + 1];
+      if((c.x < x0 && d.x < x0) || (c.x > x1 && d.x > x1) || (c.y < y0 && d.y < y0) || (c.y > y1 && d.y > y1)) continue;
+      if(cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) n++;
+    }
+  }
+  return n;
+}
 // Crossing clean-up after lanes: for two crossing edges, a pair of parallel runs (each with every line merged onto it) swaps
 // places or one hops past the other; kept only when total crossings drop and the moved runs stay clear, unreversed, off
 // other lines and (end runs) on their box side. ★2026-09-29: crossings 32 -> 15 (ARCHITECTURE.md #1), 33 -> 12 (.ko); pierce/label overlap 0 — nested fans leaving one side crossed twice each.
-function mmdUncross(pts, ends, rects, clear, budget){
-  const K = Object.keys(pts), t0 = Date.now(), cr = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
-  const X = (P, Q) => { let n = 0; for(let i = 0; i + 1 < P.length; i++) for(let j = 0; j + 1 < Q.length; j++)
-    if(cr(P[i], P[i + 1], Q[j]) * cr(P[i], P[i + 1], Q[j + 1]) < 0 && cr(Q[j], Q[j + 1], P[i]) * cr(Q[j], Q[j + 1], P[i + 1]) < 0) n++; return n; };
+// ⚠cap counts mmdCross calls, never time: a clock cap gave different routes per run and machine. Each call is checked
+// against it before it runs. Pair counts are cached in C on first use (-1 = not measured) and kept current — a kept move
+// writes back what its last tot() measured — so a pair is measured once until one of its edges moves.
+function mmdUncross(pts, ends, rects, clear, cap){
+  const K = Object.keys(pts), n = K.length, ix = {}, C = new Int32Array(n * n).fill(-1), X = mmdCross;
+  let work = 0, stop = false;
+  K.forEach((k, i) => { ix[k] = i; });
+  const pc = (i, j) => { const z = i * n + j; if(C[z] < 0){ work++; C[z] = C[j * n + i] = X(pts[K[i]], pts[K[j]]); } return C[z]; };
   const ax = (p, s) => Math.abs(p[s].x - p[s + 1].x) < 0.5 ? (Math.abs(p[s].y - p[s + 1].y) < 0.5 ? '' : 'x') : Math.abs(p[s].y - p[s + 1].y) < 0.5 ? 'y' : '';
   const span = (p, s, c) => { const o = c === 'x' ? 'y' : 'x'; return [Math.min(p[s][o], p[s + 1][o]), Math.max(p[s][o], p[s + 1][o])]; };
   const olap = (u, v) => Math.min(u[1], v[1]) - Math.max(u[0], v[0]) > 1;
@@ -116,30 +144,44 @@ function mmdUncross(pts, ends, rects, clear, budget){
     }
     return true;
   });
-  for(let pass = 0, imp = true; imp && pass < 4 && Date.now() - t0 < budget; pass++){
+  for(let pass = 0, imp = true; imp && pass < 4 && !stop; pass++){
     imp = false;
-    for(let a = 0; a < K.length; a++) for(let b = a + 1; b < K.length; b++){
-      if(Date.now() - t0 >= budget || !X(pts[K[a]], pts[K[b]])) continue;
+    for(let a = 0; a < n && !stop; a++) for(let b = a + 1; b < n && !stop; b++){
+      if(C[a * n + b] < 0 && work >= cap){ stop = true; continue; }
+      if(!pc(a, b)) continue;
       const P = pts[K[a]], Q = pts[K[b]];
-      for(let s = 0; s + 1 < P.length; s++) for(let t = 0; t + 1 < Q.length; t++){
+      for(let s = 0; s + 1 < P.length && !stop; s++) for(let t = 0; t + 1 < Q.length && !stop; t++){
         const c = ax(P, s);
         if(!c || ax(Q, t) !== c || Math.abs(P[s][c] - Q[t][c]) > 40 || Math.abs(P[s][c] - Q[t][c]) < 0.5 || !olap(span(P, s, c), span(Q, t, c))) continue;
         const GA = group(K[a], s), GB = group(K[b], t);
         if(GA.some(x => GB.some(y => x[0] === y[0]))) continue;
         const ca = P[s][c], cb = Q[t][c], sg = Math.sign(cb - ca), E = Array.from(new Set(GA.concat(GB).map(x => x[0])));
-        const tot = () => { let n = 0; E.forEach((e, i) => K.forEach(m => { const j = E.indexOf(m); if(m !== e && (j < 0 || j > i)) n += X(pts[e], pts[m]); })); return n; };
-        const before = tot();
-        let done = false;
+        // Every pair touching a moved edge, once, as edge indexes [e, m, ...]: one tot() is `cost` mmdCross calls.
+        const prs = [];
+        E.forEach((e, i) => K.forEach(m => { const j = E.indexOf(m); if(m !== e && (j < 0 || j > i)) prs.push(ix[e], ix[m]); }));
+        const cost = prs.length / 2, nv = new Int32Array(cost);
+        const tot = () => { let z = 0; for(let r = 0; r < cost; r++) z += nv[r] = X(pts[K[prs[2 * r]]], pts[K[prs[2 * r + 1]]]); return z; };
+        let before = 0, done = false, un = 0;
+        for(let r = 0; r < cost; r++) if(C[prs[2 * r] * n + prs[2 * r + 1]] < 0) un++;
+        if(work + un > cap){ stop = true; continue; }
+        for(let r = 0; r < cost; r++) before += pc(prs[2 * r], prs[2 * r + 1]);   // unmoved state: measured before any move
         for(const moves of [[[GA, cb], [GB, ca]], [[GA, cb + 8 * sg]], [[GB, ca - 8 * sg]]]){
           const mv = [], old = [];
           moves.forEach(([G, v]) => G.forEach(([k, u]) => { const p = pts[k]; mv.push([k, u]);
             [u - 1, u + 1].forEach(w => { if(w >= 0 && w + 1 < p.length && p[w].o0 == null) p[w].o0 = p[w + 1][c] - p[w][c]; });
             old.push([p[u], p[u][c]], [p[u + 1], p[u + 1][c]]); p[u][c] = v; p[u + 1][c] = v; }));
-          if(ok(mv, c) && tot() < before){ done = true; break; }
+          if(ok(mv, c)){
+            if(work + cost > cap) stop = true;   // ⚠checked before the calls, so the cap is never passed
+            else { work += cost; if(tot() < before){ done = true; break; } }
+          }
           old.reverse().forEach(([q, v]) => { q[c] = v; });
+          if(stop) break;
         }
         K.forEach(k => pts[k].forEach(q => { delete q.o0; }));
-        if(done){ imp = true; break; }
+        if(done){
+          for(let r = 0; r < cost; r++){ const e = prs[2 * r], m = prs[2 * r + 1]; C[e * n + m] = C[m * n + e] = nv[r]; }
+          imp = true; break;
+        }
       }
     }
   }
@@ -176,7 +218,7 @@ function mmdRouteAll(g, nodes, sgs, dirOf){
     if(B.y < A.y + A.h && A.y < B.y + B.h) return [[X, 0, X, 0], [X, 0, X, 0]];
     return B.y >= A.y + A.h ? down : up;
   };
-  const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now(), t0 = now();
+  G.pops = 0;   // relRoute adds its A* heap pops here; MMD_BUDGET caps them (never the clock: routes must not depend on timing)
   // Big unlabelled fan-ins first (their trunk goes down before others take the gutters), then short edges.
   list.slice().sort((u, w) => fanOf(w) - fanOf(u) || far(u) - far(w) || u - w).forEach(i => {
     const e = g.edges[i], A = rects[e.from], B = rects[e.to], al = new Set(anc[e.from].concat(anc[e.to]));
@@ -208,7 +250,7 @@ function mmdRouteAll(g, nodes, sgs, dirOf){
     const tp0 = G.tpen, bp = bandPens(e.from, e.to);
     G.spen = bp && bp[0]; if(bp) G.tpen = bp[1];
     let p = null;
-    if(now() - t0 < MMD_BUDGET){
+    if(G.pops < MMD_BUDGET){   // checked per edge: an edge that starts under the cap finishes all its retries
       const R = (occ, hw, cap, nn) => { G.nbOff = G.stubOff = nn; return relRoute(G, A, B, G.rng[e.from], G.rng[e.to], 0, 0, occ, hw, cap); };
       const run = () => R(true, 2 * RR_HW, RR_POPS / 3) || R(true, 4 * RR_HW, RR_POPS) || R(false, 2 * RR_HW, 3 * RR_POPS) || R(false, 4 * RR_HW, 3 * RR_POPS, 1);
       p = run();

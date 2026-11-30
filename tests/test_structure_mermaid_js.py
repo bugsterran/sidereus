@@ -11,7 +11,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 FNS = ("codeBlock", "mdLinks", "md", "mmdLabel", "mmdSplit", "mmdChain", "mmdParse", "mmdTw", "mmdBox", "mmdAcyclic", "mmdFixed", "mmdRank",
-       "mmdPav", "mmdOrder", "mmdLayers", "mmdPlace", "mmdAnc", "mmdRoute", "mmdSegRect", "mmdSpread", "mmdUncross", "mmdRouteAll", "mmdPathD", "mmdNum",
+       "mmdPav", "mmdOrder", "mmdLayers", "mmdPlace", "mmdAnc", "mmdRoute", "mmdSegRect", "mmdSpread", "mmdCross", "mmdUncross", "mmdRouteAll", "mmdPathD", "mmdNum",
        "mmdLabels", "mmdQuality", "mmdLayout", "mmdPoly", "mmdTip", "mmdFlPlace", "mmdSvg", "mmdEdgeName", "mmdLegend", "mmdSeqParse", "mmdSeqLayout", "mmdSeqSvg", "mmdBlock")
 # The grid router (81g0) runs whole: its RR_* constants and relRRB buffer are top-level statements, not functions.
 ROUTER = open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "web", "js", "81g0-structure-grid-router.js"), encoding="utf-8").read()
