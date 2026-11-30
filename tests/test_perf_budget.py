@@ -111,5 +111,38 @@ class LiveMemory(unittest.TestCase):
         self.assertEqual(pb.LIVE_BUDGETS["rss"], 300)
 
 
+class LiveBuild(unittest.TestCase):
+    """The --live build child reads live data, so every write outside its temp dir must be refused."""
+
+    def test_write_guard_blocks_outside_allows_inside(self):
+        # An audit hook cannot be removed, so it is installed in a throwaway interpreter, never in this one.
+        import subprocess
+        import sys
+        tmp = tempfile.mkdtemp()
+        out = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(shutil.rmtree, out, True)
+        code = ("import importlib.util,os,sys\n"
+                "s=importlib.util.spec_from_file_location('pb',sys.argv[1]);m=importlib.util.module_from_spec(s);"
+                "s.loader.exec_module(m)\n"
+                "m._block_writes(os.path.abspath(sys.argv[2]))\n"
+                "open(os.path.join(sys.argv[2],'ok.txt'),'w').close()\n"
+                "r=[]\n"
+                "for f in (lambda: open(os.path.join(sys.argv[3],'x.txt'),'w'), lambda: os.mkdir(os.path.join(sys.argv[3],'d')),"
+                " lambda: os.replace(os.path.join(sys.argv[2],'ok.txt'),os.path.join(sys.argv[3],'y'))):\n"
+                "    try:\n        f(); r.append('wrote')\n"
+                "    except PermissionError:\n        r.append('blocked')\n"
+                "print(','.join(r))\n")
+        r = subprocess.run([sys.executable, "-c", code, spec.origin, tmp, out], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "blocked,blocked,blocked", r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(tmp, "ok.txt")))
+        self.assertEqual(os.listdir(out), [])
+
+    def test_failed_child_is_skipped_not_zero(self):
+        from unittest import mock
+        with mock.patch.object(pb.subprocess, "run", side_effect=OSError("x")):
+            self.assertEqual(pb.live_build(), (None, None))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -303,11 +303,83 @@ def footprint_mb(pid):
     return _parse_footprint()(out)
 
 
+_WFLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+_FS_EVENTS = ("os.remove", "os.rename", "os.replace", "os.mkdir", "os.rmdir", "os.chmod", "os.utime",
+              "os.symlink", "os.link", "os.truncate", "shutil.copyfile", "shutil.rmtree", "shutil.move")
+
+
+def _block_writes(allow):
+    """Audit hook: any write or fs mutation outside `allow` (and /dev/) raises PermissionError. Reads pass."""
+    def ok(p):
+        if isinstance(p, int):
+            return True
+        try:
+            ap = os.path.abspath(os.fsdecode(p))
+        except (TypeError, ValueError):
+            return True
+        return ap.startswith(allow) or ap.startswith("/dev/")
+
+    def hook(ev, args):
+        if ev == "open":
+            path, mode, flags = (list(args) + [None, None, None])[:3]
+            w = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (isinstance(flags, int) and flags & _WFLAGS)
+            if w and path is not None and not ok(path):
+                raise PermissionError("perf_budget: write blocked")
+        elif ev in _FS_EVENTS:
+            if ev == "os.mkdir" and isinstance(args[0], (str, bytes)) and os.path.isdir(args[0]):
+                return
+            for p in args:
+                if isinstance(p, (str, bytes, os.PathLike)) and not ok(p):
+                    raise PermissionError("perf_budget: fs mutation blocked")
+    sys.addaudithook(hook)
+
+
+def _build_child(scratch):
+    """Build state() in this process on the live data: first call (cold) and BUILD_N more (no server body cache)."""
+    _block_writes(os.path.abspath(scratch))
+    sys.path.insert(0, ROOT)
+    os.chdir(ROOT)
+    spec = importlib.util.spec_from_file_location("perf_cs", os.path.join(ROOT, "chat_server.py"))
+    cs = importlib.util.module_from_spec(spec)
+    sys.modules["perf_cs"] = cs
+    spec.loader.exec_module(cs)
+    from sidereus import state as st
+    t0 = time.perf_counter()
+    st.state()
+    cold = (time.perf_counter() - t0) * 1000.0
+    builds = []
+    for _ in range(BUILD_N):
+        t0 = time.perf_counter()
+        st.state()
+        builds.append((time.perf_counter() - t0) * 1000.0)
+    print(json.dumps({"cold": cold, "build": p90(builds)}))
+
+
+# ★2026-11-30: the live warm p90 (1 ms) was a server body-cache hit while a real build took 12-18 ms and a cold
+#   one 1.8 s (two sequential `claude agents` spawns) ⇒ build state() in a child on the same data, writes blocked.
+BUILD_N = 10
+
+
+def live_build():
+    """-> (cold ms, build p90 ms) from a child process, or (None, None) when it fails. Writes only its temp dir."""
+    tmp = tempfile.mkdtemp(prefix="sidereus-perf-build.")
+    try:
+        env = dict(os.environ, PYTHONPYCACHEPREFIX=os.path.join(tmp, "pyc"), GIT_OPTIONAL_LOCKS="0")
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), "--build-child", tmp],
+                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+        d = json.loads((r.stdout.strip().splitlines() or ["{}"])[-1])
+        return d.get("cold"), d.get("build")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None, None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run_live():
-    """Read-only: GET /api/state on the running viewer and the memory of its listener. Writes nothing.
+    """Read-only: state() built in a child on the live data, and the memory of the running listener.
     -> (values, memory label): footprint on macOS, RSS when footprint is unavailable."""
-    url = "http://127.0.0.1:%d/api/state" % LIVE_PORT
-    vals = {"warm": warm_p90(url), "cold": None, "agents": None}
+    cold, build = live_build()
+    vals = {"warm": build, "cold": cold, "agents": None}
     pid = _listen_pid(LIVE_PORT)
     fp = footprint_mb(pid) if pid else None
     vals["rss"] = fp if fp is not None else (rss_mb(pid) if pid else None)
@@ -318,14 +390,19 @@ def main(argv):
     if argv[:1] == ["--agents-child"]:
         _agents_child(argv[1])
         return 0
+    if argv[:1] == ["--build-child"]:
+        _build_child(argv[1])
+        return 0
     t0 = time.time()
     if "--live" in argv:
         vals, mem_label = run_live()
-        notes = {"cold": "skipped (running server)", "agents": "skipped (live)"}
+        notes = {"agents": "skipped (live)"}
+        if vals["warm"] is None:
+            notes["warm"] = notes["cold"] = "skipped (build child failed)"
         if vals["rss"] is None:
             notes["rss"] = "skipped (Windows)" if os.name == "nt" else "skipped (no listener pid)"
-        # ⚠A plain GET /api/state is answered from the server's cache ⇒ live warm p90 is informational only.
-        print(last_line(vals, LIVE_BUDGETS, notes, {"warm": "warm p90 (cached)", "rss": mem_label}))
+        # ⚠A plain GET /api/state is answered from the server's body cache ⇒ the live numbers come from a child build.
+        print(last_line(vals, LIVE_BUDGETS, notes, {"warm": "build p90", "cold": "cold build", "rss": mem_label}))
         return exit_code(vals, LIVE_BUDGETS)
     vals, why = run_demo()
     if vals is None:
