@@ -468,7 +468,7 @@ class Outcome(unittest.TestCase):
         self.assertEqual([(r["name"], r["end"]) for r in rows], [(N, 9.0), ("other", 7.0)])
 
     def test_counts_and_sentences(self):
-        o = {"proc": {"runs": 8, "jump": 1}, "lb": {"cur": {"n": 8, "k": 1}, "prev": {"n": 4, "k": 1}},
+        o = {"proc": {"runs": 8, "jump": 1}, "lb": {"cur": {"n": 8, "k": 1}, "prev": {"n": 12, "k": 3}},
              "result": {"n": 5, "broke": 1, "fixed": 2, "list": [{"sha": "a", "files": ["x"]}]}}
         c = OC.counts(o)
         self.assertNotIn("list", c["result"])
@@ -479,9 +479,9 @@ class Outcome(unittest.TestCase):
         self.assertEqual(OC.sentences({"n": 2, "m": 3}, o), [
             "Gate: 2 of 3 gates confirmed able to fail", "Procedure: 8 runs, 1 order violations blocked",
             "Result: 1 of 5 passes broke later, fix followed 2",
-            "Review loop-backs: 13% of runs (last 30 days) vs 25% (30 days before)"])   # 12.5 rounds half up
+            "Review loop-backs: 13% of runs (1/8, last 30 days) vs 25% (3/12, 30 days before)"])   # R1: k/n per %; 12.5 rounds half up
         o["lb"]["prev"] = {"n": 0, "k": 0}
-        self.assertEqual(OC.sentences(None, o)[-1], "Review loop-backs: 13% of runs (last 30 days), no earlier data")
+        self.assertEqual(OC.sentences(None, o)[-1], "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")   # R2
         o["lb"]["cur"] = {"n": 0, "k": 0}
         self.assertEqual(len(OC.sentences(None, o)), 3)
 

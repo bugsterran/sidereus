@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import ROOT, js_all, js_fn
+from tests._load import ROOT, js_all, js_fn, sidereus
 from tests._node import node_e
 
 STUBS = """
@@ -19,8 +19,8 @@ SENT = [
     "Gate: {g} of {m} gates confirmed able to fail",
     "Procedure: {runs} runs, {jump} order violations blocked",
     "Result: {broke} of {n} passes broke later, fix followed {fixed}",
-    "Review loop-backs: {cur}% of runs (last 30 days) vs {prev}% (30 days before)",
-    "Review loop-backs: {cur}% of runs (last 30 days), no earlier data",
+    "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
+    "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
     "Latest report {date}",
     "No report yet",
 ]
@@ -61,9 +61,23 @@ class ResultLayer(unittest.TestCase):
         h = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % EV)
         for s in ("Gate: 2 of 3 gates confirmed able to fail", "Procedure: 9 runs, 1 order violations blocked",
                   "Result: 1 of 6 passes broke later, fix followed 2",
-                  "Review loop-backs: 25% of runs (last 30 days) vs 50% (30 days before)",
+                  "Review loop-backs: 25% of runs (2/8, last 30 days) vs 50% (2/4, 30 days before)",
                   "Latest report 2026-10-11", "<span class=pleocp>/d/eval/k/reports/2026-10-11.md</span>"):
             self.assertIn(s, h)
+
+    def test_loopback_matches_server(self):
+        # R3: panel template and output equal pl_outcome.OC_SENT / sentences() for the same counts (R1/R2 text)
+        oc = sidereus("pl_outcome")
+        with open(os.path.join(ROOT, "web", "js", "48i-pipeline-eval.js"), encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("lb: '" + oc.OC_SENT["lb"] + "'", src)
+        self.assertIn("lb0: '" + oc.OC_SENT["lb1"] + "'", src)
+        for cur, prev in (({"n": 8, "k": 1}, {"n": 12, "k": 3}), ({"n": 8, "k": 1}, {"n": 0, "k": 0})):
+            o = {"proc": {"runs": 8, "jump": 0}, "lb": {"cur": cur, "prev": prev}, "result": {"n": 1, "broke": 0, "fixed": 0}}
+            want = oc.sentences(None, o)[-1]
+            h = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: %s })));" % json.dumps(o))
+            self.assertIn("<li>" + want + "</li>", h)
+        self.assertEqual(want, "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")
 
     def test_ko_and_fallbacks(self):
         h = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % EV, "ko")
@@ -72,7 +86,7 @@ class ResultLayer(unittest.TestCase):
         r = _run("console.log(JSON.stringify([plEvalOutcome({ outcome: { proc: { runs: 3 }, lb: { cur: { n: 3, k: 1 }, prev: { n: 0, k: 0 } } } }),"
                  " plEvalOutcome({ outcome: { proc: { runs: 2 } } }), plEvalOutcome({}), plEvalOutcome(null),"
                  " plEvalOutcome({ outcome: { proc: { runs: 0 }, result: { n: 0 } } })]));")
-        self.assertIn("33% of runs (last 30 days), no earlier data", r[0])
+        self.assertIn("33% of runs (1/3, last 30 days), no earlier data", r[0])   # R2
         self.assertIn("No report yet", r[0])
         self.assertNotIn("loop-backs", r[1])   # no runs in either window
         self.assertEqual(r[2:], ["", "", ""])   # no runs and no passes: block hidden

@@ -44,8 +44,9 @@ OC_SENT = {
     "gate": "Gate: {g} of {m} gates confirmed able to fail",
     "proc": "Procedure: {runs} runs, {jump} order violations blocked",
     "result": "Result: {broke} of {n} passes broke later, fix followed {fixed}",
-    "lb": "Review loop-backs: {cur}% of runs (last 30 days) vs {prev}% (30 days before)",
-    "lb1": "Review loop-backs: {cur}% of runs (last 30 days), no earlier data",
+    # ⚠Keyed twice: web PLE_OC.lb/lb0 carry the same text (k/n beside each %: a bare % hides how few runs it rests on).
+    "lb": "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
+    "lb1": "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
     "rep": "Latest report {date} · {path}",
     "norep": "No report yet",
 }
@@ -507,7 +508,7 @@ def sentences(gate, oc, lang="en"):
            OC_SENT["result"].format(**c["result"])]
     cur, prev = c["lb"]["cur"], c["lb"]["prev"]
     if prev["n"]:
-        out.append(OC_SENT["lb"].format(cur=_pct(cur), prev=_pct(prev)))
+        out.append(OC_SENT["lb"].format(cur=_pct(cur), prev=_pct(prev), ck=cur["k"], cn=cur["n"], pk=prev["k"], pn=prev["n"]))
     elif cur["n"]:
-        out.append(OC_SENT["lb1"].format(cur=_pct(cur)))
+        out.append(OC_SENT["lb1"].format(cur=_pct(cur), ck=cur["k"], cn=cur["n"]))
     return out

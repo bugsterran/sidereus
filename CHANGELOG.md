@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Pipelines: the review loop-back line in the evaluation popup and the report shows the run counts behind each percentage, e.g. «72% of runs (43/60, last 30 days)» ([#33](https://github.com/bugsterran/sidereus/issues/33)).
 - With several Claude Code accounts signed in, the official session lookup asks every account at once instead of one after another, so the first screen after a restart fills sooner.
 
 ### Fixed
