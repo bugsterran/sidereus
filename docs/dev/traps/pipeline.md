@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **An idle run was dropped mid-flow and its next stage denied as a jump** (hooks/pl_flow.py `_is_open` · `_run_of`).
+  - Cause: `t1` moves only on an allowed Pre, so an overnight gap or one stage agent running past `IDLE_S` (6 h) archived the run, opened an empty one and denied the next stage with «You skipped <every earlier stage>».
+  - ⇒ An un-ended idle run stays open when the incoming title is a legal step (`_jumped` empty) other than the first stage; `_run_of`, `_boundary`, `_declare` and the `_keep_proj` project lookup share that rule.
+  - ⚠Never let the first stage or a jump continue an idle run: the first stage is a new request, a jump still gets a fresh run and the deny. `tests/test_pl_flow.py` `test_idle_run_continues_on_next_stage`.
+
 - **A dirty-tree FAIL marked every earlier PASS «broke»** (sidereus/harness_trail.py `_evidence_state`).
   - Cause: any later same-mode FAIL on an overlapping step broke a PASS, including a FAIL run on uncommitted work of the next change. ★2026-11-16: all 54 `full` PASSes of 30 days read «broke» from one dirty `screen` FAIL (head a68160f4, before its baseline update), so `pl_outcome` gave `pl_broke` for sidereus-change, sidereus-bugfix and quick-fix.
   - ⇒ A FAIL row with `dirty` True is skipped: it neither breaks a PASS nor turns «refixed» back into «broke»; a clean FAIL keeps the old rule.

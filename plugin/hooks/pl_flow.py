@@ -940,8 +940,32 @@ def _resume_note(r, now, why):
     return why
 
 
-def _is_open(r, now):
-    return isinstance(r, dict) and not r.get("end") and now - float(r.get("t1") or 0) <= IDLE_S
+def _is_open(r, now, st=None, title=None):
+    """Un-ended run touched within IDLE_S; given stages `st` and the incoming `title`, an idle one stays open when
+    `title` is a legal step (_jumped empty) other than the first stage."""
+    if not isinstance(r, dict) or r.get("end"):
+        return False
+    if now - float(r.get("t1") or 0) <= IDLE_S:
+        return True
+    # ⚠t1 moves only on an allowed Pre, so sleep or one stage agent running past IDLE_S counted as idle: the run was
+    #   replaced by an empty one and the next stage was denied as skipping every earlier stage. First stage = new request.
+    if st is None or _idx(st, title or "") in (-1, _plain_next(st, -1)):
+        return False
+    try:
+        rr = dict(_new_run("", now), **r)
+        rr["skipok"] = rr["skipok"] if isinstance(rr.get("skipok"), list) else []
+        return not _jumped(st, rr, title)
+    except Exception:
+        return False
+
+
+def _keep_proj(old, name, title, now):
+    """The un-ended run's project for _project, or None when that run is idle and `title` does not continue it."""
+    p = old.get("proj") if isinstance(old, dict) and not old.get("end") else None
+    if not p or _is_open(old, now):
+        return p
+    pl = _stages(p, name) if isinstance(p, str) else None
+    return p if pl and _is_open(old, now, pl[0], title) else None
 
 
 def _deny_save(path, name, title, code, now):
@@ -1559,7 +1583,7 @@ def _boundary(st, r, title, now, cont=False):
     SendMessage continuing one of its agents) any earlier stage while the run sits on its last stage (a new change).
     A declared loop-back to it (cur's onFail goto, or pending ret) and a re-mark at cur stay in the same run.
     Returns True when closed; the caller's `_run_of` then archives it and opens a fresh run."""
-    if not _is_open(r, now):
+    if not _is_open(r, now, st, title):
         return False
     t, c = _idx(st, title), _idx(st, r.get("cur") or "")
     # ⚠A run sitting on its last stage is finished: a backward tag at any stage is a new request (one starting at
@@ -1577,12 +1601,12 @@ def _boundary(st, r, title, now, cont=False):
     return True
 
 
-def _run_of(d, name, cwd, now, fresh=True):
-    """Run `name` in loaded runs file `d`, normalised; with `fresh` an ended or idle one is replaced by a new run
-    (the replaced one goes to d["past"])."""
+def _run_of(d, name, cwd, now, fresh=True, st=None, title=None):
+    """Run `name` in loaded runs file `d`, normalised; with `fresh` an ended or idle one (not continued by `title`,
+    see _is_open) is replaced by a new run (the replaced one goes to d["past"])."""
     old = d["runs"].get(name)
     r = dict(_new_run(cwd, now), **old) if isinstance(old, dict) else None
-    if not r or (fresh and (r.get("end") or now - float(r.get("t1") or 0) > IDLE_S)):
+    if not r or (fresh and not _is_open(r, now, st, title)):
         if isinstance(old, dict):
             _archive(d, name, old)
         r = _new_run(cwd, now)
@@ -1646,13 +1670,13 @@ def _declare(ev, cwd, path, desc, now):
             o = d["runs"].get(name)
             if model is None and _boundary(pl[0], o, title, now):   # skipping the first stage of a run already past it = a new run
                 _ledger_add(o, name, now)
-            if model is None and _is_open(o, now) and 0 <= _idx(pl[0], title) <= _idx(pl[0], o.get("cur") or ""):
+            if model is None and _is_open(o, now, pl[0], title) and 0 <= _idx(pl[0], title) <= _idx(pl[0], o.get("cur") or ""):
                 continue   # ⚠the open run already passed this stage: a no-op, never a second run
             if model is None and isinstance(o, dict) and o.get("stop") and o.get("end") \
                     and _idx(pl[0], title) > _idx(pl[0], o.get("cur") or ""):
                 continue   # ⚠skipping the rest of a stopped run acknowledges the stop; a fresh run here stayed open forever
-            fresh = not _is_open(o, now)
-            r = _run_of(d, name, cwd, now)
+            fresh = not _is_open(o, now, pl[0], title)
+            r = _run_of(d, name, cwd, now, st=pl[0], title=title)
             _set_proj(r, ev, proj, name, now, fresh, o)
             if model is None:
                 if title not in r["skipok"]:
@@ -2389,8 +2413,7 @@ def bash_denied(ev, desc, mark_dir):
         now = _now()
         d = _load(os.path.join(mark_dir, sid + ".runs.json"))
         old = d["runs"].get(name)
-        keep = old.get("proj") if isinstance(old, dict) and not old.get("end") and now - float(old.get("t1") or 0) <= IDLE_S else None
-        proj = _project(ev, "Bash", name, title, keep)
+        proj = _project(ev, "Bash", name, title, _keep_proj(old, name, title, now))
         pl = _stages(proj, name) if proj else None
         if not pl or _apply_off(proj):
             return False
@@ -2402,7 +2425,7 @@ def bash_denied(ev, desc, mark_dir):
         if _closed_tail(r, st, title, now):
             return False
         _boundary(st, r, title, now)
-        return bool(_jumped(st, _run_of(d, name, cwd, now), title))
+        return bool(_jumped(st, _run_of(d, name, cwd, now, st=st, title=title), title))
     except Exception:
         return False
 
@@ -2463,8 +2486,7 @@ def _flow(plat, ev):
     path = os.path.join(MARK_DIR, sid + ".runs.json")   # ⚠never <sid>.json: agents.plm_of reads that name
     now = _now()
     old = _load(path)["runs"].get(name)   # lockless peek: only for the open run's project
-    keep = old.get("proj") if isinstance(old, dict) and not old.get("end") and now - float(old.get("t1") or 0) <= IDLE_S else None
-    proj = _project(ev, tool, name, title, keep)
+    proj = _project(ev, tool, name, title, _keep_proj(old, name, title, now))
     pl = _stages(proj, name) if proj else None
     if not pl or _apply_off(proj):
         _why(ev, "no-project" if not proj else "no-stages" if not pl else "apply-off")
@@ -2507,8 +2529,8 @@ def _flow(plat, ev):
             # ⚠Before was_open: a boundary-closed run is not open, so a refused dispatch below saves nothing.
             if _boundary(st, r, title, now, tool == "SendMessage"):   # ⚠SendMessage = a fix loop of this run's agent
                 _ledger_add(r, name, now)
-            was_open, prev = _is_open(r, now), r
-            r = _run_of(d, name, cwd, now)
+            was_open, prev = _is_open(r, now, st, title), r
+            r = _run_of(d, name, cwd, now, st=st, title=title)
             _set_proj(r, ev, proj, name, now, not was_open, prev)   # later Bash/SendMessage/Post of this run use the same file
             fit = None if shell else _fit(ev, tool, name, st[_idx(st, title)], r, [proj, cwd, _git_root(cwd)])
             if fit:

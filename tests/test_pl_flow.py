@@ -990,6 +990,29 @@ class Flow(unittest.TestCase):
         self.assertIsNone(self.pre("설계"))
         self.assertEqual(self.run_()["t0"], self.t)
 
+    def test_idle_run_continues_on_next_stage(self):
+        self.pre("설계"), self.post("설계")
+        t0 = self.run_()["t0"]
+        self.t += H.IDLE_S + 1   # overnight gap: the next stage still belongs to the same run
+        self.assertIsNone(self.pre("구현"))
+        r = self.run_()
+        self.assertEqual((r["t0"], r["cur"], r["st"]["설계"]["s"]), (t0, "구현", "done"))
+
+    def test_idle_run_jump_still_denied(self):
+        self.pre("설계"), self.post("설계")
+        self.t += H.IDLE_S + 1   # a jump does not continue an idle run: fresh run, every earlier stage unrun
+        self.assertIn("You skipped 설계, 구현;", self.pre("검증")["permissionDecisionReason"])
+
+    def test_idle_run_first_stage_opens_new_run(self):
+        self.pre("설계"), self.post("설계")
+        t0 = self.run_()["t0"]
+        self.t += H.IDLE_S + 1
+        self.assertIsNone(self.pre("설계"))
+        self.assertEqual(self.run_()["t0"], self.t)
+        with open(os.path.join(self.marks, SID + ".runs.json"), encoding="utf-8") as f:
+            past = json.load(f)["past"][N]
+        self.assertEqual([p["t0"] for p in past], [t0])   # the idle run was archived
+
     def test_background_keeps_inflight(self):
         self.pre("설계")
         t = self.post("설계", bg=True)
