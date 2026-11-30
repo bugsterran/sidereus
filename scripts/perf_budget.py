@@ -366,7 +366,7 @@ def live_build():
     try:
         env = dict(os.environ, PYTHONPYCACHEPREFIX=os.path.join(tmp, "pyc"), GIT_OPTIONAL_LOCKS="0")
         r = subprocess.run([sys.executable, os.path.abspath(__file__), "--build-child", tmp],
-                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+                           cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=180)
         d = json.loads((r.stdout.strip().splitlines() or ["{}"])[-1])
         return d.get("cold"), d.get("build")
     except (OSError, ValueError, subprocess.SubprocessError):

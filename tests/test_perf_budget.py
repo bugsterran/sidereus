@@ -133,7 +133,7 @@ class LiveBuild(unittest.TestCase):
                 "    try:\n        f(); r.append('wrote')\n"
                 "    except PermissionError:\n        r.append('blocked')\n"
                 "print(','.join(r))\n")
-        r = subprocess.run([sys.executable, "-c", code, spec.origin, tmp, out], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-c", code, spec.origin, tmp, out], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.stdout.strip(), "blocked,blocked,blocked", r.stderr)
         self.assertTrue(os.path.isfile(os.path.join(tmp, "ok.txt")))
         self.assertEqual(os.listdir(out), [])
