@@ -1003,6 +1003,30 @@ class Flow(unittest.TestCase):
         self.t += H.IDLE_S + 1   # a jump does not continue an idle run: fresh run, every earlier stage unrun
         self.assertIn("You skipped 설계, 구현;", self.pre("검증")["permissionDecisionReason"])
 
+    def test_idle_run_backward_middle_stage_opens_new_run(self):
+        self.to_review()
+        self.pre("리뷰"), self.post("리뷰")
+        t0 = self.run_()["t0"]
+        self.t += H.IDLE_S + 1   # ⚠a backward non-first title is not a legal step of an idle run: new request
+        self.assertIn("You skipped 설계, 구현;", self.pre("검증")["permissionDecisionReason"])
+        self.assertNotEqual(self.run_()["t0"], t0)
+
+    def test_idle_run_loop_back_continues(self):
+        self.to_review()
+        t0 = self.run_()["t0"]
+        self.t += H.IDLE_S + 1   # cur's onFail goto after a long gap stays in the same run
+        self.assertIsNone(self.pre("구현"))
+        r = self.run_()
+        self.assertEqual((r["t0"], r["cur"], r["st"]["설계"]["s"]), (t0, "구현", "done"))
+
+    def test_idle_run_same_stage_in_flight_continues(self):
+        self.pre("설계"), self.post("설계")
+        self.pre("구현")   # still in flight: no Post yet
+        t0 = self.run_()["t0"]
+        self.t += H.IDLE_S + 1   # one stage agent ran past IDLE_S: its own stage continues the run
+        self.assertIsNone(self.pre("구현"))
+        self.assertEqual(self.run_()["t0"], t0)
+
     def test_idle_run_first_stage_opens_new_run(self):
         self.pre("설계"), self.post("설계")
         t0 = self.run_()["t0"]

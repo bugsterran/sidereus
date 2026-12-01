@@ -941,8 +941,8 @@ def _resume_note(r, now, why):
 
 
 def _is_open(r, now, st=None, title=None):
-    """Un-ended run touched within IDLE_S; given stages `st` and the incoming `title`, an idle one stays open when
-    `title` is a legal step (_jumped empty) other than the first stage."""
+    """Un-ended run touched within IDLE_S; given stages `st` and the incoming `title` (not the first stage), an idle
+    one stays open for a forward legal step, cur's onFail goto or pending ret, or cur while it has work in flight."""
     if not isinstance(r, dict) or r.get("end"):
         return False
     if now - float(r.get("t1") or 0) <= IDLE_S:
@@ -954,7 +954,14 @@ def _is_open(r, now, st=None, title=None):
     try:
         rr = dict(_new_run("", now), **r)
         rr["skipok"] = rr["skipok"] if isinstance(rr.get("skipok"), list) else []
-        return not _jumped(st, rr, title)
+        t, c = _idx(st, title), _idx(st, rr["cur"] or "")
+        if t > c:
+            return not _jumped(st, rr, title)
+        # ⚠_jumped is [] for any title at or before cur, so a stale run absorbed a new request starting at a middle stage
+        f = _onfail(st[c])
+        if (f and f["goto"] == title) or rr.get("ret") == title:
+            return True
+        return t == c and int((rr.get("inflight") or {}).get(title) or 0) > 0
     except Exception:
         return False
 

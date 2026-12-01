@@ -6,8 +6,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - **An idle run was dropped mid-flow and its next stage denied as a jump** (hooks/pl_flow.py `_is_open` · `_run_of`).
   - Cause: `t1` moves only on an allowed Pre, so an overnight gap or one stage agent running past `IDLE_S` (6 h) archived the run, opened an empty one and denied the next stage with «You skipped <every earlier stage>».
-  - ⇒ An un-ended idle run stays open when the incoming title is a legal step (`_jumped` empty) other than the first stage; `_run_of`, `_boundary`, `_declare` and the `_keep_proj` project lookup share that rule.
+  - ⇒ An un-ended idle run stays open when the incoming title legally continues it (the exact rule is the next entry) and is not the first stage; `_run_of`, `_boundary`, `_declare` and the `_keep_proj` project lookup share that rule.
   - ⚠Never let the first stage or a jump continue an idle run: the first stage is a new request, a jump still gets a fresh run and the deny. `tests/test_pl_flow.py` `test_idle_run_continues_on_next_stage`.
+- **A stale run absorbed a new request starting at a middle stage** (hooks/pl_flow.py `_is_open`).
+  - Cause: `_jumped` returns [] for any title at or before `cur`, so an idle run continued on a backward non-first title and the skipped earlier stages were no longer denied.
+  - ⇒ An idle run stays open only for a forward step with `_jumped` empty, cur's onFail `goto` or the pending `ret`, or `cur` itself while `inflight[cur]` > 0.
+  - ⚠Never use «`_jumped` is empty» alone as «continues the run» for titles at or before `cur`. `test_idle_run_backward_middle_stage_opens_new_run`, `test_idle_run_loop_back_continues`.
 
 - **A dirty-tree FAIL marked every earlier PASS «broke»** (sidereus/harness_trail.py `_evidence_state`).
   - Cause: any later same-mode FAIL on an overlapping step broke a PASS, including a FAIL run on uncommitted work of the next change. ★2026-11-16: all 54 `full` PASSes of 30 days read «broke» from one dirty `screen` FAIL (head a68160f4, before its baseline update), so `pl_outcome` gave `pl_broke` for sidereus-change, sidereus-bugfix and quick-fix.
