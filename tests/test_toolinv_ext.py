@@ -16,7 +16,7 @@ ppi, pcx, pgm = sidereus("plat_pi"), sidereus("plat_codex"), sidereus("plat_gemi
 hr, hs = sidereus("hook_remove"), sidereus("harness")
 SECRET = "SECRET-ENV-do-not-leak"
 ARGSECRET = "SECRET-ARG-do-not-leak"
-TOKEN = "abcdef0123456789abcdef"
+TOKEN = "abcdef0123456789abcdef"  # gitleaks:allow
 HOOKSECRET = "API_TOKEN=" + TOKEN
 
 CODEX_TOML = """model = "o4"
