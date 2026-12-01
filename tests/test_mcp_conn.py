@@ -16,6 +16,7 @@ TV = sidereus("toolinv")
 CX = sidereus("ctxsrc")
 PC = sidereus("plat_codex")
 PP = sidereus("plat_pi")
+PG = sidereus("plat_gemini")
 H = sidereus("harness")
 NOW = 1_800_000_000.0
 SECRET = "SECRET-PAYLOAD-never-kept"
@@ -66,14 +67,16 @@ class McpConnTest(unittest.TestCase):
                                                      self.other: {"mcpServers": {"elsewhere": {"command": "y"}}}}})
         self.rows = [{"sid": S1, "plat": "cc", "cwd": self.cwd}, {"sid": S2, "plat": "cc", "cwd": self.cwd},
                      {"sid": CXS, "plat": "cx", "cwd": self.cwd}, {"sid": "pi-1", "plat": "pi", "cwd": self.cwd},
-                     {"sid": "gm-1", "plat": "gm", "cwd": self.cwd}]
+                     {"sid": "gm-1", "plat": "gm", "cwd": self.cwd}, {"sid": "cu-1", "plat": "cu", "cwd": self.cwd}]
         self.saved = [(CX, "CLAUDE_DIR", CX.CLAUDE_DIR), (CX, "CLAUDE_JSON", CX.CLAUDE_JSON), (TV, "_allowed_cwds", TV._allowed_cwds),
                       (TI, "CLAUDE_PROJECTS", TI.CLAUDE_PROJECTS), (TI, "TI_BG", TI.TI_BG), (PC, "root", PC.root), (PP, "root", PP.root),
+                      (PG, "root", PG.root),
                       (MC, "sessions_rows", MC.sessions_rows), (MC, "_now", MC._now), (MC, "_git_root", MC._git_root)]
         CX.CLAUDE_DIR, CX.CLAUDE_JSON = cd, os.path.join(t, "cj.json")
         TV._allowed_cwds = lambda: []
         TI.CLAUDE_PROJECTS, TI.TI_BG = os.path.join(t, "projects"), False
         PC.root, PP.root = (lambda: os.path.join(t, "codex")), (lambda: os.path.join(t, "pi"))
+        PG.root = lambda: os.path.join(t, "gemini")
         MC.sessions_rows, MC._now, MC._git_root = (lambda: self.rows), (lambda: NOW), (lambda d: "")
         TI.reset()
         self._clear()
@@ -246,7 +249,7 @@ class McpConnTest(unittest.TestCase):
         self.assertNotIn(SECRET, json.dumps(b))
 
     def test_other_cli_unsupported(self):
-        b = MC.conn("gm-1")
+        b = MC.conn("cu-1")
         self.assertEqual((b["ok"], b["supported"], b["servers"], b["counts"]), (True, False, [], False))
 
     def test_nongoal_no_spawn_imports(self):
@@ -286,7 +289,7 @@ class McpConnTest(unittest.TestCase):
 
     def test_demo_shape_matches(self):
         dt = sidereus("demo_tools")
-        rows = [{"sid": "d-cc", "plat": "cc"}, {"sid": "d-pi", "plat": "pi"}, {"sid": "d-gm", "plat": "gm"}]
+        rows = [{"sid": "d-cc", "plat": "cc"}, {"sid": "d-pi", "plat": "pi"}, {"sid": "d-gm", "plat": "gm"}, {"sid": "d-cu", "plat": "cu"}]
         code, b = dt._demo_mcp_conn(NOW, "d-cc", rows)
         self.assertEqual((code, set(b), set(b["servers"][0])),
                          (200, {"ok", "now", "sid", "plat", "supported", "counts", "since", "scanning", "checked", "servers", "totals",
@@ -306,10 +309,16 @@ class McpConnTest(unittest.TestCase):
         self.assertEqual(set(r["n"] for k in MC.MC_KINDS for r in pk[k]["items"]), {None})
         self.assertEqual(set(pk["hook"]["items"][0]), {"name", "scope", "plug", "path", "files", "subs", "n", "last"})
         self.assertNotIn("counts", kd["skill"])
-        self.assertEqual(dt._demo_mcp_conn(NOW, "d-gm", rows)[1]["kinds"], MC._kinds_none())
+        self.assertEqual(dt._demo_mcp_conn(NOW, "d-cu", rows)[1]["kinds"], MC._kinds_none())
         self.assertEqual(set(s["state"] for s in b["servers"]), set(MC.MC_STATES))
         self.assertEqual(set(s["n"] for s in dt._demo_mcp_conn(NOW, "d-pi", rows)[1]["servers"]), {None})
-        self.assertFalse(dt._demo_mcp_conn(NOW, "d-gm", rows)[1]["supported"])
+        self.assertFalse(dt._demo_mcp_conn(NOW, "d-cu", rows)[1]["supported"])
+        g = dt._demo_mcp_conn(NOW, "d-gm", rows)[1]   # Gemini: listed from config, counts unknown everywhere
+        self.assertEqual((g["supported"], g["counts"]), (True, False))
+        self.assertTrue(all(g["kinds"][k]["supported"] and g["kinds"][k]["counts"] is False and g["kinds"][k]["items"] for k in MC.MC_KINDS))
+        self.assertEqual(set(r["n"] for k in MC.MC_KINDS for r in g["kinds"][k]["items"]), {None})
+        self.assertEqual((set(s["n"] for s in g["servers"]), set(s["state"] for s in g["servers"])), ({None}, {"unknown"}))
+        self.assertEqual(set(g["servers"][0]), set(b["servers"][0]))
         self.assertFalse(dt._demo_mcp_conn(NOW, "zz", rows)[1]["ok"])
 
 

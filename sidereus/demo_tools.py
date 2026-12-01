@@ -462,6 +462,38 @@ def _demo_pi_kinds():
                 for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))
 
 
+DEMO_MCP_GM = [("issue-tracker", "project", "", "http", True), ("docs-search", "user", "", "stdio", True),
+               ("legacy-search", "user", "", "sse", False), ("cloud-run", "plugin", "cloud-run", "stdio", True)]
+DEMO_GM_SK = [("review", "cmd", "user", ""), ("git:commit", "cmd", "user", ""), ("cloud-run:deploy", "cmd", "plugin", "cloud-run"),
+              ("summarize", "skill", "user", "")]
+DEMO_GM_AG = [("researcher", "user"), ("builder", "project")]
+DEMO_GM_HK = [("BeforeTool", "user", ["run_shell_command"]), ("AfterAgent", "project", [""])]
+
+
+def _demo_gm_kinds():
+    """Demo Gemini `kinds` (mcp_conn._ext_kinds shape): commands/*.toml + skills, agents, settings.json hook events; counts False."""
+    home, proj = "~/.gemini", "~/src/acme-web/.gemini"
+
+    def sk_path(nm, kd, sc, pl):
+        if kd == "skill":
+            return home + "/skills/%s/SKILL.md" % nm
+        base = home + "/extensions/%s" % pl if sc == "plugin" else home
+        return base + "/commands/%s.toml" % (nm.split(":", 1)[1] if sc == "plugin" else nm.replace(":", "/"))
+    sk = [{"name": nm, "kind": kd, "scope": sc, "plug": "", "n": None, "last": None, "path": sk_path(nm, kd, sc, pl)}
+          for nm, kd, sc, pl in DEMO_GM_SK]
+    ag = [{"name": nm, "scope": sc, "plug": "", "n": None, "last": None,
+           "path": (proj if sc == "project" else home) + "/agents/%s.md" % nm} for nm, sc in DEMO_GM_AG]
+    hk = []
+    for ev, sc, ms in DEMO_GM_HK:
+        p = (proj if sc == "project" else home) + "/settings.json"
+        hk.append({"name": ev, "scope": sc, "plug": "", "path": p, "n": None, "last": None,
+                   "files": [{"scope": sc, "path": p, "matcher": m} for m in ms], "subs": []})
+    order = ("project", "user", "plugin", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
+    return dict((kd, {"supported": True, "more": 0, "counts": False,
+                      "items": sorted(rows, key=lambda r: (order.index(r["scope"]), r["plug"], r["name"].lower()))})
+                for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))
+
+
 def _demo_mcp_conn(now, sid, rows):
     """Demo GET /api/mcp-conn body for a session on the demo screen — invented server names only."""
     row = next((r for r in rows if sid and r.get("sid") == sid), None)
@@ -481,7 +513,11 @@ def _demo_mcp_conn(now, sid, rows):
         servers = [{"name": nm, "scope": sc, "plug": "", "transport": tr, "on": True, "state": "unknown", "err": "",
                     "at": 0, "n": None, "last": None} for nm, sc, tr in DEMO_MCP_PI]
         kinds = _demo_pi_kinds()
-    return 200, {"ok": True, "now": int(now), "sid": sid, "plat": plat, "supported": plat in ("cc", "cx", "pi"),
+    elif plat == "gm":   # config only: every server unknown, n None (Gemini records no per-server calls)
+        servers = [{"name": nm, "scope": sc, "plug": pl, "transport": tr, "on": on, "state": "unknown", "err": "",
+                    "at": 0, "n": None, "last": None} for nm, sc, pl, tr, on in DEMO_MCP_GM]
+        kinds = _demo_gm_kinds()
+    return 200, {"ok": True, "now": int(now), "sid": sid, "plat": plat, "supported": plat in ("cc", "cx", "pi", "gm"),
                  "counts": plat in ("cc", "cx"), "since": 0, "scanning": False, "checked": int(now), "servers": servers,
                  "totals": dict((s, sum(1 for x in servers if x["state"] == s)) for s in ("ok", "fail", "auth", "unknown")),
                  "kinds": kinds}

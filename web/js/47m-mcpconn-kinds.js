@@ -10,7 +10,7 @@ function mcpcKindItems(d, k){
   const b = mcpcKindBlock(d, k);
   return b ? b.items.filter(x => x && typeof x.name === 'string' && x.name) : [];
 }
-// counts:false (pi, Codex) = the CLI records no per-item calls: every count is unknown, never 0; a CC block has no key.
+// counts:false (pi, Codex, Gemini) = the CLI records no per-item calls: every count is unknown, never 0; a CC block has no key.
 function mcpcKindNoCount(b){ return !!b && b.counts === false; }
 function mcpcKindFind(d, k, name){ return name ? mcpcKindItems(d, k).find(x => x.name === name) || null : null; }
 // n: number = counted (0 = not used); missing = not recorded (⚠unknown is not «Not used»).

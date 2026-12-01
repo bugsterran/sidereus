@@ -4,9 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
-- **pi/Codex «Session tools» have no per-item call source** (`sidereus/mcp_conn.py` `_ext_kinds`): neither CLI records skill/agent/hook runs Sidereus can read.
-  - ⇒ Nodes carry `n`/`last` null and each block `counts: false` (unknown, never 0); pi extensions show as hook nodes (one per name); project scope = what `toolinv_ext` reads (pi `.pi/agents`, Codex `.codex/skills`) from cwd, else its git root.
-  - ⚠Never pass pi extension rows (`key == []`) through `_hook_rows` (key[1] raises) or `_md_rows` (writes 0). `tests/test_mcp_conn_kinds.py` `test_r3_counts_null`.
+- **pi/Codex/Gemini «Session tools» have no per-item call source** (`sidereus/mcp_conn.py` `_ext_kinds`, `_gm`): none of them records skill/agent/hook runs (Gemini: nor MCP calls) Sidereus can read.
+  - ⇒ Nodes carry `n`/`last` null and each block `counts: false` (unknown, never 0); pi extensions show as hook nodes (one per name); project scope = what `toolinv_ext` reads (pi `.pi/agents`, Codex `.codex/skills`, Gemini `.gemini/*`) from cwd, else its git root. Gemini MCP servers are all `unknown` with `n` null.
+  - ⚠Never pass pi extension rows (`key == []`) through `_hook_rows` (key[1] raises) or `_md_rows` (writes 0). `tests/test_mcp_conn_kinds.py` `test_r3_counts_null`, `test_r2_gemini_counts_null`.
+  - ⚠Gemini hooks are listed even when `hooksConfig.enabled` is not true (kind nodes carry no on/off; the Tools tab shows them the same way), and project `.gemini` config is read regardless of `trustedFolders.json` or extension enablement (same gap as the Tools tab).
+  - ⚠Gemini transport is `plat_gemini._mcp_items`' key-presence rule (`url` = sse, `httpUrl` = http), not `mcp_conn._transport` (`url` = http for Claude Code); `test_r3_gemini_mcp` checks both on the same entries.
+  - ⚠`plat_gemini._load_json` reads a half-written, unreadable or JSONC (`//`, which Gemini accepts) config as `{}` = no servers, «0»; `_gm` re-checks user/project settings.json and every gemini-extension.json and answers supported:false + `_kinds_none()` when one exists but is not a JSON object (`test_r3_gemini_unparsable_config_unknown`).
+  - ⚠Gemini applies every scope's `mcp.excluded` to every server; `toolinv_ext._gemini` (Tools tab, no single project) applies a project's only to its own servers, so `_gm` adds the session project's excludes to user/extension servers (`test_r3_gemini_project_excludes_every_scope`).
 
 - **CLI homes hold plaintext credentials** (`sidereus/toolinv_ext.py` `tool_file_all`): `~/.codex/auth.json`, `~/.gemini/oauth_creds.json`, `~/.pi/agent/auth.json` (unlike `~/.claude` on macOS, which uses the keychain); a repo-committed symlink into them resolved inside the CLI-home root.
   - ⇒ Project rows read only under their project, user rows only under the CLI home, extension rows only under their folder; `auth.json`/`oauth_creds.json`/`mcp-auth.json`/`google_accounts.json`/`*.sqlite` (real path) always 404.

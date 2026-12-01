@@ -5,7 +5,7 @@ Codex (`plat_codex.root()` + <proj>/.codex): skills (incl. .system) · prompts/*
 Gemini (`plat_gemini.root()` + <proj>/.gemini): settings.json mcpServers/hooks · commands/*.toml · agents · skills · extensions.
 ⚠No write path resolves these ids: `toolinv.item_by_id` and every writer read `toolinv._raw_items` (Claude Code only).
 ⚠Usage counts come from Claude Code transcripts only, so these rows carry `uses: null` (unknown, never 0).
-`session_items(plat, proj)` feeds mcp_conn «Session tools» for one pi/Codex session (same readers, one project).
+`session_items(plat, proj, kinds)` feeds mcp_conn «Session tools» for one pi/Codex/Gemini session (same readers, one project).
 """
 import glob
 import json
@@ -337,14 +337,15 @@ def _gemini(projs):
 SESSION_KINDS = ("skill", "cmd", "agent", "hook")
 
 
-def session_items(plat, proj):
-    """Skill/cmd/agent/hook items one pi ("pi") or Codex ("cx") session loads: the CLI home + `proj` ("" = home only).
+def session_items(plat, proj, kinds=SESSION_KINDS):
+    """Items of `kinds` one pi ("pi"), Codex ("cx") or Gemini ("gm") session loads: the CLI home + `proj` ("" = home only).
+    Gemini passes kinds + ("mcp",) so its servers come from the same single read (mcp items keep `entry`: server-side only).
     ⚠None on any failure, so mcp_conn shows unknown instead of an empty (zero) inventory."""
-    fn = {"pi": _pi, "cx": _codex}.get(plat)
+    fn = {"pi": _pi, "cx": _codex, "gm": _gemini}.get(plat)
     if fn is None:
         return None
     try:
-        return [it for it in fn([proj] if proj else []) if it["kind"] in SESSION_KINDS]
+        return [it for it in fn([proj] if proj else []) if it["kind"] in kinds]
     except Exception:
         return None
 

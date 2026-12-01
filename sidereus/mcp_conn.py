@@ -9,7 +9,9 @@ Claude Code: config from `toolinv._raw_items` + per-session evidence from `tooli
 Codex: config.toml `[mcp_servers.*]` names + the session's rollout `item_completed` McpToolCall items (server/status only).
 pi: mcp.json names + per-server calls from the Sidereus pi extension (`ext_store.ext_mcp`; pi's session file shows
   only `codemode`). ok/fail needs the extension's `is_error` flag; a hook-less row or an older extension = unknown.
-pi/Codex `kinds`: `toolinv_ext.session_items` (CLI home + the session's project); no per-item call source, so n/last null.
+pi/Codex/Gemini `kinds`: `toolinv_ext.session_items` (CLI home + the session's project); no per-item call source, so n/last null.
+Gemini: settings.json mcpServers (user · project) + extension gemini-extension.json, `mcp.excluded` = off; no call or
+  connect record is read, so every server is unknown with n null and counts false.
 """
 import glob
 import json
@@ -18,7 +20,7 @@ import re
 import threading
 import time
 
-from sidereus import ctxsrc, ext_store, plat_codex, plat_pi, toolidx, toolinv, toolinv_ext
+from sidereus import ctxsrc, ext_store, plat_codex, plat_gemini, plat_pi, toolidx, toolinv, toolinv_ext
 from sidereus.gitinfo import _git_root
 from sidereus.sessions import sessions_rows
 from sidereus.transcript import iso_epoch
@@ -28,7 +30,7 @@ MC_TTL_S = 10                # per-session result cache; the page polls
 MC_CACHE_N = 64              # cached session results / Codex rollout files kept
 MC_NAME_MAX = 120
 MC_JSON_MAX = 1 << 20        # mcp.json / trust.json bytes read at most (larger -> treated as unreadable)
-MC_PLATS = ("cc", "cx", "pi")
+MC_PLATS = ("cc", "cx", "pi", "gm")
 MC_SCOPES = ("project", "user", "plugin", "cloud", "seen")
 MC_STATES = ("ok", "fail", "auth", "unknown")
 MC_KINDS = ("skill", "agent", "hook")   # `kinds` block; the Skills chip also holds slash commands (kind cmd)
@@ -223,12 +225,12 @@ def _cc_kinds(ev, raw, cwd):
 
 
 def _kinds_none():
-    """Gemini / other CLIs, or a pi/Codex inventory that failed to read: unknown, never an empty zero."""
+    """Other CLIs, or a pi/Codex/Gemini inventory that failed to read: unknown, never an empty zero."""
     return dict((k, {"supported": False, "items": [], "more": 0}) for k in MC_KINDS)
 
 
 def _ext_proj(cwd, sub):
-    """Project dir a pi/Codex session reads `<sub>` (".pi"/".codex") from: realpath of cwd, else of its git root; "" = none."""
+    """Project dir a pi/Codex/Gemini session reads `<sub>` (".pi"/".codex"/".gemini") from: realpath of cwd, else of its git root; "" = none."""
     for p in ((cwd, _git_root(cwd)) if cwd else ()):
         rp = os.path.realpath(p) if p else ""
         if rp and os.path.isdir(os.path.join(rp, sub)):
@@ -270,7 +272,7 @@ def _ext_hooks(items):
 
 
 def _ext_kinds(items):
-    """`kinds` of a pi/Codex session from toolinv_ext.session_items; `counts: False` = per-item calls are not recorded."""
+    """`kinds` of a pi/Codex/Gemini session from toolinv_ext.session_items; `counts: False` = per-item calls are not recorded."""
     return {"skill": dict(_kind_cap(_ext_md([it for it in items if it["kind"] in ("skill", "cmd")], True)), counts=False),
             "agent": dict(_kind_cap(_ext_md([it for it in items if it["kind"] == "agent"], False)), counts=False),
             "hook": dict(_kind_cap(_ext_hooks([it for it in items if it["kind"] == "hook"])), counts=False)}
@@ -279,6 +281,53 @@ def _ext_kinds(items):
 def _ext_session_kinds(plat, cwd, sub):
     items = toolinv_ext.session_items(plat, _ext_proj(cwd, sub))
     return _kinds_none() if items is None else _ext_kinds(items)
+
+
+def _gm_transport(e):
+    """⚠Same key-presence rule as plat_gemini._mcp_items (harness map): Gemini `url` is SSE, `httpUrl` is HTTP, so not `_transport`."""
+    return "http" if "httpUrl" in e else "sse" if "url" in e else "stdio" if "command" in e else ""
+
+
+def _gm_json(p):
+    """A Gemini JSON config: {} when missing, None when it exists but is not a JSON object (half-written, unreadable,
+    or JSONC with `//` comments, which Gemini itself accepts) — unknown, never an empty inventory."""
+    if not os.path.exists(p):
+        return {}
+    try:
+        with open(p, "rb") as f:
+            d = json.loads(f.read(MC_JSON_MAX).decode("utf-8-sig", "replace"))   # same cap and BOM rule as plat_gemini._load_json
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def _gm(cwd):
+    """(servers, kinds, ok) of a Gemini session from one `toolinv_ext.session_items` read (user · project · extension).
+    Gemini logs no per-server calls or connect results here, so every server is unknown with n/last None.
+    ⚠Only name, scope, extension folder, transport word and on/off leave — never the entry (command/args/env/url/headers)."""
+    proj, r = _ext_proj(cwd, ".gemini"), plat_gemini.root()
+    cfgs = ([os.path.join(r, "settings.json")] + ([os.path.join(proj, ".gemini", "settings.json")] if proj else [])
+            + sorted(glob.glob(os.path.join(r, "extensions", "*", "gemini-extension.json"))))
+    parsed = [_gm_json(p) for p in cfgs]
+    # ⚠plat_gemini._load_json reads an unparsable file as {}: here that would list no servers and show «0», so it is unknown
+    if any(d is None for d in parsed):
+        return [], _kinds_none(), False
+    items = toolinv_ext.session_items("gm", proj, toolinv_ext.SESSION_KINDS + ("mcp",))
+    if items is None:
+        return [], _kinds_none(), False
+    # Gemini applies every scope's mcp.excluded to every server; toolinv_ext (no single project) applies the project's to project servers only
+    pm = parsed[1].get("mcp") if proj and isinstance(parsed[1].get("mcp"), dict) else {}
+    ex_p = set(x for x in (pm.get("excluded") if isinstance(pm.get("excluded"), list) else []) if isinstance(x, str))
+    rows, seen = [], set()
+    for it in sorted((x for x in items if x["kind"] == "mcp"), key=lambda x: MC_SCOPES.index(x["scope"])):   # project > user > plugin
+        nm = str(it["name"])[:MC_NAME_MAX]
+        if nm in seen or not _NAME_OK.fullmatch(nm or "\0"):
+            continue
+        seen.add(nm)
+        plug = os.path.basename(os.path.dirname(it["file"]))[:MC_NAME_MAX] if it["scope"] == "plugin" else ""
+        e = it.get("entry") if isinstance(it.get("entry"), dict) else {}
+        rows.append(_row(nm, it["scope"], plug, _gm_transport(e), it["on"] and it["name"] not in ex_p))
+    return rows, _ext_kinds([it for it in items if it["kind"] != "mcp"]), True
 
 
 def _cx_files(sid):
@@ -401,7 +450,8 @@ def _pi(sid, cwd):
 
 
 def conn(sid):
-    """Body of GET /api/mcp-conn?sid= — only a session on screen; other CLIs answer supported:false."""
+    """Body of GET /api/mcp-conn?sid= — only a session on screen; other CLIs (and a Gemini config read that failed)
+    answer supported:false."""
     sid = sid if isinstance(sid, str) and 0 < len(sid) <= 80 else ""
     row = next((r for r in sessions_rows() if sid and r.get("sid") == sid), None)
     if row is None:
@@ -411,7 +461,7 @@ def conn(sid):
     if hit and 0 <= now - hit[0] < MC_TTL_S:
         return dict(hit[1], now=int(now))
     plat, cwd = str(row.get("plat") or ""), str(row.get("cwd") or "")
-    servers, scanning, counts, since, kinds = [], False, False, 0, _kinds_none()
+    servers, scanning, counts, since, kinds, ok = [], False, False, 0, _kinds_none(), True
     if plat == "cc":
         ev, raw = toolidx.session_mcp(sid, now - MC_DAYS * 86400, now), toolinv._raw_items()   # one read each for every kind
         servers, scanning, counts = _cc(ev, raw, cwd)
@@ -422,8 +472,10 @@ def conn(sid):
     elif plat == "pi":
         servers, scanning, counts, since = _pi(sid, cwd)
         kinds = _ext_session_kinds("pi", cwd, ".pi")
+    elif plat == "gm":
+        servers, kinds, ok = _gm(cwd)   # counts stays False: no per-server call source
     servers.sort(key=lambda s: (MC_SCOPES.index(s["scope"]), s["plug"], s["name"].lower()))
-    body = {"ok": True, "now": int(now), "sid": sid, "plat": plat, "supported": plat in MC_PLATS, "counts": counts,
+    body = {"ok": True, "now": int(now), "sid": sid, "plat": plat, "supported": plat in MC_PLATS and ok, "counts": counts,
             "since": since,   # >0: counts began then, not at session start (pi record from an older viewer)
             "scanning": scanning, "checked": int(now), "servers": servers,
             "totals": dict((k, sum(1 for s in servers if s["state"] == k)) for k in MC_STATES), "kinds": kinds}

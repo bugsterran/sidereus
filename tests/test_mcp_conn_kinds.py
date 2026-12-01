@@ -17,6 +17,8 @@ TV = sidereus("toolinv")
 CX = sidereus("ctxsrc")
 PC = sidereus("plat_codex")
 PP = sidereus("plat_pi")
+PG = sidereus("plat_gemini")
+TX = sidereus("toolinv_ext")
 
 
 def _call(tid, name, inp, ts):
@@ -67,15 +69,17 @@ class McpConnKindsTest(unittest.TestCase):
         _w(os.path.join(t, "cj.json"), {"projects": {self.cwd: {}, self.other: {}}})
         self.rows = [{"sid": S1, "plat": "cc", "cwd": self.cwd}, {"sid": S2, "plat": "cc", "cwd": self.cwd},
                      {"sid": CXS, "plat": "cx", "cwd": self.cwd}, {"sid": "pi-1", "plat": "pi", "cwd": self.cwd},
-                     {"sid": "gm-1", "plat": "gm", "cwd": self.cwd}]
+                     {"sid": "gm-1", "plat": "gm", "cwd": self.cwd}, {"sid": "cu-1", "plat": "cu", "cwd": self.cwd}]
         self.saved = [(CX, "CLAUDE_DIR", CX.CLAUDE_DIR), (CX, "CLAUDE_JSON", CX.CLAUDE_JSON), (TV, "_allowed_cwds", TV._allowed_cwds),
                       (TI, "CLAUDE_PROJECTS", TI.CLAUDE_PROJECTS), (TI, "TI_BG", TI.TI_BG), (PC, "root", PC.root), (PP, "root", PP.root),
+                      (PG, "root", PG.root), (TX, "_gemini", TX._gemini),
                       (MC, "sessions_rows", MC.sessions_rows), (MC, "_now", MC._now), (MC, "_git_root", MC._git_root),
                       (MC, "MC_KIND_MAX", MC.MC_KIND_MAX)]
         CX.CLAUDE_DIR, CX.CLAUDE_JSON = cd, os.path.join(t, "cj.json")
         TV._allowed_cwds = lambda: []
         TI.CLAUDE_PROJECTS, TI.TI_BG = os.path.join(t, "projects"), False
         PC.root, PP.root = (lambda: os.path.join(t, "codex")), (lambda: os.path.join(t, "pi"))
+        PG.root = lambda: os.path.join(t, "gemini")
         MC.sessions_rows, MC._now, MC._git_root = (lambda: self.rows), (lambda: NOW), (lambda d: "")
         TI.reset()
         MC._MC_CACHE["body"].clear()
@@ -174,8 +178,8 @@ class McpConnKindsTest(unittest.TestCase):
 
     def test_nongoal_other_clis_not_read(self):
         self._s1()
-        self.assertEqual(MC.conn("gm-1")["kinds"], dict((k, {"supported": False, "items": [], "more": 0}) for k in ("skill", "agent", "hook")))
-        for sid in (CXS, "pi-1"):   # empty CLI homes: read and listed as empty, not unknown
+        self.assertEqual(MC.conn("cu-1")["kinds"], dict((k, {"supported": False, "items": [], "more": 0}) for k in ("skill", "agent", "hook")))
+        for sid in (CXS, "pi-1", "gm-1"):   # empty CLI homes: read and listed as empty, not unknown
             self.assertTrue(all(b["supported"] and b["counts"] is False for b in MC.conn(sid)["kinds"].values()), sid)
 
     def _pi_home(self):
@@ -249,8 +253,124 @@ class McpConnKindsTest(unittest.TestCase):
     def test_rule1_no_command_text(self):
         self._pi_home()
         self._cx_home()
-        for sid in ("pi-1", CXS):
+        self._gm_home()     # SECRET in a hook command, an mcp env value, an httpUrl/url and oauth_creds.json
+        for sid in ("pi-1", CXS, "gm-1"):
             self.assertNotIn(SECRET, json.dumps(MC.conn(sid)), sid)
+        self.assertNotIn(SECRET, json.dumps(MC._MC_CACHE["body"], default=str))
+
+    def _gm_home(self):
+        gr, gp = os.path.join(self.tmp, "gemini"), os.path.join(self.cwd, ".gemini")
+        cmd = [{"type": "command", "command": SECRET}]
+        _w(os.path.join(gr, "settings.json"), {
+            "hooks": {"BeforeTool": [{"matcher": "run_shell_command", "hooks": cmd}]},
+            "mcpServers": {"docs": {"command": "npx", "env": {"K": SECRET}}, "off": {"url": SECRET}, "web": {"httpUrl": SECRET}},
+            "mcp": {"excluded": ["off"]}})
+        _w(os.path.join(gp, "settings.json"), {
+            "hooks": {"BeforeTool": [{"matcher": "write_file", "hooks": cmd}], "AfterAgent": [{"hooks": cmd}]},
+            "mcpServers": {"proj": {"command": "y"}, "docs": {"httpUrl": SECRET, "headers": {"Authorization": SECRET}}}})
+        _w(os.path.join(gr, "commands", "a.toml"), 'prompt = "%s"\n' % SECRET)
+        _w(os.path.join(gr, "commands", "sub", "b.toml"), 'prompt = "x"\n')
+        ext = os.path.join(gr, "extensions", "cloudx")
+        _w(os.path.join(ext, "gemini-extension.json"), {"name": "cloudx", "mcpServers": {"extsrv": {"command": SECRET},
+                                                                                         "web": {"command": "z"}}})
+        _w(os.path.join(ext, "commands", "c.toml"), 'prompt = "x"\n')
+        _md(os.path.join(gr, "agents", "scout.md"), "scout")
+        _md(os.path.join(gr, "agents", "dup.md"), "dup")
+        _md(os.path.join(gp, "agents", "dup.md"), "dup")                     # project wins over the user agent of that name
+        _md(os.path.join(gr, "skills", "sk1", "SKILL.md"))
+        _w(os.path.join(gr, "oauth_creds.json"), {"access_token": SECRET})
+
+    def test_r1_gemini_kinds(self):
+        self._gm_home()
+        b = MC.conn("gm-1")
+        sk, ag, hk = self._by(b, "skill"), self._by(b, "agent"), self._by(b, "hook")
+        self.assertEqual(sorted((n, r["kind"], r["scope"]) for n, r in sk.items()),
+                         [("a", "cmd", "user"), ("cloudx:c", "cmd", "plugin"), ("sk1", "skill", "user"), ("sub:b", "cmd", "user")])
+        self.assertEqual((sorted(ag), ag["dup"]["scope"], ag["scout"]["scope"]), (["dup", "scout"], "project", "user"))
+        self.assertEqual(sorted(hk), ["AfterAgent", "BeforeTool"])
+        self.assertEqual(sorted((f["scope"], f["matcher"]) for f in hk["BeforeTool"]["files"]),
+                         [("project", "write_file"), ("user", "run_shell_command")])   # two files, one event node
+        self.assertEqual(hk["AfterAgent"]["scope"], "project")
+        # R1: the same items the Tools tab's Gemini rows read for this project (toolinv_ext._gemini)
+        tools = [it for it in TX._gemini([os.path.realpath(self.cwd)]) if it["kind"] in TX.SESSION_KINDS]
+        self.assertEqual(set(sk), set(it["name"] for it in tools if it["kind"] in ("skill", "cmd")))
+        self.assertEqual(set(ag), set(it["name"] for it in tools if it["kind"] == "agent"))
+        self.assertEqual(set(hk), set(it["key"][1] for it in tools if it["kind"] == "hook"))
+        self.assertEqual(set((it["name"], it["scope"]) for it in tools if it["kind"] in ("skill", "cmd")),
+                         set((n, r["scope"]) for n, r in sk.items()))
+
+    def test_r2_gemini_counts_null(self):
+        self._gm_home()
+        b = MC.conn("gm-1")
+        kd = b["kinds"]
+        self.assertEqual(b["counts"], False)
+        self.assertTrue(all(kd[k]["counts"] is False and kd[k]["supported"] for k in MC.MC_KINDS))
+        rows = [r for k in MC.MC_KINDS for r in kd[k]["items"]]
+        self.assertTrue(rows and all(r["n"] is None and r["last"] is None for r in rows))
+        self.assertTrue(all(s["n"] is None and s["last"] is None for s in b["servers"]))
+        self.assertNotIn(0, [r["n"] for r in rows] + [s["n"] for s in b["servers"]])
+
+    def test_r3_gemini_mcp(self):
+        self._gm_home()
+        b = MC.conn("gm-1")
+        by = dict((s["name"], s) for s in b["servers"])
+        self.assertTrue(b["supported"])
+        self.assertEqual(sorted((n, s["scope"], s["plug"], s["transport"], s["on"]) for n, s in by.items()),
+                         [("docs", "project", "", "http", True), ("extsrv", "plugin", "cloudx", "stdio", True),
+                          ("off", "user", "", "sse", False), ("proj", "project", "", "stdio", True),
+                          ("web", "user", "", "http", True)])     # project > user > extension on a shared name
+        self.assertEqual(set((s["state"], s["n"], s["last"], s["err"]) for s in b["servers"]), {("unknown", None, None, "")})
+        self.assertEqual(b["totals"]["unknown"], 5)
+        for e in ({"httpUrl": "h"}, {"url": "u"}, {"command": "c"}, {"url": "u", "httpUrl": "h"}, {"type": "http"}):
+            # one rule with the harness map (plat_gemini._mcp_items)
+            self.assertEqual(MC._gm_transport(e), PG._mcp_items({"s": e}, "user", "p")[0]["transport"], e)
+
+        def boom(projs):
+            raise OSError("unreadable")
+        TX._gemini = boom
+        MC._MC_CACHE["body"].clear()
+        b = MC.conn("gm-1")
+        self.assertEqual((b["supported"], b["servers"], b["kinds"], b["counts"]), (False, [], MC._kinds_none(), False))
+
+    def test_r3_gemini_unparsable_config_unknown(self):
+        gr = os.path.join(self.tmp, "gemini")
+        self.assertTrue(MC.conn("gm-1")["supported"])                        # missing files: read, listed empty
+        self._gm_home()
+        ext = os.path.join(gr, "extensions", "cloudx", "gemini-extension.json")
+        for p, text in ((os.path.join(gr, "settings.json"), '{"mcpServers": {"docs": {"command": "x"}'),   # half-written
+                        (os.path.join(gr, "settings.json"), '// comment\n{"mcpServers": {}}\n'),          # JSONC
+                        (os.path.join(self.cwd, ".gemini", "settings.json"), "[1, 2]"),
+                        (ext, "{bad")):
+            with open(p, encoding="utf-8") as f:
+                keep = f.read()
+            _w(p, text)
+            MC._MC_CACHE["body"].clear()
+            b = MC.conn("gm-1")
+            self.assertEqual((b["supported"], b["servers"], b["kinds"]), (False, [], MC._kinds_none()), p)
+            _w(p, keep)
+        MC._MC_CACHE["body"].clear()
+        self.assertTrue(MC.conn("gm-1")["supported"])
+
+    def test_r3_gemini_project_excludes_every_scope(self):
+        self._gm_home()
+        gp = os.path.join(self.cwd, ".gemini", "settings.json")
+        with open(gp, encoding="utf-8") as f:
+            cfg = json.load(f)
+        _w(gp, dict(cfg, mcp={"excluded": ["web", "extsrv"]}))
+        by = dict((s["name"], s) for s in MC.conn("gm-1")["servers"])
+        self.assertEqual([(n, by[n]["scope"], by[n]["on"]) for n in ("web", "extsrv", "docs", "proj")],
+                         [("web", "user", False), ("extsrv", "plugin", False), ("docs", "project", True), ("proj", "project", True)])
+
+    def test_r4_others_byte_identical(self):
+        self._s1()
+        self._pi_home()
+        self._cx_home()
+        sids = (S1, S2, CXS, "pi-1")
+        before = [json.dumps(MC.conn(sid), sort_keys=True) for sid in sids]
+        self._gm_home()
+        MC._MC_CACHE["body"].clear()
+        TI.reset()
+        self.assertEqual([json.dumps(MC.conn(sid), sort_keys=True) for sid in sids], before)
 
     def test_failure_unknown(self):
         self._pi_home()
