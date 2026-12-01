@@ -30,6 +30,8 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwmiss .tvwp{font-style:italic;color:var(--nx-t3,#8b95a7)}
 .tvwr{cursor:pointer}
 .tvwj{color:#6b7688}
+.tvwt td:first-child .ailg{display:inline-block;vertical-align:-2px}   /* CLI logo in the Scope cell (47 tvwRow mp): inline-block so the cell ellipsis still applies */
+.tvwt td:first-child .ailg svg{width:13px;height:13px}
 /* ⚠Scoped [data-ui=next][data-ui] so the 00-core twin skips it (the twin's --nx-panel hover was 1.07:1); t1 tint works on either theme */
 .tvwr:hover td,html[data-ui=next][data-ui] .tvwr:hover td{background:color-mix(in srgb,var(--nx-t1,#dfe5ee) 10%,transparent)}
 .tvwr:focus-visible{outline:1px solid #5b8def;outline-offset:-1px}

@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Tools: the list also shows pi, Codex and Gemini skills, agents, commands, MCP servers and hooks as read-only rows, each with its CLI logo; their Uses cell stays blank because those CLIs keep no per-tool use log.
+
 ### Changed
 
 - Pipelines: the review loop-back line in the evaluation popup and the report shows the run counts behind each percentage, e.g. «72% of runs (43/60, last 30 days)» ([#33](https://github.com/bugsterran/sidereus/issues/33)).

@@ -389,6 +389,7 @@
    "범위 이름 경로 ≈토큰 #t 사용 표시 상태",
    "사용자 code-reviewer ~/.claude/agents/code-reviewer.md # # 켜짐",
    "프로젝트 billing-api test-writer ~/src/billing-api/.claude/agents/test-writer.md # # 꺼짐",
+   "사용자 scout 읽기 전용 ~/.pi/agent/agents/scout.md # 켜짐",
    "명령",
    "#개 · ≈# 토큰",
    "범위 이름 경로 ≈토큰 #t 사용 표시 상태",
@@ -400,10 +401,12 @@
    "플러그인 browser 읽기 전용 ~/.claude/plugins/cache/demo/browser/#/.mcp.json # — 미사용 켜짐",
    "연결 실패 기록이 마지막",
    "다음 할 일",
+   "사용자 mailbox 읽기 전용 ~/.codex/config.toml # 켜짐",
    "훅",
    "#개 · ≈# 토큰",
    "범위 이름 경로 ≈토큰 #t 사용 표시 상태",
-   "사용자 Stop ~/.claude/settings.json # — 켜짐"
+   "사용자 Stop ~/.claude/settings.json # — 켜짐",
+   "사용자 BeforeTool 읽기 전용 ~/.gemini/settings.json # 꺼짐"
   ],
   "tab:br": [
    "작업 단위",

@@ -1,0 +1,292 @@
+"""«Tools» rows for pi, Codex and Gemini (sidereus/toolinv_ext.py): kinds, on/off, masking, read-only, Claude rows unchanged.
+Fixtures live in a temp dir; plat_*.root, ctxsrc.CLAUDE_DIR/CLAUDE_JSON and toolinv's lookups are patched (never live config)."""
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+from tests._load import load, sidereus
+
+load()
+cx = sidereus("ctxsrc")
+tv = sidereus("toolinv")
+te = sidereus("toolinv_ext")
+ppi, pcx, pgm = sidereus("plat_pi"), sidereus("plat_codex"), sidereus("plat_gemini")
+hr, hs = sidereus("hook_remove"), sidereus("harness")
+SECRET = "SECRET-ENV-do-not-leak"
+ARGSECRET = "SECRET-ARG-do-not-leak"
+TOKEN = "abcdef0123456789abcdef"
+HOOKSECRET = "API_TOKEN=" + TOKEN
+
+CODEX_TOML = """model = "o4"
+[mcp_servers.docs]
+command = "npx"
+args = [
+  "-y",   # a comment inside the array
+  "--api-key", "%s",
+]
+env = { API_KEY = "%s", N = 3 }
+startup_timeout_sec = 10.5
+note = '''
+multi
+line'''
+
+[mcp_servers."quoted.name"]
+url = "https://h.example/x"
+enabled = false
+odd = 1979-05-27T07:32:00Z
+
+[mcp_servers.docs.headers]
+Authorization = "Bearer %s"
+
+[profiles.x]
+model = "y"
+""" % (ARGSECRET, SECRET, SECRET)
+
+
+class ToolInvExtTest(unittest.TestCase):
+    def setUp(self):
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-tvx-"))
+        self.home = os.path.join(t, "home", ".claude")
+        self.cj = os.path.join(t, "home", ".claude.json")
+        self.proj = os.path.join(t, "work", "repo")
+        self.pi, self.cx, self.gm = (os.path.join(t, "home", d) for d in ("pi", "codex", "gemini"))
+        w = self._w
+        # Claude Code
+        w(os.path.join(self.home, "skills", "ship", "SKILL.md"), "x")
+        w(os.path.join(self.home, "settings.json"), json.dumps({
+            "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "cc " + HOOKSECRET}]}]}}))
+        w(self.cj, json.dumps({"mcpServers": {"docs": {"command": "npx", "env": {"K": SECRET}}},
+                               "projects": {self.proj: {}}}))
+        # pi
+        w(os.path.join(self.pi, "agents", "a.md"), "---\nname: piagent\n---\n")
+        w(os.path.join(self.proj, ".pi", "agents", "pa.md"), "x")
+        w(os.path.join(self.pi, "prompts", "pp.md"), "x")
+        w(os.path.join(self.pi, "extensions", "one.ts"), "const k = '%s';\n" % HOOKSECRET)
+        w(os.path.join(self.pi, "extensions", "two", "index.ts"), "x")
+        w(os.path.join(self.pi, "extensions", "notes.md"), "x")
+        w(os.path.join(self.pi, "mcp.json"), json.dumps({"mcpServers": {"srv": {"command": "c", "env": {"K": SECRET}}}}))
+        w(os.path.join(self.pi, "skills", "psk", "SKILL.md"), "x")
+        # Codex
+        w(os.path.join(self.cx, "skills", "csk", "SKILL.md"), "x")
+        w(os.path.join(self.cx, "skills", ".system", "sys", "SKILL.md"), "x")
+        w(os.path.join(self.cx, "prompts", "cp.md"), "x")
+        self.cx_hooks = os.path.join(self.cx, "hooks.json")
+        w(self.cx_hooks, json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "run " + HOOKSECRET}]}]}}))
+        w(os.path.join(self.cx, "config.toml"), CODEX_TOML)
+        w(os.path.join(self.proj, ".codex", "config.toml"), "[mcp_servers.local]\ncommand = \"l\"\n")
+        # Gemini
+        w(os.path.join(self.gm, "settings.json"), json.dumps({
+            "hooksConfig": {"enabled": True},
+            "hooks": {"BeforeTool": [{"matcher": "run", "hooks": [{"command": "g " + HOOKSECRET}]}]},
+            "mcpServers": {"g1": {"command": "x", "env": {"T": SECRET}}, "g2": {"url": "u"}},
+            "mcp": {"excluded": ["g2"]}}))
+        w(os.path.join(self.gm, "commands", "a", "b.toml"), "prompt = 'x'")
+        w(os.path.join(self.gm, "agents", "ga.md"), "x")
+        w(os.path.join(self.gm, "skills", "gsk", "SKILL.md"), "x")
+        w(os.path.join(self.gm, "extensions", "e1", "gemini-extension.json"), json.dumps({"mcpServers": {"em": {"command": "y"}}}))
+        w(os.path.join(self.gm, "extensions", "e1", "commands", "run.toml"), "x")
+        w(os.path.join(self.proj, ".gemini", "settings.json"), json.dumps({
+            "hooksConfig": {"enabled": False}, "hooks": {"AfterTool": [{"hooks": [{"command": "p"}]}]}}))
+        w(os.path.join(self.proj, ".gemini", "commands", "pc.toml"), "x")
+        self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root)
+        cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, self.cj
+        tv._allowed_cwds = lambda: {}
+        tv.tool_uses = lambda days: {"skill:ship": {"n": 4, "last": 100}}
+        ppi.root, pcx.root, pgm.root = (lambda: self.pi), (lambda: self.cx), (lambda: self.gm)
+
+    def tearDown(self):
+        (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root) = self.saved
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    @staticmethod
+    def _w(p, text):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def _rows(self, plat):
+        return [r for r in te.ext_rows() if r["plat"] == plat]
+
+    def _id(self, plat, kind, name):
+        return next(r["id"] for r in self._rows(plat) if r["kind"] == kind and r["name"] == name)
+
+    def _common(self, rows):
+        for r in rows:
+            self.assertEqual((r["ro"], r["uses"], r["last"]), (True, None, 0), r)
+            self.assertNotIn("unused", r["flags"])
+            self.assertNotIn("shadow", r["flags"])
+
+    def test_r1_pi_rows(self):
+        rows = self._rows("pi")
+        got = sorted((r["kind"], r["name"], r["scope"], r["on"]) for r in rows)
+        self.assertEqual(got, sorted([
+            ("agent", "piagent", "user", True), ("agent", "pa", "project", True), ("cmd", "pp", "user", True),
+            ("hook", "one", "user", True), ("hook", "two", "user", True), ("mcp", "srv", "user", True),
+            ("skill", "psk", "user", True)]))
+        self._common(rows)
+        one = next(r for r in rows if r["name"] == "one")
+        self.assertEqual(one["bytes"], os.path.getsize(os.path.join(self.pi, "extensions", "one.ts")))
+        self.assertTrue(next(r for r in rows if r["name"] == "two")["path"].endswith(os.path.join("two", "index.ts")))
+
+    def test_r2_codex_rows(self):
+        rows = self._rows("cx")
+        got = sorted((r["kind"], r["name"], r["scope"], r["on"]) for r in rows)
+        self.assertEqual(got, sorted([
+            ("skill", "csk", "user", True), ("skill", "sys", "user", True), ("cmd", "cp", "user", True),
+            ("hook", "Stop", "user", True), ("mcp", "docs", "user", True), ("mcp", "quoted.name", "user", False),
+            ("mcp", "local", "project", True)]))
+        self._common(rows)
+        cfg = os.path.join(self.cx, "config.toml")
+        ent = te._toml_mcp_entries(cfg)
+        # One rule for names and on/off: the harness map's reader and this one see the same servers
+        self.assertEqual(sorted(ent), sorted(n for n, _t, _o in pcx.toml_mcp(cfg)))
+        d = ent["docs"]
+        self.assertEqual(d["args"], ["-y", "--api-key", ARGSECRET])
+        self.assertEqual(d["env"], {"API_KEY": SECRET, "N": 3})
+        self.assertEqual(d["headers"], {"Authorization": "Bearer " + SECRET})
+        self.assertEqual((d["startup_timeout_sec"], d["note"]), (10.5, "multi\nline"))
+        self.assertIs(ent["quoted.name"]["enabled"], False)
+        self.assertEqual(ent["quoted.name"]["odd"], "1979-05-27T07:32:00Z")   # unreadable value -> raw string
+        self.assertNotIn("model", d)
+
+    def test_r3_gemini_rows(self):
+        rows = self._rows("gm")
+        got = sorted((r["kind"], r["name"], r["scope"], r["on"]) for r in rows)
+        self.assertEqual(got, sorted([
+            ("hook", "BeforeTool run", "user", True), ("hook", "AfterTool", "project", False),
+            ("mcp", "g1", "user", True), ("mcp", "g2", "user", False), ("mcp", "em", "plugin", True),
+            ("cmd", "a:b", "user", True), ("cmd", "e1:run", "plugin", True), ("cmd", "pc", "project", True),
+            ("agent", "ga", "user", True), ("skill", "gsk", "user", True)]))
+        self._common(rows)
+
+    def test_r4_file_masked(self):
+        for plat, name in (("cx", "docs"), ("pi", "srv"), ("gm", "g1")):
+            code, d = te.tool_file_all(self._id(plat, "mcp", name))
+            self.assertEqual(code, 200, plat)
+            for s in (SECRET, ARGSECRET):
+                self.assertNotIn(s, d["text"], plat)
+            self.assertIn(tv.MASK, d["text"])
+        for plat, kind, name in (("cx", "hook", "Stop"), ("gm", "hook", "BeforeTool run"), ("pi", "hook", "one")):
+            code, d = te.tool_file_all(self._id(plat, kind, name))
+            self.assertEqual(code, 200, plat)
+            self.assertNotIn(TOKEN, d["text"], plat)
+        code, d = te.tool_file_all(self._id("cx", "cmd", "cp"))
+        self.assertEqual((code, d["text"]), (200, "x"))
+        # outside symlink, transcript, oversize
+        out = os.path.join(self.tmp, "outside.md")
+        self._w(out, "private")
+        os.makedirs(os.path.join(self.pi, "skills", "evil"))
+        os.symlink(out, os.path.join(self.pi, "skills", "evil", "SKILL.md"))
+        jl = os.path.join(self.pi, "sessions", "s.jsonl")
+        self._w(jl, "{}")
+        os.symlink(jl, os.path.join(self.pi, "agents", "j.md"))
+        self._w(os.path.join(self.pi, "prompts", "big.md"), "x" * (tv.TOOL_FILE_MAX + 1))
+        self.assertEqual(te.tool_file_all(self._id("pi", "skill", "evil"))[0], 404)
+        self.assertEqual(te.tool_file_all(self._id("pi", "agent", "j"))[0], 404)
+        self.assertEqual(te.tool_file_all(self._id("pi", "cmd", "big"))[0], 413)
+        self.assertEqual(te.tool_file_all("skill:000000000000")[0], 404)
+        self.assertEqual(te.tool_file_all("bogus")[0], 404)
+
+    def test_r4_no_write(self):
+        before = open(self.cx_hooks, "rb").read()
+        xid = self._id("cx", "hook", "Stop")
+        self.assertIsNone(tv.item_by_id(xid))
+        for rm in (xid, hs.rm_key(self.cx_hooks, "Stop", "", {"type": "command", "command": "run " + HOOKSECRET}, 0)):
+            for dry in (True, False):
+                code, _b = hr.remove({"rm": rm, "proj": self.proj, "dry": dry, "base": "x"})
+                self.assertNotEqual(code, 200)
+        self.assertEqual(open(self.cx_hooks, "rb").read(), before)
+
+    def test_r5_cc_identical(self):
+        cc = tv.scan_items(30)
+        allr = te.scan_all(30)
+        self.assertEqual(allr[:len(cc)], cc)
+        self.assertTrue(all("plat" not in r for r in cc))
+        self.assertTrue(all(r.get("plat") in te.EXT_PLATS for r in allr[len(cc):]))
+        self.assertEqual(next(r for r in cc if r["name"] == "ship")["uses"], 4)
+        for r in cc:
+            self.assertEqual(te.tool_file_all(r["id"]), tv.tool_file(r["id"]))
+        ids = [r["id"] for r in allr]
+        self.assertEqual(len(ids), len(set(ids)))
+        # no extra config at all -> the response is exactly the Claude Code rows
+        for d in (self.pi, self.cx, self.gm, os.path.join(self.proj, ".pi"), os.path.join(self.proj, ".codex"),
+                  os.path.join(self.proj, ".gemini")):
+            shutil.rmtree(d)
+        self.assertEqual(te.scan_all(30), cc)
+
+    def test_r5_bad_toml_keeps_rows(self):
+        cfg = os.path.join(self.cx, "config.toml")
+        cc = tv.scan_items(30)
+        for body in ('[mcp_servers.x]\nk = "\\UFFFFFFFF"\n"\\UFFFFFFFF" = 1\n',
+                     "[mcp_servers.x]\nk = " + "[" * 3000 + "]" * 3000 + "\n"):
+            self._w(cfg, body)
+            ent = te._toml_mcp_entries(cfg)
+            self.assertIsInstance(ent["x"]["k"], str)   # unreadable value kept raw, no exception
+            allr = te.scan_all(30)
+            self.assertEqual(allr[:len(cc)], cc)
+            self.assertEqual(te.tool_file_all(self._id("cx", "mcp", "x"))[0], 200)
+
+    def test_r5_failing_platform_drops_only_itself(self):
+        cc = tv.scan_items(30)
+        saved_cx, saved_raw = te._codex, te._raw_ext
+
+        def boom(_projs):
+            raise RecursionError("deep")
+        te._codex = boom
+        try:
+            allr = te.scan_all(30)
+            self.assertEqual(allr[:len(cc)], cc)
+            plats = set(r.get("plat") for r in allr[len(cc):])
+            self.assertEqual(plats, {"pi", "gm"})
+            te._raw_ext = lambda: boom(None)
+            self.assertEqual(te.scan_all(30), cc)
+            self.assertEqual(te.tool_file_all(cc[0]["id"]), tv.tool_file(cc[0]["id"]))
+        finally:
+            te._codex, te._raw_ext = saved_cx, saved_raw
+
+    def test_r4_codex_headers_masked(self):
+        self._w(os.path.join(self.cx, "config.toml"),
+                '[mcp_servers.h]\nurl = "https://h.example/mcp"\n'
+                'http_headers = { Cookie = "sess=COOKIE-do-not-leak", "X-Session" = "XSESS-do-not-leak" }\n'
+                'env_http_headers = { "X-Key" = "ENVNAME-do-not-leak" }\n'
+                'bearer_token_env_var = "TOKVAR-do-not-leak"\n')
+        code, d = te.tool_file_all(self._id("cx", "mcp", "h"))
+        self.assertEqual(code, 200)
+        for s in ("COOKIE", "XSESS", "ENVNAME", "TOKVAR"):
+            self.assertNotIn(s, d["text"])
+        body = json.loads(d["text"])
+        self.assertEqual(body["http_headers"], {"Cookie": tv.MASK, "X-Session": tv.MASK})
+        self.assertEqual(body["bearer_token_env_var"], tv.MASK)
+
+    def test_r4_cli_home_credentials_refused(self):
+        creds = {"cx": os.path.join(self.cx, "auth.json"), "gm": os.path.join(self.gm, "oauth_creds.json"),
+                 "pi": os.path.join(self.pi, "auth.json"),
+                 # distinct targets for the user links: one real file = one id (make_id resolves symlinks)
+                 "cx2": os.path.join(self.cx, "mcp-auth.json"), "pi2": os.path.join(self.pi, "state.sqlite")}
+        for p in creds.values():
+            self._w(p, '{"token": "CRED-do-not-leak"}')
+        links = [  # (plat, kind, name, link path, target): project symlinks fall outside [proj]; user ones refused by name
+            ("cx", "skill", "x", os.path.join(self.proj, ".codex", "skills", "x", "SKILL.md"), creds["cx"]),
+            ("gm", "agent", "a", os.path.join(self.proj, ".gemini", "agents", "a.md"), creds["gm"]),
+            ("pi", "agent", "a", os.path.join(self.proj, ".pi", "agents", "a.md"), creds["pi"]),
+            ("cx", "skill", "y", os.path.join(self.cx, "skills", "y", "SKILL.md"), creds["cx2"]),
+            ("pi", "cmd", "c", os.path.join(self.pi, "prompts", "c.md"), creds["pi2"]),
+        ]
+        for plat, kind, name, link, target in links:
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            os.symlink(target, link)
+        for plat, kind, name, _l, _t in links:
+            code, d = te.tool_file_all(self._id(plat, kind, name))
+            self.assertEqual(code, 404, (plat, kind, name))
+            self.assertNotIn("CRED", json.dumps(d))
+        # a project row may not read the CLI home even without a refused name
+        other = os.path.join(self.cx, "prompts", "cp.md")
+        os.makedirs(os.path.join(self.proj, ".codex", "skills", "z"))
+        os.symlink(other, os.path.join(self.proj, ".codex", "skills", "z", "SKILL.md"))
+        self.assertEqual(te.tool_file_all(self._id("cx", "skill", "z"))[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -46,19 +46,25 @@ function tvwNoProj(){
 // Stage chips in the Name cell, check result in a full-width row below (the Flags cell is too narrow for «Next step»).
 function tvwPipes(h){ return h && Array.isArray(h.pipes) && h.pipes.length ? ' ' + h.pipes.map(hnPipeChip).join('') : ''; }
 function tvwVdRow(h){ return h && hnVd(h) ? '<tr class=tvwvdr><td colspan=7>' + hnVdRow(h) + '</td></tr>' : ''; }
-function tvwRow(r, h){
+// True when the list mixes CLIs (rows with plat pi/cx/gm next to Claude Code rows, which carry no plat).
+function tvwMultiPlat(items){ return new Set((items || []).map(x => x.plat || 'cc')).size > 1; }
+// mp = list mixes CLIs: every Scope cell starts with its CLI logo (name in the title only); a Claude Code-only list keeps the plain cell.
+function tvwRow(r, h, mp){
   const sc = TOOL_SCOPE[r.scope] ? T(TOOL_SCOPE[r.scope]) : r.scope;
+  const lg = mp && typeof aiLogo === 'function' ? aiLogo(r.plat || 'cc') : '';
   const pj = r.proj ? String(r.proj).split(/[\\/]/).pop() : '';
   const fl = (r.flags || []).map(f => TOOL_FLAG[f] ? '<em class="tvwf tvwf-' + esc(f) + '"' + tvwFlagTip(r, f) + '>' + esc(T(TOOL_FLAG[f])) + '</em>' : '').join('');
   const ps = tvwPipes(h), nc = ps ? '"brn tvwnp"' : 'brn';
   return '<tr class="tvwr' + (TOOLF && TOOLF.id === r.id ? ' on' : '') + (r.on ? '' : ' off') + (h ? hnVdCls(h) : '') + '" data-tid="' + esc(r.id) + '" tabindex=0' + (h ? hnVdAttr(h) : '') + '>'
-    + '<td class=brd' + (r.proj ? ' title="' + esc(r.proj) + '"' : '') + '>' + esc(sc) + (pj ? ' <span class=tvwj>' + esc(pj) + '</span>' : '') + '</td>'
+    + '<td class=brd' + (r.proj ? ' title="' + esc(r.proj) + '"' : '') + '>' + lg + esc(sc) + (pj ? ' <span class=tvwj>' + esc(pj) + '</span>' : '') + '</td>'
     // Plugin rows drop the «plugin:» prefix (the scope column says plugin); ⚠the cell is nowrap+ellipsis, so every row's title carries the full name + read-only mark
     + '<td class=' + nc + ' title="' + esc(String(r.name) + (r.ro ? ' · ' + T('read-only') : '')) + '">'
     + esc(r.scope === 'plugin' && String(r.name).includes(':') ? String(r.name).slice(String(r.name).indexOf(':') + 1) : r.name) + (r.ro ? ' <s>' + esc(T('read-only')) + '</s>' : '') + ps + '</td>'
     + '<td class="brd tvwp" title="' + esc(r.path) + '">' + esc(r.path) + '</td>'
     + '<td class=brv>' + fmtTok(r.tok || 0) + '</td>'
-    + '<td class=brv' + (r.last ? ' title="' + esc(stamp(r.last)) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>'
+    // ⚠uses null = not counted (other CLIs keep no per-tool use log): blank with a reason, never «—» or 0
+    + (r.uses == null ? '<td class=brv title="' + esc(T('Uses are counted for Claude Code only')) + '"></td>'
+      : '<td class=brv' + (r.last ? ' title="' + esc(stamp(r.last)) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>')
     + '<td class=tvwfs>' + fl + '</td>'
     + '<td class="brd tvwo">' + esc(r.on ? T('on') : T('off', 'state')) + '</td></tr>' + tvwVdRow(h);
 }
@@ -89,7 +95,7 @@ function paintTools(box){
   if(!TOOLS) body = '<div class=hidnote>' + esc(T('Loading…')) + '</div>';
   else if(!TOOLS.ok) body = '<div class=hidnote>' + esc(T('Could not read the tool list')) + (TOOLS.msg ? ' — ' + esc(TOOLS.msg) : '') + '</div>';
   else {
-    const items = TOOLS.items || [], hn = tvwHn(items);
+    const items = TOOLS.items || [], hn = tvwHn(items), mp = tvwMultiPlat(items);
     body = (hn ? hnVdLine(hn.vd) : tvwNoProj() ? '<div class=hidnote>' + esc(T('Pick a project in Pipelines to see stage chips and check results here')) + '</div>' : '')   // check line here too, so stepping continues in this list
       + (TOOLS.scanning ? '<div class=hidnote>' + esc(T('Counting uses…')) + '</div>' : '')
       + '<div class=hidnote>' + esc(T('≈Tokens are estimated from file size · click a row to view its content')) + '</div>'
@@ -101,7 +107,7 @@ function paintTools(box){
           + '<table class="brt tvwt"><thead><tr><th>' + esc(T('Scope')) + '</th><th>' + esc(T('Name')) + '</th><th>' + esc(T('Path'))
           + '</th><th>' + esc(T('≈Tokens')) + '</th><th>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Flags')) + '</th><th>' + esc(T('Status'))
           // ⚠The file view sits right under its row: after the table it landed ~1350px below the click, off screen.
-          + '</th></tr></thead><tbody>' + rs.map(r => tvwRow(r, hn ? hn.by[r.id] : null)
+          + '</th></tr></thead><tbody>' + rs.map(r => tvwRow(r, hn ? hn.by[r.id] : null, mp)
               + (TOOLF && TOOLF.id === r.id ? '<tr class=tvwvr><td class=tvwvc colspan=7>' + tvwFile() + '</td></tr>' : '')).join('')
           + ms.map(tvwMiss).join('') + '</tbody></table></div>';
       }).join('')

@@ -7,7 +7,8 @@ import shlex
 from sidereus.demo_data import H
 
 
-# «Tools» tab: (kind, name, scope, proj, path, bytes, on, ro, uses, last_h, flags) — invented; never the real ~/.claude
+# «Tools» tab: (kind, name, scope, proj, path, bytes, on, ro, uses, last_h, flags[, plat]) — invented; never the real ~/.claude
+# ⚠Other-CLI rows go at the END with plat as the 12th field: ids are 1-based indexes and the harness tids pin them.
 DEMO_TOOLS = [
     ("skill", "release-notes", "user", "", "~/.claude/skills/release-notes/SKILL.md", 2100, True, False, 14, 5, []),
     ("skill", "release-note", "project", "~/src/acme-web", "~/src/acme-web/.claude/skills/release-note/SKILL.md",
@@ -20,6 +21,9 @@ DEMO_TOOLS = [
     ("mcp", "browser", "plugin", "", "~/.claude/plugins/cache/demo/browser/1.0/.mcp.json", 120, True, True, 0, 0,
      ["unused"]),
     ("hook", "Stop", "user", "", "~/.claude/settings.json", 140, True, False, 0, 0, []),
+    ("agent", "scout", "user", "", "~/.pi/agent/agents/scout.md", 1500, True, True, None, 0, [], "pi"),
+    ("mcp", "mailbox", "user", "", "~/.codex/config.toml", 180, True, True, None, 0, [], "cx"),
+    ("hook", "BeforeTool", "user", "", "~/.gemini/settings.json", 150, False, True, None, 0, [], "gm"),
 ]
 
 
@@ -60,11 +64,18 @@ def _demo_tid(kind, name):
     return "" if i is None else _DEMO_ID % (kind, i + 1)
 
 
+def _demo_row(a, i, t):
+    k, n, sc, pj, p, b, on, ro, us, lh, fl = t[:11]
+    r = {"id": _DEMO_ID % (k, i + 1), "kind": k, "name": n, "scope": sc, "proj": pj, "path": p, "bytes": b,
+         "tok": int(round(b / 3.5)), "on": on, "ro": ro, "uses": us, "last": int(a - lh * H) if us else 0,
+         "sha": "%064x" % (i + 1), "flags": fl}
+    if len(t) > 11:
+        r["plat"] = t[11]   # Claude Code rows carry no plat key, like the real toolinv rows
+    return r
+
+
 def _demo_tools(a, path, tid):
-    rows = [{"id": _DEMO_ID % (k, i + 1), "kind": k, "name": n, "scope": sc, "proj": pj, "path": p, "bytes": b,
-             "tok": int(round(b / 3.5)), "on": on, "ro": ro, "uses": us, "last": int(a - lh * H) if us else 0,
-             "sha": "%064x" % (i + 1), "flags": fl}
-            for i, (k, n, sc, pj, p, b, on, ro, us, lh, fl) in enumerate(DEMO_TOOLS)]
+    rows = [_demo_row(a, i, t) for i, t in enumerate(DEMO_TOOLS)]
     if path == "/api/tools":
         return 200, {"ok": True, "items": rows}
     r = next((x for x in rows if x["id"] == tid), None)
@@ -74,7 +85,7 @@ def _demo_tools(a, path, tid):
         text = json.dumps({"command": "npx", "args": ["-y", "demo-" + r["name"]], "env": {"API_KEY": "••••"}},
                           ensure_ascii=False, indent=2)
     elif r["kind"] == "hook":
-        text = "event: Stop\nmatcher: \ncommand: ~/bin/notify-done"
+        text = "event: %s\nmatcher: \ncommand: ~/bin/notify-done" % r["name"]
     else:
         text = "---\nname: %s\ndescription: Demo %s\n---\n\nInvented example body.\n" % (r["name"], r["kind"])
     return 200, {"ok": True, "id": r["id"], "kind": r["kind"], "text": text, "sha": r["sha"], "mtime": a - 86400}

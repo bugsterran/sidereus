@@ -16,7 +16,8 @@ from sidereus.history import history, history_units
 from sidereus.recent import recent_sessions
 from sidereus.ctxsrc import session_context
 from sidereus.toolidx import scanning as tools_scanning
-from sidereus.toolinv import scan_items, tool_file
+# Claude Code rows first, then pi/Codex/Gemini (read-only); the old names stay as the patch point tests use
+from sidereus.toolinv_ext import scan_all as scan_items, tool_file_all as tool_file
 from sidereus.mcp_conn import conn as mcp_conn
 from sidereus.pipeline import pipelines, runs_here as pipeline_runs_here
 from sidereus.sessions import sessions_snapshot

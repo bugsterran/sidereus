@@ -342,6 +342,7 @@
    "Scope Name Path ≈Tokens Uses (#t) Flags Status",
    "user code-reviewer ~/.claude/agents/code-reviewer.md # # on",
    "project billing-api test-writer ~/src/billing-api/.claude/agents/test-writer.md # # off",
+   "user scout read-only ~/.pi/agent/agents/scout.md # on",
    "Commands",
    "# · ≈# tokens",
    "Scope Name Path ≈Tokens Uses (#t) Flags Status",
@@ -353,10 +354,12 @@
    "plugin browser read-only ~/.claude/plugins/cache/demo/browser/#/.mcp.json # — unused on",
    "last record is a connection failure",
    "Next step",
+   "user mailbox read-only ~/.codex/config.toml # on",
    "Hooks",
    "# · ≈# tokens",
    "Scope Name Path ≈Tokens Uses (#t) Flags Status",
-   "user Stop ~/.claude/settings.json # — on"
+   "user Stop ~/.claude/settings.json # — on",
+   "user BeforeTool read-only ~/.gemini/settings.json # off"
   ],
   "tab:br": [
    "Work units",

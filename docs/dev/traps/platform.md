@@ -4,6 +4,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **CLI homes hold plaintext credentials** (`sidereus/toolinv_ext.py` `tool_file_all`): `~/.codex/auth.json`, `~/.gemini/oauth_creds.json`, `~/.pi/agent/auth.json` (unlike `~/.claude` on macOS, which uses the keychain); a repo-committed symlink into them resolved inside the CLI-home root.
+  - ⇒ Project rows read only under their project, user rows only under the CLI home, extension rows only under their folder; `auth.json`/`oauth_creds.json`/`mcp-auth.json`/`google_accounts.json`/`*.sqlite` (real path) always 404.
+  - ⚠Never give one row both roots. `tests/test_toolinv_ext.py` `test_r4_cli_home_credentials_refused`.
+
+- **pi/Codex/Gemini «Tools» rows are partial readings** (`sidereus/toolinv_ext.py`).
+  - Cause: Codex keeps hook approval in its own `[hooks.state]`, not in `hooks.json`; the config reader is a line reader (3.9 has no tomllib); usage counts come only from Claude Code transcripts.
+  - ⇒ Codex hook rows show on regardless of approval; servers come from `[mcp_servers.<n>]` tables only (names/on from `plat_codex.toml_mcp`); `uses` is null (blank cell, unknown), never 0 or «unused».
+  - ⚠Inline `mcp_servers = {…}` and dotted root keys are not read. Never add a write path for these ids (`toolinv.item_by_id` stays Claude Code only). `tests/test_toolinv_ext.py`.
+
 - **`os.path.realpath` raises on a NUL path on newer builds only** (`sidereus/ident.py` `mbox_pi` · `mbox_codex`).
   - Cause: 3.12+, Windows and newer 3.9 patches raise ValueError; stock macOS 3.9.6 swallows it in `islink`. A hook cwd with NUL raised in `ext_rows` and its loop-wide except dropped every external row (CI red on all OS, green locally).
   - ⇒ Return «no identity» for a cwd holding `"\0"` before realpath (as `plat_pi.sid_path` does); `tests/test_ident_nul_cwd.py` forces a raising realpath so it fails on any python.

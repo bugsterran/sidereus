@@ -378,6 +378,31 @@ def scan_items(days=30):
     return rows
 
 
+def hook_text(ev, g):
+    """One hook group as text: event, matcher, redacted commands (shared with toolinv_ext)."""
+    lines = ["event: " + str(ev), "matcher: " + str(g.get("matcher") or "")]
+    for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []):
+        if isinstance(h, dict):
+            lines.append("command: " + redact(str(h.get("command") or h.get("type") or "")))
+    return "\n".join(lines)
+
+
+def file_text(path, roots, max_bytes=TOOL_FILE_MAX):
+    """(200, text) or (code, error body). ⚠A symlinked file may point anywhere: served only when its real path is
+    inside one of `roots`, never a transcript (.jsonl), never over `max_bytes`."""
+    rp = os.path.realpath(path)
+    rr = [os.path.realpath(x) for x in roots if x]
+    if rp.endswith(".jsonl") or not any(rp == r or rp.startswith(r.rstrip(os.sep) + os.sep) for r in rr):
+        return 404, {"ok": False, "msg": "File not found."}
+    if _size(path) > max_bytes:
+        return 413, {"ok": False, "msg": "The file is too large."}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return 200, f.read()
+    except OSError:
+        return 404, {"ok": False, "msg": "File not found."}
+
+
 def tool_file(item_id):
     """(code, body) for GET /api/tools/file — one item's text: .md as is, MCP masked, hook redacted."""
     it = item_by_id(item_id)
@@ -390,23 +415,10 @@ def tool_file(item_id):
     if it["kind"] == "mcp":
         text = json.dumps(mask_mcp(it["entry"]), ensure_ascii=False, indent=2)
     elif it["kind"] == "hook":
-        g = it["entry"]
-        lines = ["event: " + str(it["key"][1]), "matcher: " + str(g.get("matcher") or "")]
-        for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []):
-            if isinstance(h, dict):
-                lines.append("command: " + redact(str(h.get("command") or h.get("type") or "")))
-        text = "\n".join(lines)
+        text = hook_text(it["key"][1], it["entry"])
     else:
-        # ⚠A symlinked skill/agent may point anywhere; serve only inside ~/.claude or its project, never a transcript
-        rp = os.path.realpath(it["path"])
-        roots = [os.path.realpath(x) for x in (ctxsrc.CLAUDE_DIR, it["proj"]) if x]
-        if rp.endswith(".jsonl") or not any(rp == r or rp.startswith(r.rstrip(os.sep) + os.sep) for r in roots):
-            return 404, {"ok": False, "msg": "File not found."}
-        if _size(it["path"]) > TOOL_FILE_MAX:
-            return 413, {"ok": False, "msg": "The file is too large."}
-        try:
-            with open(it["path"], encoding="utf-8", errors="replace") as f:
-                text = f.read()
-        except OSError:
-            return 404, {"ok": False, "msg": "File not found."}
+        # Serve only inside ~/.claude or the item's project
+        code, text = file_text(it["path"], [ctxsrc.CLAUDE_DIR, it["proj"]])
+        if code != 200:
+            return code, text
     return 200, {"ok": True, "id": it["id"], "kind": it["kind"], "text": text, "sha": _sha(it["file"]), "mtime": mt}
