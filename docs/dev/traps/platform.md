@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **pi/Codex «Session tools» have no per-item call source** (`sidereus/mcp_conn.py` `_ext_kinds`): neither CLI records skill/agent/hook runs Sidereus can read.
+  - ⇒ Nodes carry `n`/`last` null and each block `counts: false` (unknown, never 0); pi extensions show as hook nodes (one per name); project scope = what `toolinv_ext` reads (pi `.pi/agents`, Codex `.codex/skills`) from cwd, else its git root.
+  - ⚠Never pass pi extension rows (`key == []`) through `_hook_rows` (key[1] raises) or `_md_rows` (writes 0). `tests/test_mcp_conn_kinds.py` `test_r3_counts_null`.
+
 - **CLI homes hold plaintext credentials** (`sidereus/toolinv_ext.py` `tool_file_all`): `~/.codex/auth.json`, `~/.gemini/oauth_creds.json`, `~/.pi/agent/auth.json` (unlike `~/.claude` on macOS, which uses the keychain); a repo-committed symlink into them resolved inside the CLI-home root.
   - ⇒ Project rows read only under their project, user rows only under the CLI home, extension rows only under their folder; `auth.json`/`oauth_creds.json`/`mcp-auth.json`/`google_accounts.json`/`*.sqlite` (real path) always 404.
   - ⚠Never give one row both roots. `tests/test_toolinv_ext.py` `test_r4_cli_home_credentials_refused`.

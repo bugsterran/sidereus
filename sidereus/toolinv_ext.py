@@ -5,6 +5,7 @@ Codex (`plat_codex.root()` + <proj>/.codex): skills (incl. .system) · prompts/*
 Gemini (`plat_gemini.root()` + <proj>/.gemini): settings.json mcpServers/hooks · commands/*.toml · agents · skills · extensions.
 ⚠No write path resolves these ids: `toolinv.item_by_id` and every writer read `toolinv._raw_items` (Claude Code only).
 ⚠Usage counts come from Claude Code transcripts only, so these rows carry `uses: null` (unknown, never 0).
+`session_items(plat, proj)` feeds mcp_conn «Session tools» for one pi/Codex session (same readers, one project).
 """
 import glob
 import json
@@ -331,6 +332,21 @@ def _gemini(projs):
         out += _skills(k, scope, proj, d, r)
         out += [_md(k, "agent", scope, proj, toolinv.agent_name(a), a, r) for a in sorted(glob.glob(os.path.join(d, "agents", "*.md")))]
     return out
+
+
+SESSION_KINDS = ("skill", "cmd", "agent", "hook")
+
+
+def session_items(plat, proj):
+    """Skill/cmd/agent/hook items one pi ("pi") or Codex ("cx") session loads: the CLI home + `proj` ("" = home only).
+    ⚠None on any failure, so mcp_conn shows unknown instead of an empty (zero) inventory."""
+    fn = {"pi": _pi, "cx": _codex}.get(plat)
+    if fn is None:
+        return None
+    try:
+        return [it for it in fn([proj] if proj else []) if it["kind"] in SESSION_KINDS]
+    except Exception:
+        return None
 
 
 def _raw_ext():

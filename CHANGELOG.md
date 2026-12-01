@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Tools: the list also shows pi, Codex and Gemini skills, agents, commands, MCP servers and hooks as read-only rows, each with its CLI logo; their Uses cell stays blank because those CLIs keep no per-tool use log.
+- Tools: «Session tools» shows Skills, Agents and Hooks for pi and Codex sessions too; their counts are marked «not recorded» instead of 0, since those CLIs log no per-item calls.
 
 ### Changed
 

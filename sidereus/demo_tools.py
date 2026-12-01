@@ -442,6 +442,26 @@ def _demo_kinds(now, k):
                 for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))
 
 
+# Demo pi `kinds` (mcp_conn._ext_kinds shape): pi records no per-item calls, so n/last are None and every block has counts False
+DEMO_PI_SK = [("summarize", "skill"), ("review", "cmd"), ("ship", "cmd")]
+DEMO_PI_AG = [("scout", "user"), ("planner", "user"), ("builder", "project")]
+DEMO_PI_EXT = ["sidereus", "permission-gate"]
+
+
+def _demo_pi_kinds():
+    home, proj = "~/.pi/agent", "~/src/acme-web/.pi"
+    sk = [{"name": nm, "kind": kd, "scope": "user", "plug": "", "n": None, "last": None,
+           "path": home + ("/prompts/%s.md" % nm if kd == "cmd" else "/skills/%s/SKILL.md" % nm)} for nm, kd in DEMO_PI_SK]
+    ag = [{"name": nm, "scope": sc, "plug": "", "n": None, "last": None,
+           "path": (proj if sc == "project" else home) + "/agents/%s.md" % nm} for nm, sc in DEMO_PI_AG]
+    hk = [{"name": nm, "scope": "user", "plug": "", "path": home + "/extensions/%s.ts" % nm, "n": None, "last": None,
+           "files": [{"scope": "user", "path": home + "/extensions/%s.ts" % nm, "matcher": ""}], "subs": []} for nm in DEMO_PI_EXT]
+    order = ("project", "user", "plugin", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
+    return dict((kd, {"supported": True, "more": 0, "counts": False,
+                      "items": sorted(rows, key=lambda r: (order.index(r["scope"]), r["plug"], r["name"].lower()))})
+                for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))
+
+
 def _demo_mcp_conn(now, sid, rows):
     """Demo GET /api/mcp-conn body for a session on the demo screen — invented server names only."""
     row = next((r for r in rows if sid and r.get("sid") == sid), None)
@@ -460,6 +480,7 @@ def _demo_mcp_conn(now, sid, rows):
     elif plat == "pi":
         servers = [{"name": nm, "scope": sc, "plug": "", "transport": tr, "on": True, "state": "unknown", "err": "",
                     "at": 0, "n": None, "last": None} for nm, sc, tr in DEMO_MCP_PI]
+        kinds = _demo_pi_kinds()
     return 200, {"ok": True, "now": int(now), "sid": sid, "plat": plat, "supported": plat in ("cc", "cx", "pi"),
                  "counts": plat in ("cc", "cx"), "since": 0, "scanning": False, "checked": int(now), "servers": servers,
                  "totals": dict((s, sum(1 for x in servers if x["state"] == s)) for s in ("ok", "fail", "auth", "unknown")),

@@ -171,6 +171,51 @@ class McpConnKindsJs(unittest.TestCase):
                   " console.log(JSON.stringify([h.indexOf('mcpcdet') >= 0 && h.indexOf('reviewer.md') >= 0, MCPC.kind, MCPC.sel]))")
         self.assertEqual(out, [True, "agent", ""])                           # kind survives a session pick; sel does not
 
+    def test_R3_counts_false_is_unknown_never_zero(self):
+        items = [{"name": n, "kind": "skill", "scope": "user", "plug": "", "path": "", "n": None, "last": None} for n in ("a", "b", "c")]
+        hk = [{"name": "Stop", "scope": "user", "plug": "", "path": "~/.codex/hooks.json", "n": None, "last": None, "files": [], "subs": []}]
+        data = dict(_DATA, plat="cx", counts=False, kinds={"skill": {"supported": True, "items": items, "more": 0, "counts": False},
+                                                          "agent": {"supported": True, "items": [], "more": 0, "counts": False},
+                                                          "hook": {"supported": True, "items": hk, "more": 0, "counts": False}})
+        out = _js(_set("skill", data=data) + " MCPC.filt = 'used'; LANG = 'en';"
+                  " const st = mcpcStage(SESS[0], D, 1000, 620), t = mcpcKindTiles(D, 'skill'), c = mcpcKindCalls(D, 'skill'), s = mcpcKindSum(D, 'skill');"
+                  " MCPC.kind = 'hook'; MCPC.sel = 'Stop'; const h = mcpcKindDetail(D, SESS[0], 'hook');"
+                  " console.log(JSON.stringify({st, t, c, s, h, filt: MCPC.filt}))")
+        self.assertEqual(out["s"], "3 unknown")
+        self.assertEqual(len(re.findall(r'data-mcpcf="\w+" aria-pressed="false" disabled><b>—</b>', out["t"])), 2)
+        self.assertNotIn("<b>0</b>", out["t"])
+        self.assertNotIn(" on\"", out["t"])
+        self.assertIn("not recorded", out["c"])
+        self.assertNotIn("None yet", out["c"])
+        self.assertEqual(len(re.findall(r'class="mcpcn kind st-unknown"[^>]*title="[^"]*not recorded"', out["st"])), 3)
+        self.assertNotIn(" dim", out["st"])                                  # a stale filter hides nothing
+        self.assertEqual(out["filt"], "used")                                # state kept for a counted session
+        self.assertIn("not recorded", out["h"])
+        self.assertNotIn("None yet", out["h"])
+
+    def test_R4_cc_block_without_counts_unchanged(self):
+        out = _js(_set("skill") + " LANG = 'en'; const a = [mcpcKindSum(D, 'skill'), mcpcKindTiles(D, 'skill')]; MCPC.filt = 'used';"
+                  " const st = mcpcStage(SESS[0], D, 1000, 620); MCPC.filt = ''; const D2 = Object.assign({}, D, {kinds: {skill: {supported: true, items: [D.kinds.skill.items[1]], more: 0}}});"
+                  " console.log(JSON.stringify(a.concat([st, mcpcKindCalls(D2, 'skill'), mcpcKindNoCount(D.kinds.skill)])))")
+        s, t, st, c, nc = out
+        self.assertEqual(s, "3 used · 1 unused")
+        self.assertEqual(re.findall(r"<b>(\d+)</b>", t), ["3", "1"])
+        self.assertNotIn("disabled", t)
+        self.assertRegex(st, r'class="mcpcn kind st-unused dim"')             # filter still applies to a counted block
+        self.assertIn("None yet", c)
+        self.assertFalse(nc)
+
+    def test_R3_legend_counts_false_says_not_recorded(self):
+        nc = dict(_DATA, plat="pi", kinds={"skill": {"supported": True, "items": [{"name": "a", "n": None, "last": None}], "more": 0, "counts": False}})
+        out = _js(_set("skill") + " LANG = 'en'; const cc = mcpcLegend(D); MCPC.data = %s;"
+                  " console.log(JSON.stringify([cc, mcpcLegend(MCPC.data), mcpcKindLegend('skill')]))" % json.dumps(nc))
+        cc, pi, old = out
+        self.assertEqual(cc, old)                                             # a CC block keeps today's legend
+        self.assertIn("Used by this session", cc)
+        self.assertIn('st-unknown"></i>not recorded', pi)
+        for s in ("Used by this session", "Not used", "Edge width", "Flowing dots"):
+            self.assertNotIn(s, pi)
+
 
 if __name__ == "__main__":
     unittest.main()

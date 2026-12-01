@@ -174,9 +174,98 @@ class McpConnKindsTest(unittest.TestCase):
 
     def test_nongoal_other_clis_not_read(self):
         self._s1()
-        for sid in (CXS, "pi-1", "gm-1"):
+        self.assertEqual(MC.conn("gm-1")["kinds"], dict((k, {"supported": False, "items": [], "more": 0}) for k in ("skill", "agent", "hook")))
+        for sid in (CXS, "pi-1"):   # empty CLI homes: read and listed as empty, not unknown
+            self.assertTrue(all(b["supported"] and b["counts"] is False for b in MC.conn(sid)["kinds"].values()), sid)
+
+    def _pi_home(self):
+        pr, pp = os.path.join(self.tmp, "pi"), os.path.join(self.cwd, ".pi")
+        _md(os.path.join(pr, "agents", "scout.md"), "scout")
+        _md(os.path.join(pr, "agents", "dup.md"), "dup")
+        _md(os.path.join(pp, "agents", "dup.md"), "dup")                     # project wins over the user agent of that name
+        _md(os.path.join(pr, "prompts", "pa.md"))
+        _md(os.path.join(pr, "prompts", "pb.md"))
+        _md(os.path.join(pr, "skills", "sk1", "SKILL.md"))
+        _w(os.path.join(pr, "extensions", "a.ts"), "export default () => '%s'\n" % SECRET)
+        _w(os.path.join(pr, "extensions", "folder", "index.ts"), "// %s\n" % SECRET)
+        _w(os.path.join(pr, "extensions", "notes.txt"), SECRET)
+        _w(os.path.join(pr, "mcp.json"), {"mcpServers": {"docs": {"command": SECRET}}})
+
+    def _cx_home(self):
+        cr = os.path.join(self.tmp, "codex")
+        _md(os.path.join(cr, "skills", "x", "SKILL.md"))
+        _md(os.path.join(cr, "skills", ".system", "y", "SKILL.md"))
+        _md(os.path.join(cr, "prompts", "p.md"))
+        cmd = [{"type": "command", "command": SECRET}]
+        _w(os.path.join(cr, "hooks.json"), {"hooks": {"Stop": [{"hooks": cmd}, {"matcher": "m2", "hooks": cmd}]}})
+        _md(os.path.join(self.cwd, ".codex", "skills", "z", "SKILL.md"))
+
+    def test_r1_pi_kinds(self):
+        self._pi_home()
+        kd = MC.conn("pi-1")["kinds"]
+        ag, sk, hk = self._by({"kinds": kd}, "agent"), self._by({"kinds": kd}, "skill"), self._by({"kinds": kd}, "hook")
+        self.assertEqual((sorted(ag), ag["dup"]["scope"], ag["scout"]["scope"]), (["dup", "scout"], "project", "user"))
+        self.assertEqual(sorted((n, r["kind"]) for n, r in sk.items()), [("pa", "cmd"), ("pb", "cmd"), ("sk1", "skill")])
+        self.assertEqual(sorted(hk), ["a", "folder"])                         # notes.txt is not an extension
+        self.assertEqual((hk["a"]["files"][0]["matcher"], hk["a"]["subs"], len(hk["folder"]["files"])), ("", [], 1))
+        self.assertTrue(hk["folder"]["path"].endswith(os.path.join("folder", "index.ts")))
+        nested = os.path.join(self.cwd, "sub", "deeper")
+        os.makedirs(nested)
+        self.rows.append({"sid": "pi-2", "plat": "pi", "cwd": nested})
+        MC._git_root = lambda d: self.cwd if d.startswith(self.cwd) else ""
+        self.assertEqual(MC._ext_proj(nested, ".pi"), os.path.realpath(self.cwd))
+        self.assertEqual(self._by(MC.conn("pi-2"), "agent")["dup"]["scope"], "project")   # nested cwd: git root's .pi
+
+    def test_r2_codex_kinds(self):
+        self._cx_home()
+        b = MC.conn(CXS)
+        sk, hk = self._by(b, "skill"), self._by(b, "hook")
+        self.assertEqual(sorted((n, r["kind"], r["scope"]) for n, r in sk.items()),
+                         [("p", "cmd", "user"), ("x", "skill", "user"), ("y", "skill", "user"), ("z", "skill", "project")])
+        self.assertEqual(sorted(hk), ["Stop"])
+        self.assertEqual([f["matcher"] for f in hk["Stop"]["files"]], ["", "m2"])   # two groups = one node, two files
+        self.assertEqual(b["kinds"]["agent"]["items"], [])
+
+    def test_r3_counts_null(self):
+        self._pi_home()
+        self._cx_home()
+        for sid in ("pi-1", CXS):
             kd = MC.conn(sid)["kinds"]
-            self.assertEqual(kd, dict((k, {"supported": False, "items": [], "more": 0}) for k in ("skill", "agent", "hook")), sid)
+            self.assertTrue(all(kd[k]["counts"] is False and kd[k]["supported"] for k in MC.MC_KINDS), sid)
+            rows = [r for k in MC.MC_KINDS for r in kd[k]["items"]]
+            self.assertTrue(rows and all(r["n"] is None and r["last"] is None for r in rows), sid)
+        MC.MC_KIND_MAX = 2
+        cap = MC._kind_cap([{"name": n, "scope": "user", "plug": "", "n": None} for n in ("c", "a", "b")])
+        self.assertEqual(([r["name"] for r in cap["items"]], cap["more"]), (["a", "b"], 1))
+
+    def test_r4_cc_unchanged(self):
+        self._s1()
+        self._pi_home()
+        kd = MC.conn(S1)["kinds"]
+        self.assertTrue(all("counts" not in kd[k] for k in MC.MC_KINDS))
+        self.assertTrue(all(type(r["n"]) is int for k in MC.MC_KINDS for r in kd[k]["items"]))
+        self.assertNotIn("scout", self._by(MC.conn(S1), "agent"))             # pi items never reach a Claude Code session
+
+    def test_rule1_no_command_text(self):
+        self._pi_home()
+        self._cx_home()
+        for sid in ("pi-1", CXS):
+            self.assertNotIn(SECRET, json.dumps(MC.conn(sid)), sid)
+
+    def test_failure_unknown(self):
+        self._pi_home()
+        tx = sidereus("toolinv_ext")
+        saved = tx._pi
+
+        def boom(projs):
+            raise OSError("unreadable")
+        tx._pi = boom
+        try:
+            self.assertEqual(MC.conn("pi-1")["kinds"], MC._kinds_none())
+        finally:
+            tx._pi = saved
+        MC._MC_CACHE["body"].clear()
+        self.assertTrue(MC.conn("pi-1")["kinds"]["agent"]["supported"])
 
     def test_mcp_rows_unchanged_by_kinds(self):
         self._s1()

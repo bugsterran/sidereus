@@ -301,8 +301,12 @@ class McpConnTest(unittest.TestCase):
         self.assertTrue(all(type(r["n"]) is int for k in MC.MC_KINDS for r in kd[k]["items"]))
         self.assertTrue(any(len(dt._demo_mcp_conn(NOW, s, [{"sid": s, "plat": "cc"}])[1]["kinds"]["skill"]["items"]) >= 60
                             for s in ("a", "b", "c")))   # one cc session per k carries the 60-skill layout case
-        for s in ("d-pi", "d-gm"):
-            self.assertEqual(dt._demo_mcp_conn(NOW, s, rows)[1]["kinds"], MC._kinds_none())
+        pk = dt._demo_mcp_conn(NOW, "d-pi", rows)[1]["kinds"]   # pi: listed, counts unknown (None), never 0
+        self.assertTrue(all(pk[k]["supported"] and pk[k]["counts"] is False and pk[k]["items"] for k in MC.MC_KINDS))
+        self.assertEqual(set(r["n"] for k in MC.MC_KINDS for r in pk[k]["items"]), {None})
+        self.assertEqual(set(pk["hook"]["items"][0]), {"name", "scope", "plug", "path", "files", "subs", "n", "last"})
+        self.assertNotIn("counts", kd["skill"])
+        self.assertEqual(dt._demo_mcp_conn(NOW, "d-gm", rows)[1]["kinds"], MC._kinds_none())
         self.assertEqual(set(s["state"] for s in b["servers"]), set(MC.MC_STATES))
         self.assertEqual(set(s["n"] for s in dt._demo_mcp_conn(NOW, "d-pi", rows)[1]["servers"]), {None})
         self.assertFalse(dt._demo_mcp_conn(NOW, "d-gm", rows)[1]["supported"])

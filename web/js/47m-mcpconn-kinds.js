@@ -10,6 +10,8 @@ function mcpcKindItems(d, k){
   const b = mcpcKindBlock(d, k);
   return b ? b.items.filter(x => x && typeof x.name === 'string' && x.name) : [];
 }
+// counts:false (pi, Codex) = the CLI records no per-item calls: every count is unknown, never 0; a CC block has no key.
+function mcpcKindNoCount(b){ return !!b && b.counts === false; }
 function mcpcKindFind(d, k, name){ return name ? mcpcKindItems(d, k).find(x => x.name === name) || null : null; }
 // n: number = counted (0 = not used); missing = not recorded (⚠unknown is not «Not used»).
 function mcpcKindSt(it){ return it.n == null ? 'st-unknown' : +it.n > 0 ? 'st-used' : 'st-unused'; }
@@ -27,15 +29,16 @@ function mcpcKindLabel(k, it){
   if(pre && s.replace(/^\//, '').indexOf(pre) === 0) s = (s[0] === '/' ? '/' : '') + s.replace(/^\//, '').slice(pre.length);
   return mcpcLabelHtml(s);
 }
-function mcpcKindDim(it){ return !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
-function mcpcKindNode(k, it, p, now){
-  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it), use = mcpcKindUse(k, it, now);
+// ⚠nc: a used/unused filter left over from a counted session would dim every unknown node, so it is ignored.
+function mcpcKindDim(it, nc){ return !nc && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
+function mcpcKindNode(k, it, p, now, nc){
+  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, nc), use = mcpcKindUse(k, it, now);
   return '<button type=button class="mcpcn kind ' + st + (st === 'st-used' ? ' used' : '') + (sel ? ' sel' : '') + (dim ? ' dim' : '')
     + '" data-mcpcn="' + esc(it.name) + '" draggable="true" aria-pressed="' + sel + '" style="left:' + Math.round(p.x) + 'px;top:' + Math.round(p.y) + 'px"'
     + ' title="' + esc(mcpcKindName(k, it) + ' — ' + mcpcScopeLbl(it.scope) + ' · ' + use) + '"><span class=mcpcb><i></i></span>' + mcpcKindLabel(k, it) + '<span class=mcpcu>' + esc(use) + '</span></button>';
 }
-function mcpcKindEdge(it, p, g, now){
-  const st = mcpcKindSt(it), n = +it.n > 0 ? +it.n : 0, dim = mcpcKindDim(it), d = mcpcPath(p.x, p.y, g.cx, g.cy, p.a);
+function mcpcKindEdge(it, p, g, now, nc){
+  const st = mcpcKindSt(it), n = +it.n > 0 ? +it.n : 0, dim = mcpcKindDim(it, nc), d = mcpcPath(p.x, p.y, g.cx, g.cy, p.a);
   return '<path class="mcpce ' + st + (n ? ' used' : '') + (dim ? ' dim' : '') + '" d="' + d + '" stroke-width="' + mcpcEdgeW(n) + '"/>'
     + (mcpcLive(it.last, now) && !dim ? '<path class=mcpcfl d="' + d + '" pathLength="100"/>' : '');
 }
@@ -50,24 +53,28 @@ function mcpcKindStage(row, d, W, H, k){
   const sky = '<svg class=mcpcsky viewBox="0 0 ' + W + ' ' + H + '" aria-hidden=true>';
   if(!b || !items.length) return '<div class=mcpcst' + hs + '>' + sky + '</svg>' + mcpcCore(row, d, {cx: W / 2, cy: H / 2})
     + '<div class=mcpcmsg>' + esc(b ? mcpcKindEmpty(k) : T('Not read for this CLI yet')) + '</div></div>';
-  const now = +d.now || 0, g = mcpcGeo(W, H, items.length, 0, true);
+  const now = +d.now || 0, g = mcpcGeo(W, H, items.length, 0, true), nc = mcpcKindNoCount(b);
   let edges = '', nodes = '';
   items.forEach((it, i) => {
     const p = g.inner[i];
     if(!p) return;   // ⚠mcpcGrowH caps the height: a node without a cell is skipped, never drawn at undefined
-    edges += mcpcKindEdge(it, p, g, now); nodes += mcpcKindNode(k, it, p, now);
+    edges += mcpcKindEdge(it, p, g, now, nc); nodes += mcpcKindNode(k, it, p, now, nc);
   });
   const more = +b.more > 0 ? '<div class=mcpcmore>' + esc(T('{n} more not drawn (the {m} most used are shown)').replace('{n}', String(+b.more)).replace('{m}', String(items.length))) + '</div>' : '';
   return '<div class=mcpcst' + hs + ' role=group aria-label="' + esc(mcpcKindLbl(k)) + '">' + sky + edges + '</svg>' + mcpcCore(row, d, g) + nodes + '</div>' + more;
 }
 // Core subtitle; ⚠unsupported = no line, never «0 used».
 function mcpcKindSum(d, k){
-  if(!mcpcKindBlock(d, k)) return '';
+  const b = mcpcKindBlock(d, k);
+  if(!b) return '';
   const it = mcpcKindItems(d, k), u = it.filter(x => +x.n > 0).length;
+  if(mcpcKindNoCount(b)) return it.length ? T('{n} unknown').replace('{n}', String(it.length + (+b.more > 0 ? +b.more : 0))) : '';
   return it.length ? T('{a} used · {b} unused').replace('{a}', String(u)).replace('{b}', String(it.filter(x => x.n != null && !(+x.n > 0)).length)) : '';
 }
-function mcpcKindLegend(k){
+// counts:false = no used/unused/edge-width meaning to explain; only the unknown marker is shown.
+function mcpcKindLegend(k, d){
   const c = (cls, t) => '<span><i class="mcpclk ' + cls + '"></i>' + esc(t) + '</span>';
+  if(mcpcKindNoCount(mcpcKindBlock(d, k))) return '<div class=mcpcleg>' + c('st-unknown', T('not recorded')) + '</div>';
   return '<div class=mcpcleg>' + c('st-used used', T('Used by this session')) + c('st-unused', T('Not used by this session (dimmed)'))
     + '<span class=mcpclf>' + esc(T('Flowing dots = used in the last 15 min')) + '</span><span>'
     + esc(T(k === 'hook' ? 'Edge width = runs by this session' : 'Edge width = calls by this session')) + '</span></div>';
@@ -81,10 +88,10 @@ function mcpcKindBody(k, it, note){
   return '';
 }
 function mcpcKindTiles(d, k){
-  const b = mcpcKindBlock(d, k), it = mcpcKindItems(d, k);
+  const b = mcpcKindBlock(d, k), it = mcpcKindItems(d, k), nc = mcpcKindNoCount(b), on = b && !nc;
   const cnt = {used: it.filter(x => +x.n > 0).length, unused: it.filter(x => x.n != null && !(+x.n > 0)).length};
-  const tiles = '<div class="mcpctiles two">' + ['used', 'unused'].map(f => '<button type=button class="mcpctile st-' + f + (MCPC.filt === f ? ' on' : '')
-    + '" data-mcpcf="' + f + '" aria-pressed="' + (MCPC.filt === f) + '"' + (b ? '' : ' disabled') + '><b>' + (b ? String(cnt[f]) : '—') + '</b><span>'
+  const tiles = '<div class="mcpctiles two">' + ['used', 'unused'].map(f => '<button type=button class="mcpctile st-' + f + (on && MCPC.filt === f ? ' on' : '')
+    + '" data-mcpcf="' + f + '" aria-pressed="' + (!!on && MCPC.filt === f) + '"' + (on ? '' : ' disabled') + '><b>' + (on ? String(cnt[f]) : '—') + '</b><span>'
     + esc(f === 'used' ? T('Used by this session') : T('Not used by this session')) + '</span></button>').join('') + '</div>';
   return mcpcCard(mcpcKindLbl(k), b && +b.more > 0 ? T('+{n} not drawn').replace('{n}', String(+b.more)) : '', tiles);
 }
@@ -98,7 +105,7 @@ function mcpcKindCalls(d, k){
   const em = s => '<div class=mcpcempty>' + esc(s) + '</div>', b = mcpcKindBlock(d, k), now = +d.now || 0;
   const us = mcpcKindItems(d, k).filter(x => +x.n > 0).sort((a, z) => z.n - a.n)
     .map(x => ({key: x.name, label: mcpcKindName(k, x), n: +x.n, last: x.last}));
-  const body = !b ? em(T('Not read for this CLI yet')) : us.length ? mcpcKindBars(us, now, MCPC.sel) : em(T('None yet'));
+  const body = !b ? em(T('Not read for this CLI yet')) : mcpcKindNoCount(b) ? em(T('not recorded')) : us.length ? mcpcKindBars(us, now, MCPC.sel) : em(T('None yet'));
   return mcpcCard(T(k === 'hook' ? 'Run by this session' : 'Called by this session'), T(k === 'hook' ? 'runs · last' : 'calls · last'), body);
 }
 function mcpcKindDraft(row, k, it){
@@ -113,13 +120,13 @@ function mcpcKindDraft(row, k, it){
     + (MCPC.msg ? '<div class="mcpcwhy err">' + esc(MCPC.msg) + '</div>' : '');
 }
 // Hook detail: configured files (scope · path · matcher) and this session's runs per hook name. ⚠Only those fields are read.
-function mcpcKindHookRows(it, now){
+function mcpcKindHookRows(it, now, nc){
   const fs = (Array.isArray(it.files) ? it.files : []).filter(f => f && typeof f === 'object');
   const fl = fs.length ? '<div class=mcpcflist>' + fs.map(f => '<div><code>' + esc(String(f.path || '—')) + '</code> · ' + esc(mcpcScopeLbl(f.scope))
     + (f.matcher ? ' · ' + esc(T('Matcher')) + ' <code>' + esc(String(f.matcher)) + '</code>' : '') + '</div>').join('') + '</div>' : esc(String(it.path || '—'));
   const subs = (Array.isArray(it.subs) ? it.subs : []).filter(s => s && typeof s.name === 'string' && +s.n > 0)
     .map(s => ({key: '', label: s.name, n: +s.n, last: s.last})).sort((a, z) => z.n - a.n);
-  return {files: fl, runs: subs.length ? mcpcKindBars(subs, now, '') : '<div class=mcpcempty>' + esc(T('None yet')) + '</div>'};
+  return {files: fl, runs: subs.length ? mcpcKindBars(subs, now, '') : '<div class=mcpcempty>' + esc(nc ? T('not recorded') : T('None yet')) + '</div>'};
 }
 function mcpcKindDetail(d, row, k){
   const it = MCPC.sel ? mcpcKindFind(d, k, MCPC.sel) : null;
@@ -127,7 +134,7 @@ function mcpcKindDetail(d, row, k){
   const now = +d.now || 0, r = (l, v) => '<div class=mcpcr><span>' + esc(l) + '</span><span>' + v + '</span></div>';
   const scope = esc(mcpcScopeLbl(it.scope)) + (it.plug ? ' · ' + esc(String(it.plug)) : '');
   let body = r(T('Scope'), scope);
-  if(k === 'hook'){ const h = mcpcKindHookRows(it, now); body += r(T('Files'), h.files) + r(T('This session'), esc(mcpcKindUse(k, it, now))) + r(T('Run by this session'), h.runs); }
+  if(k === 'hook'){ const h = mcpcKindHookRows(it, now, mcpcKindNoCount(mcpcKindBlock(d, k))); body += r(T('Files'), h.files) + r(T('This session'), esc(mcpcKindUse(k, it, now))) + r(T('Run by this session'), h.runs); }
   else body += r(T('File'), it.path ? '<code>' + esc(String(it.path)) + '</code>' : '—') + r(T('This session'), esc(mcpcKindUse(k, it, now)))
     + (k === 'skill' && it.kind === 'cmd' ? r(T('Slash command'), '<code>/' + esc(it.name) + '</code>') : '');
   body += '<div class=mcpcacts role=group aria-label="' + esc(T('Actions')) + '"><button type=button class="mcpcbtn on" data-mcpcka="task" aria-pressed="true">' + esc(T('Task')) + '</button></div>'

@@ -222,7 +222,7 @@ function mcpcCoreSum(d){
 }
 function mcpcLegend(d){
   const kd = mcpcKindOf(d);
-  if(kd !== 'mcp' && typeof mcpcKindLegend === 'function') return mcpcKindLegend(kd);
+  if(kd !== 'mcp' && typeof mcpcKindLegend === 'function') return mcpcKindLegend(kd, d);
   const k = (c, t) => '<span><i class="mcpclk ' + c + '"></i>' + esc(t) + '</span>';
   return '<div class=mcpcleg>' + k('st-ok', T('Connected', 'mcp')) + k('st-ok used', T('Called by this session (larger · thicker edge)'))
     + k('st-fail', T('Failed', 'mcp')) + k('st-auth', T('Login needed')) + k('st-unknown', T('Unknown', 'mcp'))

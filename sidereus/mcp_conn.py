@@ -9,6 +9,7 @@ Claude Code: config from `toolinv._raw_items` + per-session evidence from `tooli
 Codex: config.toml `[mcp_servers.*]` names + the session's rollout `item_completed` McpToolCall items (server/status only).
 pi: mcp.json names + per-server calls from the Sidereus pi extension (`ext_store.ext_mcp`; pi's session file shows
   only `codemode`). ok/fail needs the extension's `is_error` flag; a hook-less row or an older extension = unknown.
+pi/Codex `kinds`: `toolinv_ext.session_items` (CLI home + the session's project); no per-item call source, so n/last null.
 """
 import glob
 import json
@@ -17,7 +18,7 @@ import re
 import threading
 import time
 
-from sidereus import ctxsrc, ext_store, plat_codex, plat_pi, toolidx, toolinv
+from sidereus import ctxsrc, ext_store, plat_codex, plat_pi, toolidx, toolinv, toolinv_ext
 from sidereus.gitinfo import _git_root
 from sidereus.sessions import sessions_rows
 from sidereus.transcript import iso_epoch
@@ -194,7 +195,8 @@ def _kind_cap(rows):
     """Display order (scope, plug, name) so nodes do not jump on a poll; past MC_KIND_MAX the used items stay, `more` = dropped."""
     rows.sort(key=lambda r: (MC_SCOPES.index(r["scope"]), r["plug"], r["name"].lower()))
     if len(rows) > MC_KIND_MAX:
-        keep = set(id(r) for r in sorted(rows, key=lambda r: -r["n"])[:MC_KIND_MAX])   # stable: ties keep display order
+        # stable: ties keep display order · ⚠pi/Codex n is None (unknown), and -None raises
+        keep = set(id(r) for r in sorted(rows, key=lambda r: -(r["n"] or 0))[:MC_KIND_MAX])
         out = [r for r in rows if id(r) in keep]
         return {"supported": True, "items": out, "more": len(rows) - len(out)}
     return {"supported": True, "items": rows, "more": 0}
@@ -221,8 +223,62 @@ def _cc_kinds(ev, raw, cwd):
 
 
 def _kinds_none():
-    """Codex / pi / other CLIs: skills, agents and hooks are not read yet — unknown, never an empty zero."""
+    """Gemini / other CLIs, or a pi/Codex inventory that failed to read: unknown, never an empty zero."""
     return dict((k, {"supported": False, "items": [], "more": 0}) for k in MC_KINDS)
+
+
+def _ext_proj(cwd, sub):
+    """Project dir a pi/Codex session reads `<sub>` (".pi"/".codex") from: realpath of cwd, else of its git root; "" = none."""
+    for p in ((cwd, _git_root(cwd)) if cwd else ()):
+        rp = os.path.realpath(p) if p else ""
+        if rp and os.path.isdir(os.path.join(rp, sub)):
+            return rp
+    return ""
+
+
+def _ext_md(items, sk):
+    """Skill+cmd (sk) or agent rows, one per name: project before user, skill before cmd. n/last None: no count source."""
+    rows, names = [], set()
+    for it in sorted(items, key=lambda x: (MC_SCOPES.index(x["scope"]), x["kind"] != "skill")):
+        nm = str(it["name"])[:MC_NAME_MAX]
+        if nm in names or not _NAME_OK.fullmatch(nm or "\0"):
+            continue
+        names.add(nm)
+        r = {"name": nm, "scope": it["scope"], "plug": "", "path": toolinv._abbrev(it["path"]), "n": None, "last": None}
+        rows.append(dict(r, kind=it["kind"]) if sk else r)
+    return rows
+
+
+def _ext_hooks(items):
+    """Codex: one node per hooks.json event (configured groups as files). pi: one node per extension name.
+    ⚠Not `_hook_rows` (pi extension rows have key == [], so key[1] raises) nor `_md_rows` (writes 0 counts).
+    ⚠Name, scope, abbreviated path and matcher only — never the hook command or extension code."""
+    evs = {}
+    for it in sorted(items, key=lambda x: MC_SCOPES.index(x["scope"])):
+        key = it.get("key") or []
+        nm = str(it["name"] if it.get("ext") else key[1] if len(key) > 1 else "")[:MC_NAME_MAX]
+        if not _NAME_OK.fullmatch(nm or "\0"):
+            continue
+        g = it.get("entry")
+        m = g.get("matcher") if isinstance(g, dict) else None
+        path = toolinv._abbrev(it["path"])
+        d = evs.setdefault(nm, {"name": nm, "scope": it["scope"], "plug": "", "path": path, "files": [], "subs": [],
+                                "n": None, "last": None})
+        if len(d["files"]) < MC_FILE_MAX:
+            d["files"].append({"scope": it["scope"], "path": path, "matcher": m[:MC_NAME_MAX] if isinstance(m, str) else ""})
+    return list(evs.values())
+
+
+def _ext_kinds(items):
+    """`kinds` of a pi/Codex session from toolinv_ext.session_items; `counts: False` = per-item calls are not recorded."""
+    return {"skill": dict(_kind_cap(_ext_md([it for it in items if it["kind"] in ("skill", "cmd")], True)), counts=False),
+            "agent": dict(_kind_cap(_ext_md([it for it in items if it["kind"] == "agent"], False)), counts=False),
+            "hook": dict(_kind_cap(_ext_hooks([it for it in items if it["kind"] == "hook"])), counts=False)}
+
+
+def _ext_session_kinds(plat, cwd, sub):
+    items = toolinv_ext.session_items(plat, _ext_proj(cwd, sub))
+    return _kinds_none() if items is None else _ext_kinds(items)
 
 
 def _cx_files(sid):
@@ -362,8 +418,10 @@ def conn(sid):
         kinds = _cc_kinds(ev, raw, cwd)
     elif plat == "cx":
         servers, scanning, counts = _cx(sid, cwd)
+        kinds = _ext_session_kinds("cx", cwd, ".codex")
     elif plat == "pi":
         servers, scanning, counts, since = _pi(sid, cwd)
+        kinds = _ext_session_kinds("pi", cwd, ".pi")
     servers.sort(key=lambda s: (MC_SCOPES.index(s["scope"]), s["plug"], s["name"].lower()))
     body = {"ok": True, "now": int(now), "sid": sid, "plat": plat, "supported": plat in MC_PLATS, "counts": counts,
             "since": since,   # >0: counts began then, not at session start (pi record from an older viewer)
