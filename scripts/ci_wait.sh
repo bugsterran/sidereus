@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wait for the CI run of one pushed commit and print a short verdict.
 #   usage: bash scripts/ci_wait.sh [sha] [branch]      (defaults: HEAD, current branch)
-#   exit:  0 = success on the first attempt · 1 = failed / re-run · 2 = no run found or no gh
+#   exit:  0 = success on the first attempt · 1 = failed / re-run · 2 = no run found, no gh, or still running
 # ⚠A green re-run (attempt > 1) is reported as FAIL: it hides a flaky test.
 # ⚠Local check.sh runs one OS and one Python; Windows and 3.9 only run here.
 set -u
@@ -19,9 +19,21 @@ for _ in $(seq 1 30); do
 done
 [ -z "$id" ] && { echo "CI: no run for ${sha:0:8} on $branch after 5 min"; exit 2; }
 
-gh run watch "$id" --exit-status --interval 30 >/dev/null 2>&1
-read -r concl attempt url < <(gh run view "$id" --json conclusion,attempt,url \
-                                --jq '"\(.conclusion) \(.attempt) \(.url)"')
+# `gh run watch` returns at once while a just re-run run still reads «completed» (before
+# it is re-queued) or when gh itself errors, so watch again until the run reads completed.
+# ⚠Fields are split on «|»: an empty conclusion with a whitespace IFS shifted every later field.
+status="" concl="" attempt="" url=""
+for _ in $(seq 1 ${CI_WAIT_ROUNDS:-20}); do
+  gh run watch "$id" --exit-status --interval "${CI_WAIT_INTERVAL:-30}" >/dev/null 2>&1
+  IFS='|' read -r status concl attempt url < <(gh run view "$id" --json status,conclusion,attempt,url \
+                                  --jq '"\(.status)|\(.conclusion)|\(.attempt)|\(.url)"')
+  [ "$status" = "completed" ] && break
+  sleep "${CI_WAIT_PAUSE:-10}"
+done
+if [ "$status" != "completed" ]; then
+  echo "CI PENDING ${sha:0:8} on $branch · status=${status:-unknown} attempt=$attempt · $url"
+  exit 2
+fi
 
 if [ "$concl" = "success" ] && [ "$attempt" = "1" ]; then
   echo "CI PASS ${sha:0:8} on $branch · $url"

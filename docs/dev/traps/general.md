@@ -109,3 +109,6 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**The Orbit suite ran nowhere** (2026-11-29, 39 tests in `plugins/orbit/tests`). `tests/run_parallel.py`, `tests/run.sh` and CI collect `tests/test_*.py` only.
   - ⇒ `tests/test_orbit_suite.py` loads each Orbit test file and re-exports its classes (`Orbit*`), skipped on Windows (Orbit is bash/zsh only); `test_suite_is_collected` fails if fewer than 2 classes are found.
   - ⚠A test folder outside `tests/` needs such a wrapper, or it never runs.
+- ⚠**`ci_wait.sh` reported a CI re-run that was still running as FAIL** (2026-12-02, `conclusion=2 attempt=https://…`). `gh run watch` returned early (a just re-run run, or a gh error under `>/dev/null`), and the whitespace-split `read` let the empty conclusion shift every later field.
+  - ⇒ Watch again until `status` reads `completed` (`CI_WAIT_ROUNDS`, default 20), split fields on `|`, and print `CI PENDING` with exit 2 if it never completes; guard `tests/test_ci_wait.py` (stub `gh`/`git`).
+  - ⚠Do not split `gh --jq` output with the default IFS: any empty field shifts the rest.
