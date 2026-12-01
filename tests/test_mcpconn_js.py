@@ -340,6 +340,38 @@ class McpConnJs(unittest.TestCase):
         for lv in ("l1", "l2", "l3"):
             self.assertGreater(css.index(".mcpcn.small .mcpct.%s{" % lv), base)      # same specificity +1 class, after the small base
 
+    def test_legend_no_call_entries_without_counts(self):
+        # counts:false (Gemini, pi without the extension): the legend must not explain calls the side card says are not recorded.
+        out = _js("LANG = 'en'; const D = %s; console.log(JSON.stringify([mcpcLegend(D), mcpcLegend(Object.assign({}, D, {counts: false}))]))"
+                  % json.dumps(_DATA))
+        for s in ("Called by this session", "Flowing dots", "Edge width"):
+            self.assertIn(s, out[0])
+            self.assertNotIn(s, out[1])
+        self.assertIn("Unknown", out[1])
+        self.assertNotIn("mcpclk off", out[0])                               # no off server: no off entry
+
+    def test_off_server_muted_and_no_task(self):
+        # on:false = the CLI will not load it: «off» on the node and title, muted class, legend entry, no «Task» action.
+        d = json.loads(json.dumps(_DATA))
+        d["servers"][2]["on"] = False                                        # idle: unknown state, off
+        off_cx = {"name": "cx1", "state": "unknown", "on": False, "n": 0, "scope": "user"}
+        out = _js("LANG = 'en'; const D = %s; MCPC.sid = D.sid; const S = mcpcStage(%s, D, 1000, 620);"
+                  " console.log(JSON.stringify([S, mcpcLegend(D), mcpcActs(D.servers[2]), mcpcActs(D.servers[0]), mcpcActs(%s),"
+                  " mcpcNode(%s, {x: 1, y: 1}, {counts: true}, 0, false)]))"
+                  % (json.dumps(d), json.dumps(_ROW), json.dumps(off_cx), json.dumps(off_cx)))
+        self.assertRegex(out[0], r'class="mcpcn st-unknown off"[^>]*data-mcpcn="idle"[^>]*title="idle — off · Unknown')
+        self.assertRegex(out[0], r'data-mcpcn="idle"[^>]*>.*?<span class=mcpcu>off</span>')
+        self.assertRegex(out[0], r'class="mcpcn st-ok used"[^>]*data-mcpcn="ctx7"')                # on server unchanged
+        self.assertIn('<i class="mcpclk off"></i>off', out[1])
+        self.assertNotIn("task", out[2])
+        self.assertIn("task", out[3])
+        self.assertNotIn("task", out[4])
+        self.assertIn("<span class=mcpcu>off</span>", out[5])                 # Codex enabled=false: «off», not «Unknown · 0 calls»
+        self.assertIn(" off\"", out[5])
+        css = _read(_CSS)
+        self.assertIn(".mcpcn.off .mcpcb{", css)
+        self.assertLess(css.index(".mcpcn.off .mcpcb{"), css.index(".mcpcn.dim{"))    # muted by colour; .dim opacity still applies
+
 
 if __name__ == "__main__":
     unittest.main()

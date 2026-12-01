@@ -411,3 +411,8 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⇒ The cache keeps a resume state (offset, inode, the 256 bytes before the offset): a file that only grew is read from the offset; a changed inode or prefix re-parses it. A file first seen above `SCAN_MAX` (now 256 MB) keeps its row from the header + its last `SCAN_MAX` bytes.
 - ⚠Never mutate the cached state on resume: rows handed out share its dicts and may be iterated on another thread.
 - ⚠An unterminated last line is taken only once its newline lands (it may be mid-write). `tests/test_plat_pi.py` `test_append_reads_only_new_lines` · `test_over_cap_keeps_row_from_header_and_tail`.
+
+## «Session tools» ignored `counts:false` and `on:false` (`web/js/47k-mcpconn.js` `mcpcLegend` · `mcpcNode` · `47l-mcpconn-side.js` `mcpcActs`)
+- Cause: the Harness map honoured both flags, but «Session tools» drew the call legend for Gemini/pi (no per-server calls) and drew an off server (Gemini `mcp.allowed`/excluded, Codex `enabled=false`) like a loadable one with a «Task» action.
+- ⇒ `counts:false` drops the «called», flowing-dots and edge-width legend entries; `on:false` mutes node and edge (`.off`), shows «off» and offers no «Task» (`tests/test_mcpconn_js.py` `test_legend_no_call_entries_without_counts` · `test_off_server_muted_and_no_task`).
+- ⚠A new view of the same servers reads both flags as the Harness map does; never offer a task to a server the CLI will not load.

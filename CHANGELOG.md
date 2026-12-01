@@ -19,6 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Tools: Gemini MCP servers left out of `mcp.allowed` (in user or project settings) now show as off in «Tools», «Session tools» and the harness map, as Gemini does not load them.
+- Tools: with the Harness report switched to another platform, the list says its stage chips and check results follow Claude Code instead of dropping them silently; the «pick a project» hint shows on every platform.
+- Tools: the Scope cell wraps at narrow widths instead of clipping the project name.
+- Tools: «Session tools» mutes an off MCP server, labels it «off» and offers no «Task» for it; Gemini and pi sessions no longer show call-count legend entries they cannot record.
+- Tools: a pi, Codex or Gemini skill or command that links to a credential file is no longer listed (opening it was already refused).
+- Pipelines: with no runs in the last 30 days, the review loop-back line says so instead of «0% (0/0)».
+- Demo: the Gemini session's project-scope tool paths follow its own project.
 - Pipelines: a run left idle for more than 6 hours (overnight, or one long stage) continues on its next stage instead of being dropped and denying that stage as a skip.
 - Structure: the first drawing of a large map no longer freezes the page for about 0.4 s (now about 0.15 s), and the same map is drawn with the same routes on every load and every machine.
 

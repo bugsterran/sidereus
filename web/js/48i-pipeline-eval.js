@@ -87,6 +87,8 @@ const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'P
   result: 'Result: {broke} of {n} passes broke later, fix followed {fixed}',
   // Each % carries its k/n: a bare % hides how few runs it rests on (1/8 reads very differently from 100/800).
   lb: 'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)', lb0: 'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
+  // No runs in the last 30 days is unknown, never «0% (0/0)» against the earlier window.
+  lbp: 'Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
   rep: 'Latest report {date}', norep: 'No report yet' };
 const plOcPct = c => c && c.n ? Math.round((c.k | 0) * 100 / c.n) : 0;
 // R4 verdict sentence per pl_outcome.OC_VERDICT id (fixed English keys); unknown/absent id = no line.
@@ -107,7 +109,8 @@ function plEvalOutcome(ev, name){
   const L = [TV({msg: PLE_OC.gate, vars: {g: g.n | 0, m: g.m | 0}}), TV({msg: PLE_OC.proc, vars: {runs: p.runs | 0, jump: p.jump | 0}}),
     TV({msg: PLE_OC.result, vars: {broke: r.broke | 0, n: r.n | 0, fixed: r.fixed | 0}})];
   const ck = Math.min(cur.k | 0, cur.n | 0), pk = Math.min(prev.k | 0, prev.n | 0);   // = pl_outcome.counts() clamp k <= n
-  if(cur.n || prev.n) L.push(TV(prev.n ? {msg: PLE_OC.lb, vars: {cur: plOcPct(cur), prev: plOcPct(prev), ck: ck, cn: cur.n | 0, pk: pk, pn: prev.n | 0}} : {msg: PLE_OC.lb0, vars: {cur: plOcPct(cur), ck: ck, cn: cur.n | 0}}));   // no runs in either window: no line
+  if(prev.n && !cur.n) L.push(TV({msg: PLE_OC.lbp, vars: {prev: plOcPct(prev), pk: pk, pn: prev.n | 0}}));
+  else if(cur.n || prev.n) L.push(TV(prev.n ? {msg: PLE_OC.lb, vars: {cur: plOcPct(cur), prev: plOcPct(prev), ck: ck, cn: cur.n | 0, pk: pk, pn: prev.n | 0}} : {msg: PLE_OC.lb0, vars: {cur: plOcPct(cur), ck: ck, cn: cur.n | 0}}));   // no runs in either window: no line
   const has = ev.rep && ev.rep.date, path = has ? String(ev.rep.path || '') : '';
   const rp = has ? TV({msg: PLE_OC.rep, vars: {date: String(ev.rep.date)}}) : T(PLE_OC.norep);
   // Path on its own line: inline after the label it broke at the date's hyphen («2026-10-|25.md»).

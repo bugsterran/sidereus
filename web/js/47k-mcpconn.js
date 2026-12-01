@@ -150,7 +150,7 @@ function mcpcEdge(s, p, g, now, dim, outer){
   const st = mcpcStKey(s.state), n = +s.n > 0 ? +s.n : 0;
   if(outer && !n && st !== 'fail') return '';
   const d = mcpcPath(p.x, p.y, g.cx, g.cy, p.a);
-  const cls = 'mcpce st-' + st + (n ? ' used' : '') + (dim ? ' dim' : '') + (outer ? ' out' : '');
+  const cls = 'mcpce st-' + st + (n ? ' used' : '') + (dim ? ' dim' : '') + (outer ? ' out' : '') + (s.on === false ? ' off' : '');
   return '<path class="' + cls + '" d="' + d + '" stroke-width="' + mcpcEdgeW(n) + '"/>'
     + (mcpcLive(s.last, now) && !dim ? '<path class=mcpcfl d="' + d + '" pathLength="100"/>' : '');
 }
@@ -159,14 +159,15 @@ function mcpcCount(n, txt, one){ return LANG === 'en' ? PL(n, one) : txt.replace
 function mcpcNodeUse(s, d, now){
   const st = mcpcStKey(s.state);
   if(st === 'fail') return '<span class=mcpcbad>' + esc(s.err || 'FAIL') + '</span>';
+  if(s.on === false) return esc(T('off', 'state'));   // on:false = the CLI will not load it (Gemini mcp.allowed/excluded, Codex enabled=false)
   if(d.counts !== false && +s.n > 0) return esc(mcpcCount(+s.n, T('{n} calls'), 'call')) + ' · ' + esc(mcpcAgo(s.last, now));
   return esc(mcpcStLbl(st));
 }
 function mcpcNode(s, p, d, now, small){
-  const st = mcpcStKey(s.state), used = d.counts !== false && +s.n > 0, sel = MCPC.sel === s.name, dim = !!MCPC.filt && MCPC.filt !== st;
-  const tip = s.name + ' — ' + mcpcStLbl(st) + (s.err ? ' (' + s.err + ')' : '')
+  const st = mcpcStKey(s.state), used = d.counts !== false && +s.n > 0, sel = MCPC.sel === s.name, dim = !!MCPC.filt && MCPC.filt !== st, off = s.on === false;
+  const tip = s.name + ' — ' + (off ? T('off', 'state') + ' · ' : '') + mcpcStLbl(st) + (s.err ? ' (' + s.err + ')' : '')
     + (d.counts !== false && s.n != null ? ' · ' + mcpcCount(+s.n || 0, T('{n} calls'), 'call') : '');
-  return '<button type=button class="mcpcn st-' + st + (used ? ' used' : '') + (sel ? ' sel' : '') + (small ? ' small' : '') + (dim ? ' dim' : '')
+  return '<button type=button class="mcpcn st-' + st + (used ? ' used' : '') + (sel ? ' sel' : '') + (small ? ' small' : '') + (dim ? ' dim' : '') + (off ? ' off' : '')
     + '" data-mcpcn="' + esc(s.name) + '" draggable="true" aria-pressed="' + sel + '" style="left:' + Math.round(p.x) + 'px;top:' + Math.round(p.y) + 'px"'
     + ' title="' + esc(tip) + '"><span class=mcpcb><i></i></span>' + mcpcLabelHtml(s.name) + '<span class=mcpcu>'
     + mcpcNodeUse(s, d, now) + '</span></button>';
@@ -224,9 +225,11 @@ function mcpcLegend(d){
   const kd = mcpcKindOf(d);
   if(kd !== 'mcp' && typeof mcpcKindLegend === 'function') return mcpcKindLegend(kd, d);
   const k = (c, t) => '<span><i class="mcpclk ' + c + '"></i>' + esc(t) + '</span>';
-  return '<div class=mcpcleg>' + k('st-ok', T('Connected', 'mcp')) + k('st-ok used', T('Called by this session (larger · thicker edge)'))
-    + k('st-fail', T('Failed', 'mcp')) + k('st-auth', T('Login needed')) + k('st-unknown', T('Unknown', 'mcp'))
-    + '<span class=mcpclf>' + esc(T('Flowing dots = a call in the last 15 min')) + '</span><span>' + esc(T('Edge width = calls by this session')) + '</span></div>';
+  // ⚠counts:false (Gemini, pi without the extension) records no per-server calls: no «called», dots or edge-width entries.
+  const nc = !!d && d.counts === false, off = !!d && (d.servers || []).some(s => s && s.on === false);
+  return '<div class=mcpcleg>' + k('st-ok', T('Connected', 'mcp')) + (nc ? '' : k('st-ok used', T('Called by this session (larger · thicker edge)')))
+    + k('st-fail', T('Failed', 'mcp')) + k('st-auth', T('Login needed')) + k('st-unknown', T('Unknown', 'mcp')) + (off ? k('off', T('off', 'state')) : '')
+    + (nc ? '' : '<span class=mcpclf>' + esc(T('Flowing dots = a call in the last 15 min')) + '</span><span>' + esc(T('Edge width = calls by this session')) + '</span>') + '</div>';
 }
 // Stage: SVG edges under absolutely placed <button> nodes, positions in stage pixels (measured; 41c fixes the height).
 function mcpcStage(row, d, W, H){

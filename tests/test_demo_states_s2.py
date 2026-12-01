@@ -80,6 +80,16 @@ class DemoStatesS2(unittest.TestCase):
         self.assertEqual(sorted(x["code"] for x in c["ev"]["blocked"]), ["gate", "jump", "skipgate"])
         self.assertEqual([[e["c"] for e in r["dl"]] for r in self.dt._demo_cost_runs(A)], [["jump", "skipgate"], ["gate"]])
 
+    def test_b3_gemini_project_paths_follow_session_project(self):
+        """[B3] Demo Gemini project-scope agent/hook paths sit under the Gemini session's own project, not another repo."""
+        proj = sidereus("demo_data").GEM_ROW["project"]
+        kinds = self.dt._demo_gm_kinds()
+        paths = [p for kd in ("agent", "hook") for it in kinds[kd]["items"] if it["scope"] == "project"
+                 for p in [it["path"]] + [f["path"] for f in it.get("files", [])]]
+        self.assertTrue(paths)
+        for p in paths:
+            self.assertTrue(p.startswith("~/src/%s/.gemini/" % proj), p)
+
 
 if __name__ == "__main__":
     unittest.main()

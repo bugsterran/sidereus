@@ -4,7 +4,7 @@ import json
 import os
 import shlex
 
-from sidereus.demo_data import H
+from sidereus.demo_data import GEM_ROW, H
 
 
 # «Tools» tab: (kind, name, scope, proj, path, bytes, on, ro, uses, last_h, flags[, plat]) — invented; never the real ~/.claude
@@ -472,7 +472,7 @@ DEMO_GM_HK = [("BeforeTool", "user", ["run_shell_command"]), ("AfterAgent", "pro
 
 def _demo_gm_kinds():
     """Demo Gemini `kinds` (mcp_conn._ext_kinds shape): commands/*.toml + skills, agents, settings.json hook events; counts False."""
-    home, proj = "~/.gemini", "~/src/acme-web/.gemini"
+    home, proj = "~/.gemini", "~/src/%s/.gemini" % GEM_ROW["project"]   # project scope follows the demo Gemini session's own project
 
     def sk_path(nm, kd, sc, pl):
         if kd == "skill":

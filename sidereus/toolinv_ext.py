@@ -348,9 +348,14 @@ def session_items(plat, proj, kinds=SESSION_KINDS):
     if fn is None:
         return None
     try:
-        return [it for it in fn([proj] if proj else []) if it["kind"] in kinds]
+        return [it for it in _listable(fn([proj] if proj else [])) if it["kind"] in kinds]
     except Exception:
         return None
+
+
+def _listable(items):
+    """⚠Drop rows whose file resolves to a credential file: serving refuses it, but the row alone leaked its size/tokens."""
+    return [it for it in items if not _secret_file(it["path"])]
 
 
 def _raw_ext():
@@ -363,7 +368,7 @@ def _raw_ext():
         except Exception:   # ⚠one unreadable CLI config drops that platform only, never the Claude Code rows
             continue
     out, seen = [], set()
-    for it in items:
+    for it in _listable(items):
         it["id"] = toolinv.make_id(it["kind"], it["file"], ["@" + it["plat"]] + list(it["key"]))
         if it["id"] not in seen:
             seen.add(it["id"])

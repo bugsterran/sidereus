@@ -39,6 +39,7 @@ html[data-ui=next] .mcpce.st-fail{stroke:var(--nx-err);stroke-dasharray:4 4;opac
 html[data-ui=next] .mcpce.st-auth{stroke:var(--nx-warn);stroke-dasharray:2 5;opacity:1}
 html[data-ui=next] .mcpce.st-cl{stroke:color-mix(in srgb,var(--nx-info) 50%,transparent);opacity:1}
 html[data-ui=next] .mcpce.out{opacity:.55}
+html[data-ui=next] .mcpce.off{stroke:var(--nx-idle);stroke-dasharray:2 6;opacity:.4}
 html[data-ui=next] .mcpce.dim{opacity:.15}
 /* Live edge: round zero-length dashes on a pathLength=100 path, 6 dots, one pass per 4.5 s. ⚠Pale tint: ok-green dots vanished on the ok-green edge. */
 html[data-ui=next] .mcpcfl{fill:none;stroke:color-mix(in srgb,var(--nx-ok) 40%,#fff);stroke-width:7;stroke-linecap:round;stroke-dasharray:0 16.667;animation:mcpcflow 4.5s linear infinite}
@@ -80,6 +81,10 @@ html[data-ui=next] .mcpcn.st-auth .mcpcb i{background:none}
 html[data-ui=next] .mcpcn.st-auth .mcpcu{color:var(--nx-warn)}
 html[data-ui=next] .mcpcn.sel .mcpcb{outline:2px solid var(--nx-info);outline-offset:3px}
 html[data-ui=next] .mcpcn.sel .mcpct{color:var(--nx-info)}
+/* on:false = the CLI will not load the server: muted by colour, not opacity, so .dim still stacks on top. */
+html[data-ui=next] .mcpcn.off .mcpcb{border-style:dashed;border-color:var(--nx-idle)}
+html[data-ui=next] .mcpcn.off .mcpcb i{background:none}
+html[data-ui=next] .mcpcn.off .mcpct,html[data-ui=next] .mcpcn.off .mcpcu{color:var(--nx-t3)}
 html[data-ui=next] .mcpcn.dim{opacity:.25}
 html[data-ui=next] .mcpcn.small{width:104px}
 html[data-ui=next] .mcpcn.kind{width:168px}
@@ -104,6 +109,7 @@ html[data-ui=next] .mcpclk.st-ok{border-color:var(--nx-ok);background:var(--nx-o
 html[data-ui=next] .mcpclk.used{box-shadow:0 0 0 3px color-mix(in srgb,var(--nx-ok) 25%,transparent)}
 html[data-ui=next] .mcpclk.st-fail{border-color:var(--nx-err);background:var(--nx-err)}
 html[data-ui=next] .mcpclk.st-auth{border-color:var(--nx-warn);border-style:dashed}
+html[data-ui=next] .mcpclk.off{border-style:dashed}
 html[data-ui=next] .mcpclf{color:var(--nx-ok)}
 /* Side cards */
 html[data-ui=next] .mcpccard{min-width:0;padding:10px 12px;border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-panel)}

@@ -79,6 +79,17 @@ class ToolsExtJs(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("••••", f["text"])
 
+    def test_hn_note_every_platform(self):
+        # tvwHn is null for plat != cc; the list must still say why (no project, platform) instead of showing nothing.
+        fns = "\n".join(js_fn(n) for n in ("tvwHnOff", "tvwNoProj", "tvwNotCc", "tvwHnNote"))
+        cases = [["cc", ""], ["gm", ""], ["cx", "/r"], ["pi", "/r"], ["cc", "/r"], ["gm", "off"]]
+        js = (_STUBS + fns + "\nconst out = %s.map(([p, j]) => { globalThis.HN = {plat: p}; globalThis.PLS = {proj: j === 'off' ? '' : j};"
+              " globalThis.FEATS = {harness: j !== 'off'}; return tvwHnNote(); }); console.log(JSON.stringify(out));" % json.dumps(cases))
+        out = json.loads(subprocess.run(node_e(js), capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+        pick, plat = "Pick a project in Pipelines", "follow the Claude Code platform"
+        self.assertEqual([(pick in h, plat in h) for h in out],
+                         [(True, False), (True, True), (False, True), (False, True), (False, False), (False, False)])
+
 
 if __name__ == "__main__":
     unittest.main()

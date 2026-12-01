@@ -293,8 +293,11 @@ class ToolInvExtTest(unittest.TestCase):
         for plat, kind, name, link, target in links:
             os.makedirs(os.path.dirname(link), exist_ok=True)
             os.symlink(target, link)
-        for plat, kind, name, _l, _t in links:
-            code, d = te.tool_file_all(self._id(plat, kind, name))
+        rows = te.ext_rows()
+        for plat, kind, name, link, _t in links:
+            # not listed at all (no size/token row); serving its id stays refused
+            self.assertFalse([r for r in rows if (r["plat"], r["kind"], r["name"]) == (plat, kind, name)], (plat, kind, name))
+            code, d = te.tool_file_all(tv.make_id(kind, link, ["@" + plat]))
             self.assertEqual(code, 404, (plat, kind, name))
             self.assertNotIn("CRED", json.dumps(d))
         # a project row may not read the CLI home even without a refused name
@@ -302,6 +305,16 @@ class ToolInvExtTest(unittest.TestCase):
         os.makedirs(os.path.join(self.proj, ".codex", "skills", "z"))
         os.symlink(other, os.path.join(self.proj, ".codex", "skills", "z", "SKILL.md"))
         self.assertEqual(te.tool_file_all(self._id("cx", "skill", "z"))[0], 404)
+
+    def test_r4_secret_symlink_not_listed(self):
+        auth = os.path.join(self.gm, "auth.json")
+        self._w(auth, '{"token": "CRED-do-not-leak"}')
+        os.symlink(auth, os.path.join(self.gm, "agents", "link.md"))
+        names = [r["name"] for r in self._rows("gm") if r["kind"] == "agent"]
+        self.assertNotIn("link", names)
+        self.assertIn("ga", names)
+        sess = [it["name"] for it in te.session_items("gm", "", ("agent",))]
+        self.assertEqual(sess, ["ga"])
 
 
 if __name__ == "__main__":

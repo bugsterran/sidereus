@@ -54,6 +54,7 @@ Object.assign(I18N.ko, {
   'Result: {broke} of {n} passes broke later, fix followed {fixed}': '결과: 통과 {n}건 중 {broke}건이 나중에 깨짐, 뒤이은 수정 {fixed}건',
   'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)': '리뷰 되돌림: 실행의 {cur}% ({ck}/{cn}, 최근 30일) · 그 전 30일 {prev}% ({pk}/{pn})',
   'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data': '리뷰 되돌림: 실행의 {cur}% ({ck}/{cn}, 최근 30일), 이전 자료 없음',
+  'Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)': '리뷰 되돌림: 최근 30일 실행 없음 · 그 전 30일 {prev}% ({pk}/{pn})',
   'Latest report {date}': '최근 리포트 {date}',
   'No report yet': '아직 리포트 없음',
   'Stage cost (last 30 days)': '단계별 비용 (최근 30일)',

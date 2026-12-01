@@ -485,6 +485,15 @@ class Outcome(unittest.TestCase):
         o["lb"]["cur"] = {"n": 0, "k": 0}
         self.assertEqual(len(OC.sentences(None, o)), 3)
 
+    def test_sentences_no_recent_runs_is_not_zero(self):
+        # C2: cur n=0 with earlier runs -> «no runs», never «0% (0/0)»
+        o = {"proc": {"runs": 4, "jump": 0}, "lb": {"cur": {"n": 0, "k": 0}, "prev": {"n": 4, "k": 1}},
+             "result": {"n": 1, "broke": 0, "fixed": 0}}
+        last = OC.sentences(None, o)[-1]
+        self.assertEqual(last, "Review loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)")
+        self.assertNotIn("0%", last)
+        self.assertNotIn("0/0", last)
+
     def test_latest_report(self):
         self.assertIsNone(OC.latest_report(self.proj, "flow"))
         base = os.path.join(self.tmp, "eval", OC.repo_key(self.proj), "reports")

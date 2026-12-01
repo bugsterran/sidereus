@@ -20,6 +20,7 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwt td.tvwp{white-space:normal;overflow-wrap:anywhere}
 .tvwt td.tvwfs{white-space:normal}
 .tvwt td.tvwnp{white-space:normal;overflow-wrap:anywhere}
+.tvwt td:first-child{white-space:normal;overflow-wrap:anywhere}   /* Scope cell: CLI logo + scope + project name overflow 15% below 1440, so wrap instead of hiding the project */
 .tvwt .hnpc{display:inline-block;vertical-align:middle;margin:1px 3px 1px 0;max-width:100%;box-sizing:border-box}   /* ⚠41b caps chips at 220px nowrap; the Name cell is ~145px at 900px, so cap to the cell and let the ellipsis + title carry the rest */
 /* Claude Code harness rows joined by id (47 tvwRow): flagged accent on the row, reason + «Next step» in a full-width row below */
 .tvwr.hnvd-bad td:first-child{box-shadow:inset 2px 0 0 #a05548}
@@ -30,7 +31,7 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwmiss .tvwp{font-style:italic;color:var(--nx-t3,#8b95a7)}
 .tvwr{cursor:pointer}
 .tvwj{color:#6b7688}
-.tvwt td:first-child .ailg{display:inline-block;vertical-align:-2px}   /* CLI logo in the Scope cell (47 tvwRow mp): inline-block so the cell ellipsis still applies */
+.tvwt td:first-child .ailg{display:inline-block;vertical-align:-2px}   /* CLI logo in the Scope cell (47 tvwRow mp): inline-block so it sits on the first line of the wrapped text */
 .tvwt td:first-child .ailg svg{width:13px;height:13px}
 /* ⚠Scoped [data-ui=next][data-ui] so the 00-core twin skips it (the twin's --nx-panel hover was 1.07:1); t1 tint works on either theme */
 .tvwr:hover td,html[data-ui=next][data-ui] .tvwr:hover td{background:color-mix(in srgb,var(--nx-t1,#dfe5ee) 10%,transparent)}

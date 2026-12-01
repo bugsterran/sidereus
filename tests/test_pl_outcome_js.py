@@ -21,6 +21,7 @@ SENT = [
     "Result: {broke} of {n} passes broke later, fix followed {fixed}",
     "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
     "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
+    "Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
     "Latest report {date}",
     "No report yet",
 ]
@@ -72,12 +73,23 @@ class ResultLayer(unittest.TestCase):
             src = fh.read()
         self.assertIn("lb: '" + oc.OC_SENT["lb"] + "'", src)
         self.assertIn("lb0: '" + oc.OC_SENT["lb1"] + "'", src)
-        for cur, prev in (({"n": 8, "k": 1}, {"n": 12, "k": 3}), ({"n": 8, "k": 1}, {"n": 0, "k": 0})):
+        self.assertIn("lbp: '" + oc.OC_SENT["lbp"] + "'", src)
+        for cur, prev in (({"n": 0, "k": 0}, {"n": 4, "k": 1}), ({"n": 8, "k": 1}, {"n": 12, "k": 3}), ({"n": 8, "k": 1}, {"n": 0, "k": 0})):
             o = {"proc": {"runs": 8, "jump": 0}, "lb": {"cur": cur, "prev": prev}, "result": {"n": 1, "broke": 0, "fixed": 0}}
             want = oc.sentences(None, o)[-1]
             h = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: %s })));" % json.dumps(o))
             self.assertIn("<li>" + want + "</li>", h)
         self.assertEqual(want, "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")
+
+    def test_no_recent_runs_is_not_zero(self):
+        # C2: cur n=0 with earlier runs -> «no runs in the last 30 days», never «0% (0/0)»
+        o = "{ outcome: { proc: { runs: 4 }, lb: { cur: { n: 0, k: 0 }, prev: { n: 4, k: 1 } } } }"
+        en = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o)
+        self.assertIn("<li>Review loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)</li>", en)
+        self.assertNotIn("0/0", en)
+        ko = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o, "ko")
+        self.assertIn("최근 30일 실행 없음", ko)
+        self.assertNotIn("0/0", ko)
 
     def test_ko_and_fallbacks(self):
         h = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % EV, "ko")

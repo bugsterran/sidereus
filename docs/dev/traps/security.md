@@ -132,3 +132,6 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **osv «Unused» from the `--no-tests` copy** (`scripts/arch_checks.py` `run`): the usage grep read the pruned copy while osv-scanner read the full tree, so a use only under tests/ became «unused» and left the counts, title and history — the same commit got a different verdict per flag.
   - ⇒ `OU.apply(src, items)`: the grep reads the full export, the tree osv-scanner judged (`test_osv_usage_greps_full_tree`).
   - ⚠Dependency results never depend on `--no-tests`; only gitleaks · semgrep · bandit read the pruned copy.
+- **Listing a file that serving refuses** (`sidereus/toolinv_ext.py` `_listable` · `_secret_file`): a pi/Codex/Gemini skill or command symlinked to a credential file (`auth.json`, `*.sqlite`, …) was refused when opened, but its row still showed size and ≈tokens.
+  - ⇒ `_raw_ext` (Tools list) and `session_items` («Session tools») drop every row whose realpath fails `_secret_file`, the same check serving uses (`tests/test_toolinv_ext.py` `test_r4_secret_symlink_not_listed`).
+  - ⚠A new listing path goes through `_listable`; never apply the secret check only when the content is served.

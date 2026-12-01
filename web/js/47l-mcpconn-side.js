@@ -7,10 +7,10 @@ const MCPC_LOG_KEY = 'sidereus.mcpclog', MCPC_LOG_MAX = 20;
 function mcpcActLbl(a, st){
   return a === 'task' ? T('Task') : a === 'diag' ? T('Diagnose') : a === 'restart' ? T('Restart', 'mcp') : st === 'auth' ? T('Login steps') : T('Reconnect');
 }
-// Actions a node offers: a failed or logged-out server cannot do work; a claude.ai connector has no process to restart.
+// Actions a node offers: a failed, logged-out or off (on:false, not loaded by the CLI) server cannot do work; a claude.ai connector has no process to restart.
 function mcpcActs(srv){
   const st = mcpcStKey(srv && srv.state), cl = !!(srv && srv.scope === 'cloud'), out = [];
-  if(st !== 'fail' && st !== 'auth') out.push('task');
+  if(st !== 'fail' && st !== 'auth' && !(srv && srv.on === false)) out.push('task');
   if(st !== 'auth') out.push('diag');
   if(!cl && st !== 'auth') out.push('restart');
   out.push('reconn');
