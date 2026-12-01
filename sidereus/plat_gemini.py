@@ -374,13 +374,41 @@ def rule_dirs(proj, top):
     return ds[::-1]
 
 
-def _mcp_items(servers, scope, path, plug="", excluded=()):
+def mcp_allowed(*cfgs):
+    """Consolidated `mcp.allowed` of settings dicts in scope order (user, project); None = no list defined.
+    Mirrors Gemini's getConsolidatedAllowedMcpServers: intersection matched on lower().strip(), first list's spelling kept;
+    a non-list value counts as not defined; no "*" wildcard."""
+    lists = [m["allowed"] for m in (c.get("mcp") for c in cfgs if isinstance(c, dict))
+             if isinstance(m, dict) and isinstance(m.get("allowed"), list)]
+    if not lists:
+        return None
+    acc = [x for x in lists[0] if isinstance(x, str)]
+    for cur in lists[1:]:
+        n = set(x.lower().strip() for x in cur if isinstance(x, str))
+        acc = [x for x in acc if x.lower().strip() in n]
+    return set(acc)
+
+
+def mcp_excluded(*cfgs):
+    """Union of `mcp.excluded` over settings dicts (getConsolidatedExcludedMcpServers)."""
+    mc = [c.get("mcp") for c in cfgs if isinstance(c, dict) and isinstance(c.get("mcp"), dict)]
+    return set(x for m in mc for x in (m.get("excluded") if isinstance(m.get("excluded"), list) else []) if isinstance(x, str))
+
+
+def mcp_on(name, excluded, allowed):
+    """Server loads unless excluded or outside the allow-list.
+    ⚠Mirrors the loader (McpClientManager.isBlockedBySettings), not `gemini mcp list`: exact names, and an empty
+    allow-list (also an empty intersection) restricts nothing."""
+    return name not in excluded and (not allowed or name in allowed)
+
+
+def _mcp_items(servers, scope, path, plug="", excluded=(), allowed=None):
     """⚠Transport from key presence only: command/args/env/url/httpUrl/headers values never leave."""
     out = []
     for nm, e in (servers.items() if isinstance(servers, dict) else []):
         if isinstance(e, dict):
             tr = "http" if "httpUrl" in e else "sse" if "url" in e else "stdio" if "command" in e else ""
-            out.append(_item("mcp", scope, str(nm)[:120], path, transport=tr, on=nm not in excluded, plug=plug))
+            out.append(_item("mcp", scope, str(nm)[:120], path, transport=tr, on=mcp_on(nm, excluded, allowed), plug=plug))
     return out
 
 
@@ -393,17 +421,18 @@ def harness_items(proj, top=""):
     u, p = _load_json(us), _load_json(ps)
     hc = [c.get("hooksConfig") for c in (p, u) if isinstance(c.get("hooksConfig"), dict) and "enabled" in c["hooksConfig"]]
     on = bool(hc) and hc[0].get("enabled") is True
-    mc = [c.get("mcp") for c in (u, p) if isinstance(c.get("mcp"), dict)]
-    ex = set(x for m in mc for x in (m.get("excluded") if isinstance(m.get("excluded"), list) else []) if isinstance(x, str))
+    ex = mcp_excluded(u, p)
     out = hook_items(u.get("hooks"), "user", us, on, True) + hook_items(p.get("hooks"), "project", ps, on, True)
     for i, d in enumerate([r] + rule_dirs(proj, top)):
         f = os.path.join(d, RULE_FILE)
         if os.path.isfile(f):
             out.append(_item("rule", "user" if i == 0 else "project", RULE_FILE, f))
-    out += _mcp_items(u.get("mcpServers"), "user", us, excluded=ex) + _mcp_items(p.get("mcpServers"), "project", ps, excluded=ex)
+    al = mcp_allowed(u, p)   # excluded = union, allowed = intersection, both applied to every server
+    out += (_mcp_items(u.get("mcpServers"), "user", us, excluded=ex, allowed=al)
+            + _mcp_items(p.get("mcpServers"), "project", ps, excluded=ex, allowed=al))
     for f in sorted(glob.glob(os.path.join(r, "extensions", "*", "gemini-extension.json"))):
         pn = os.path.basename(os.path.dirname(f))[:80]
-        out += _mcp_items(_load_json(f).get("mcpServers"), "plugin", f, plug=pn, excluded=ex)
+        out += _mcp_items(_load_json(f).get("mcpServers"), "plugin", f, plug=pn, excluded=ex, allowed=al)
     for scope, d in (("user", r), ("project", os.path.join(proj, ".gemini"))):
         base = os.path.join(d, "commands")
         for f in sorted(glob.glob(os.path.join(base, "**", "*.toml"), recursive=True)):

@@ -161,6 +161,22 @@ class ToolInvExtTest(unittest.TestCase):
             ("agent", "ga", "user", True), ("skill", "gsk", "user", True)]))
         self._common(rows)
 
+    def test_r3_gemini_allowed(self):
+        us, ps = os.path.join(self.gm, "settings.json"), os.path.join(self.proj, ".gemini", "settings.json")
+        with open(us, encoding="utf-8") as f:
+            ucfg = json.load(f)
+        names = ("g1", "g2", "em", "p1", "p2")
+        for ua, pa, want in (
+                (None, None, (True, False, True, True, True)),                         # absent: all on, excluded off
+                (["g1", "g2", "p1"], None, (True, False, False, True, False)),         # user list: every row; excluded wins
+                (None, ["p2"], (True, False, True, False, True)),                      # project list: project rows only
+                (["g1", "p1", "p2"], ["P1"], (True, False, False, True, False))):      # project rows: user ∩ project
+            self._w(us, json.dumps(dict(ucfg, mcp=dict(ucfg["mcp"], **({"allowed": ua} if ua is not None else {})))))
+            self._w(ps, json.dumps(dict({"mcpServers": {"p1": {"command": "a"}, "p2": {"command": "b"}}},
+                                        **({"mcp": {"allowed": pa}} if pa is not None else {}))))
+            by = dict((r["name"], r["on"]) for r in self._rows("gm") if r["kind"] == "mcp")
+            self.assertEqual(tuple(by[n] for n in names), want, (ua, pa))
+
     def test_r4_file_masked(self):
         for plat, name in (("cx", "docs"), ("pi", "srv"), ("gm", "g1")):
             code, d = te.tool_file_all(self._id(plat, "mcp", name))

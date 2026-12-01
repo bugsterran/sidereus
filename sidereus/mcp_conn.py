@@ -10,7 +10,8 @@ Codex: config.toml `[mcp_servers.*]` names + the session's rollout `item_complet
 pi: mcp.json names + per-server calls from the Sidereus pi extension (`ext_store.ext_mcp`; pi's session file shows
   only `codemode`). ok/fail needs the extension's `is_error` flag; a hook-less row or an older extension = unknown.
 pi/Codex/Gemini `kinds`: `toolinv_ext.session_items` (CLI home + the session's project); no per-item call source, so n/last null.
-Gemini: settings.json mcpServers (user · project) + extension gemini-extension.json, `mcp.excluded` = off; no call or
+Gemini: settings.json mcpServers (user · project) + extension gemini-extension.json, off = in `mcp.excluded` (union)
+  or outside `mcp.allowed` (intersection; `plat_gemini.mcp_on`); no call or
   connect record is read, so every server is unknown with n null and counts false.
 """
 import glob
@@ -315,9 +316,11 @@ def _gm(cwd):
     items = toolinv_ext.session_items("gm", proj, toolinv_ext.SESSION_KINDS + ("mcp",))
     if items is None:
         return [], _kinds_none(), False
-    # Gemini applies every scope's mcp.excluded to every server; toolinv_ext (no single project) applies the project's to project servers only
-    pm = parsed[1].get("mcp") if proj and isinstance(parsed[1].get("mcp"), dict) else {}
-    ex_p = set(x for x in (pm.get("excluded") if isinstance(pm.get("excluded"), list) else []) if isinstance(x, str))
+    # Gemini applies every scope's mcp.excluded (union) and mcp.allowed (intersection) to every server, so on/off is
+    # recomputed here: toolinv_ext (no single project) applies the project's lists to project servers only.
+    # ⚠Not `it["on"] and ...`: an empty intersection lifts the limit, enabling servers the user list alone turned off.
+    cf = [parsed[0]] + ([parsed[1]] if proj else [])
+    ex, al = plat_gemini.mcp_excluded(*cf), plat_gemini.mcp_allowed(*cf)
     rows, seen = [], set()
     for it in sorted((x for x in items if x["kind"] == "mcp"), key=lambda x: MC_SCOPES.index(x["scope"])):   # project > user > plugin
         nm = str(it["name"])[:MC_NAME_MAX]
@@ -326,7 +329,7 @@ def _gm(cwd):
         seen.add(nm)
         plug = os.path.basename(os.path.dirname(it["file"]))[:MC_NAME_MAX] if it["scope"] == "plugin" else ""
         e = it.get("entry") if isinstance(it.get("entry"), dict) else {}
-        rows.append(_row(nm, it["scope"], plug, _gm_transport(e), it["on"] and it["name"] not in ex_p))
+        rows.append(_row(nm, it["scope"], plug, _gm_transport(e), plat_gemini.mcp_on(it["name"], ex, al)))
     return rows, _ext_kinds([it for it in items if it["kind"] != "mcp"]), True
 
 

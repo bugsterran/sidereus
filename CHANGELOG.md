@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Tools: Gemini MCP servers left out of `mcp.allowed` (in user or project settings) now show as off in «Tools», «Session tools» and the harness map, as Gemini does not load them.
 - Pipelines: a run left idle for more than 6 hours (overnight, or one long stage) continues on its next stage instead of being dropped and denying that stage as a skip.
 - Structure: the first drawing of a large map no longer freezes the page for about 0.4 s (now about 0.15 s), and the same map is drawn with the same routes on every load and every machine.
 

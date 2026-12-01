@@ -299,13 +299,15 @@ def _gemini(projs):
         hc = [c.get("hooksConfig") for c in cfgs if isinstance(c.get("hooksConfig"), dict) and "enabled" in c["hooksConfig"]]
         return bool(hc) and hc[0].get("enabled") is True
 
-    def _excl(*cfgs):
-        mc = [c.get("mcp") for c in cfgs if isinstance(c.get("mcp"), dict)]
-        return set(x for m in mc for x in (m.get("excluded") if isinstance(m.get("excluded"), list) else []) if isinstance(x, str))
+    _excl = plat_gemini.mcp_excluded
 
-    ex_u = _excl(u)
+    def _off(servers, ex, al):   # names Gemini will not load: excluded, or outside the consolidated allow-list
+        return set(n for n in (servers if isinstance(servers, dict) else {}) if not plat_gemini.mcp_on(n, ex, al))
+
+    ex_u, al_u = _excl(u), plat_gemini.mcp_allowed(u)
     out = _tag(k, r, toolinv._hook_items(us, u.get("hooks"), "user", "", on=_hooks_on(u)))
-    out += _tag(k, r, toolinv._mcp_items(us, ["mcpServers"], u.get("mcpServers"), "user", "", disabled=ex_u))
+    out += _tag(k, r, toolinv._mcp_items(us, ["mcpServers"], u.get("mcpServers"), "user", "",
+                                         disabled=_off(u.get("mcpServers"), ex_u, al_u)))
     dirs = [("user", "", r)]
     home_rc = os.path.realpath(r)
     for proj in projs:
@@ -316,12 +318,13 @@ def _gemini(projs):
         p = ld(ps)
         out += _tag(k, r, toolinv._hook_items(ps, p.get("hooks"), "project", proj, on=_hooks_on(p, u)), proj)
         out += _tag(k, r, toolinv._mcp_items(ps, ["mcpServers"], p.get("mcpServers"), "project", proj,
-                                             disabled=ex_u | _excl(p)), proj)
+                                             disabled=_off(p.get("mcpServers"), ex_u | _excl(p), plat_gemini.mcp_allowed(u, p))), proj)
         dirs.append(("project", proj, d))
     for f in sorted(glob.glob(os.path.join(r, "extensions", "*", "gemini-extension.json"))):
         ext_dir = os.path.dirname(f)
         pn = os.path.basename(ext_dir)[:80]
-        out += _tag(k, r, toolinv._mcp_items(f, ["mcpServers"], ld(f).get("mcpServers"), "plugin", "", disabled=ex_u))
+        ms = ld(f).get("mcpServers")
+        out += _tag(k, r, toolinv._mcp_items(f, ["mcpServers"], ms, "plugin", "", disabled=_off(ms, ex_u, al_u)))
         base = os.path.join(ext_dir, "commands")
         out += [_md(k, "cmd", "plugin", "", pn + ":" + os.path.relpath(c, base)[:-5].replace(os.sep, ":"), c, ext_dir)
                 for c in sorted(glob.glob(os.path.join(base, "**", "*.toml"), recursive=True))]

@@ -361,6 +361,27 @@ class McpConnKindsTest(unittest.TestCase):
         self.assertEqual([(n, by[n]["scope"], by[n]["on"]) for n in ("web", "extsrv", "docs", "proj")],
                          [("web", "user", False), ("extsrv", "plugin", False), ("docs", "project", True), ("proj", "project", True)])
 
+    def test_r3_gemini_allowed_intersection_every_scope(self):
+        self._gm_home()
+        gr, gp = os.path.join(self.tmp, "gemini", "settings.json"), os.path.join(self.cwd, ".gemini", "settings.json")
+        with open(gr, encoding="utf-8") as f:
+            ucfg = json.load(f)
+        with open(gp, encoding="utf-8") as f:
+            pcfg = json.load(f)
+        names = ("docs", "web", "proj", "extsrv", "off")
+        for ua, pa, want in (
+                (None, None, (True, True, True, True, False)),                                 # absent: all on, excluded off
+                (["docs", "web", "off"], None, (True, True, False, False, False)),             # user only; excluded wins
+                (None, ["proj", "extsrv"], (False, False, True, True, False)),                 # project only, every scope
+                (["docs", "proj", "web", "off"], ["PROJ ", "web", "off"], (False, True, True, False, False)),   # both
+                (["docs"], ["proj"], (True, True, True, True, False)),                         # empty intersection: no limit
+                ("docs", None, (True, True, True, True, False))):                              # non-list = not defined
+            _w(gr, dict(ucfg, mcp=dict(ucfg["mcp"], **({"allowed": ua} if ua is not None else {}))))
+            _w(gp, dict(pcfg, **({"mcp": {"allowed": pa}} if pa is not None else {})))
+            MC._MC_CACHE["body"].clear()
+            by = dict((s["name"], s["on"]) for s in MC.conn("gm-1")["servers"])
+            self.assertEqual(tuple(by[n] for n in names), want, (ua, pa))
+
     def test_r4_others_byte_identical(self):
         self._s1()
         self._pi_home()

@@ -118,6 +118,21 @@ class HarnessPlatTest(unittest.TestCase):
         self.assertTrue(ag["rev"]["open"])
         self.assertEqual(ag["link"]["open"], "")   # symlink pointing outside the roots
 
+    def test_gemini_mcp_allowed(self):
+        us, ps = os.path.join(self.gm, "settings.json"), os.path.join(self.proj, ".gemini", "settings.json")
+        with open(us, encoding="utf-8") as f:
+            ucfg = json.load(f)
+        names = ("s", "u", "gone", "em", "p")
+        for ua, pa, want in (
+                (None, None, (True, True, False, True, True)),                 # absent: all on, excluded off
+                (["s", "gone"], None, (True, False, False, False, False)),     # user only; excluded wins
+                (None, ["em", "p"], (False, False, False, True, True)),        # project only, every scope
+                (["s", "u", "p"], [" U", "p"], (False, True, False, False, True))):   # intersection, normalised match
+            _w(us, dict(ucfg, mcp=dict(ucfg["mcp"], **({"allowed": ua} if ua is not None else {}))))
+            _w(ps, dict({"mcpServers": {"p": {"command": "a"}}}, **({"mcp": {"allowed": pa}} if pa is not None else {})))
+            by = dict((x["name"], x["on"]) for x in GM.harness_items(self.proj, self.repo) if x["kind"] == "mcp")
+            self.assertEqual(tuple(by[n] for n in names), want, (ua, pa))
+
     def test_no_secret(self):
         for p in ("cx", "gm"):
             blob = json.dumps(self._body(p), ensure_ascii=False)
