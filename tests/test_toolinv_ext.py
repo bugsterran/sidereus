@@ -236,12 +236,16 @@ class ToolInvExtTest(unittest.TestCase):
         cfg = os.path.join(self.cx, "config.toml")
         cc = tv.scan_items(30)
         for body in ('[mcp_servers.x]\nk = "\\UFFFFFFFF"\n"\\UFFFFFFFF" = 1\n',
+                     # lone surrogates (value, key, header): kept raw / skipped, never a str that cannot encode
+                     '[mcp_servers.x]\nk = "\\uD800"\n"\\uDFFF" = 1\n[mcp_servers."\\U0000D800"]\nk = 1\n',
                      "[mcp_servers.x]\nk = " + "[" * 3000 + "]" * 3000 + "\n"):
             self._w(cfg, body)
             ent = te._toml_mcp_entries(cfg)
             self.assertIsInstance(ent["x"]["k"], str)   # unreadable value kept raw, no exception
+            json.dumps(ent, ensure_ascii=False).encode("utf-8")   # raises on a lone surrogate
             allr = te.scan_all(30)
             self.assertEqual(allr[:len(cc)], cc)
+            self.assertIn("cx", set(r.get("plat") for r in allr[len(cc):]))   # the Codex rows survive
             self.assertEqual(te.tool_file_all(self._id("cx", "mcp", "x"))[0], 200)
 
     def test_r5_failing_platform_drops_only_itself(self):

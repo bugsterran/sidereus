@@ -62,9 +62,14 @@ def _basic(s, i):
             if e in "uU":
                 n = 4 if e == "u" else 8
                 try:
-                    out.append(chr(int(s[i + 2:i + 2 + n], 16)))
+                    cp = int(s[i + 2:i + 2 + n], 16)
                 except ValueError:
                     raise ValueError("bad escape")
+                # ⚠TOML allows scalar values only: a lone surrogate parsed fine but made the utf-8 encode in
+                # toolinv._item_bytes raise, which dropped every pi/Codex/Gemini row from scan_all
+                if 0xD800 <= cp <= 0xDFFF:
+                    raise ValueError("bad escape")
+                out.append(chr(cp))
                 i += 2 + n
                 continue
             raise ValueError("bad escape")
