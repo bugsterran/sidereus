@@ -383,10 +383,20 @@ function cfgOpen(){
   paintCfg();
   const f = m.querySelector('.strp.on') || m.querySelector('button'); if(f) f.focus();
 }
+// Closing Settings without «Save» discards what was not saved: a reopen showed the old edits and a
+//   «Changes ... Save/Undo» bar for values nobody was looking at any more. The error of an unsaved text goes with it.
+//   ⚠Saved results (MPF_NOTE · MW_NOTE · MPDONE) stay — they report what already happened.
+function cfgDropDrafts(){
+  if(typeof MPF_PEND !== 'undefined') MPF_PEND = null;
+  if(typeof MW_PEND !== 'undefined') MW_PEND = null;
+  if(typeof MPDRAFT !== 'undefined') for(const k of Object.keys(MPDRAFT)) delete MPDRAFT[k];
+  if(typeof MPERR !== 'undefined') for(const k of Object.keys(MPERR)) delete MPERR[k];
+}
 function cfgClose(){
   const m = document.getElementById('cfgm'), g = document.getElementById('gear');
   if(!m || m.hidden) return;
   m.hidden = true;
+  cfgDropDrafts();
   if(g){ g.classList.remove('on'); g.setAttribute('aria-expanded', 'false'); g.focus(); }
 }
 (() => {

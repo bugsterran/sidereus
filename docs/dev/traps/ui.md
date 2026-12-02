@@ -348,3 +348,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: UIPOPS popovers close only on outside click / Esc, so a switch with no click (digit shortcut, `setMainView` from code) left «Message preview» (#rvq) and the body-attached «Remove hook» dialog (HNRM) over the new tab.
 - ⇒ `setMainView` calls `mvCloseOverlays` only when the view actually changes: every open UIPOPS entry gets `close(false)`, an open HNRM gets `hnRmClose()` with focus kept where it was (`test_switch_closes_popover_and_hookrm` · `test_same_view_closes_nothing`).
 - ⚠Close before the new view's work, never after — a jump that opens a popover while switching (`hnVdGo`) must end with it open (`test_popover_opened_by_new_view_stays_open`). Diff windows are not UIPOPS and stay open.
+
+## Closing Settings discards unsaved edits (`90-settings.js` cfgDropDrafts)
+- Cause: feature toggles (MPF_PEND), mailbox watch (MW_PEND) and preference texts (MPDRAFT, MPERR) outlived `cfgClose`, so a reopen showed old edits and a «Changes ... Save/Undo» bar.
+- ⇒ `cfgClose` calls `cfgDropDrafts` after hiding the modal; only an open modal is affected (`tests/test_cfg_close_drops_drafts_js.py`).
+- ⚠Saved-result notes (MPF_NOTE · MW_NOTE · MPDONE) stay — they report a save that already happened. MPDRAFT is a `const`: empty it, never reassign.
