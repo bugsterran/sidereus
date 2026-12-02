@@ -217,6 +217,48 @@ class FlowTest(unittest.TestCase):
         w = why(HF.flow(self.repo, [row], {})[0])   # evidence-only flow
         self.assertEqual((w["guard"], w["review"], w["req"]), ("na", "na", "na"))
 
+    def test_R2_gap_rows_not_attributed(self):
+        # a run idle 8 h and then continued: the same session's gate rows and commits made while it rested are not its own
+        t0, a, b, end = NOW - 40000, NOW - 39000, NOW - 10000, NOW - 9000
+        r = _run(self.repo, t0, end, end)
+        r["gp"] = [[a, b], [7, 3], "junk"]
+        self._write("aaaaaaaa1111", {"chg": r})
+        rows = [_row(end - 100, "full", 0, "cccc333"), _row((a + b) / 2, "full", 1, "eeee555"),
+                _row(a + 30, "fast", 0, "bbbb222"), _row(t0 - 100, "full", 0, "aaaa111")]
+        n = self._nodes(HF.flow(self.repo, rows, {})[0])
+        self.assertEqual([x["ts"] for x in n["gate"]["rec"]], [end - 100, a + 30])   # gap row gone, before and after kept
+        self.assertEqual(n["gate"]["st"], "ok")
+        self.assertEqual(HF.runs(self.repo)[0]["gp"], [[a, b]])
+        cms = [{"h": "dddd444", "ct": (a + b) / 2}, {"h": "cccc333", "ct": a + 10}]
+        n = self._nodes(HF.flow(self.repo, [], {}, commits=cms)[0])
+        self.assertEqual(n["commit"]["v"]["head"], "cccc333")   # the newer commit inside the gap is not the run's
+        cms = [{"h": "dddd444", "ct": (a + b) / 2}, {"h": "ffff666", "ct": b + 100}]
+        self.assertEqual(self._nodes(HF.flow(self.repo, [], {}, commits=cms)[0])["commit"]["v"]["head"], "ffff666")
+        r["gp"] = []   # control: without the gap the rest-time commit wins
+        self._write("aaaaaaaa1111", {"chg": r})
+        cms = [{"h": "dddd444", "ct": (a + b) / 2}, {"h": "cccc333", "ct": a + 10}]
+        self.assertEqual(self._nodes(HF.flow(self.repo, [], {}, commits=cms)[0])["commit"]["v"]["head"], "dddd444")
+
+    def test_R2_edit_excludes_gap_commits(self):
+        # the edit node diffs h0..(last commit before the rest) + (last commit of the rest)..b: rest commits are not counted
+        t0, a, b, end = NOW - 40000, NOW - 39000, NOW - 10000, NOW - 9000
+        r = _run(self.repo, t0, end, end)
+        r["gp"], r["h0"], r["h1"] = [[a, b]], "0000fff", "9999eee"
+        self._write("aaaaaaaa1111", {"chg": r})
+        cms = [{"h": "3333ccc", "ct": b + 100}, {"h": "2222bbb", "ct": (a + b) / 2}, {"h": "1111aaa", "ct": t0 + 100}]
+        n = self._nodes(HF.flow(self.repo, [], {}, commits=cms)[0])["edit"]
+        self.assertEqual(self.calls, [(self.repo, "0000fff", "1111aaa"), (self.repo, "2222bbb", "3333ccc")])
+        self.assertEqual((n["st"], n["v"]["commits"], n["v"]["files"], n["v"]["gap"]), ("ok", 4, 1, 1))
+        self.assertEqual(n["rec"], [{"path": "src/a.py", "add": 6, "del": 2}])   # one path on both sides = one file
+        # b not placeable in time (h1 outside the commit list): the count is unknown, never the uncut a..b
+        self.calls[:] = []
+        HF._HF_CACHE.clear()
+        n = self._nodes(HF.flow(self.repo, [], {}, commits=cms[1:2])[0])["edit"]
+        self.assertEqual((n["st"], n["v"]["commits"], n["v"]["gap"], self.calls), ("none", None, 1, []))
+        # control: no commit inside the rest -> one plain diff
+        n = self._nodes(HF.flow(self.repo, [], {}, commits=[cms[0], cms[2]])[0])["edit"]
+        self.assertEqual((self.calls, n["v"]["commits"], "gap" in n["v"]), ([(self.repo, "0000fff", "3333ccc")], 2, False))
+
 
 class GuardsTest(unittest.TestCase):
     """guards(): R4 «before edit» checkpoint — deny sums, unknown runs, whitelisted codes, project and 7 d window."""

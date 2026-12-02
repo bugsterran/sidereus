@@ -557,5 +557,79 @@ class PlModel(unittest.TestCase):
         self.assertEqual(PR.pl_model(SID, "", [], None, NOW)[0]["stages"]["설계"]["ag"], [])   # no sess dir
 
 
+H7 = 7 * 3600   # past PLR_KEEP_S (6 h), inside PLR_REST_S
+
+
+class Resting(unittest.TestCase):
+    """An un-ended run idle past PLR_KEEP_S stays listed «resting» in pl_model; the hook continues it under the same rid."""
+
+    def setUp(self):
+        AgByName.setUp(self)
+        p = mock.patch.object(PR, "_PLR_DOC_MEMO", PR.BoundedMemo(8))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _file(self, runs, mtime, past=None):
+        fp = os.path.join(self.tmp, SID + ".runs.json")
+        with open(fp, "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "runs": runs, "past": past or {}}, f)
+        os.utime(fp, (mtime, mtime))
+
+    def _r(self, t1, **kw):
+        r = {"proj": "/Users/x/proj", "t0": NOW - H7 - 3600, "t1": t1, "cur": "설계", "end": 0,
+             "st": {"설계": {"s": "done", "t0": NOW - H7 - 3600, "t1": NOW - H7, "n": 1}}}
+        r.update(kw)
+        return r
+
+    def test_R3_resting_listed_and_marked(self):
+        old = NOW - H7
+        runs = {"open": self._r(old), "ended": self._r(old, end=old), "stopped": self._r(old, stop=old),
+                "gone": self._r(NOW - PR.PLR_REST_S - 60)}
+        self._file(runs, old, past={"open": [self._r(old - 600, t0=old - 7200, end=old - 600)]})
+        out = PR.pl_model(SID, self.sd, [], None, NOW, "idle")
+        self.assertEqual([r["name"] for r in out], ["open"])   # ended, stopped and too old: no row
+        self.assertTrue(out[0]["rest"])
+        self.assertEqual(out[0]["past"], [])   # an archived entry is never resting
+        self.assertNotIn("rest", json.dumps(out[0]["past"]))
+        self.assertEqual(PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]["rid"], NOW - H7 - 3600)   # memoized parse, same row
+        # the default reader (stage lighting, arch_prov) still drops a 7 h file and a 7 h run
+        self.assertEqual(PR._load_doc(SID, NOW), {})
+        self.assertEqual(PR.pl_runs_of(SID, NOW), [])
+        self.assertEqual(PR.pl_runs_of("", NOW, _raw=runs), [])
+        got = {r["name"]: r for r in PR.pl_runs_of("", NOW, _raw=runs, rest=True)}
+        self.assertEqual((sorted(got), got["open"].get("rest")), (["open"], True))
+        fresh = PR.pl_runs_of("", NOW, _raw={"e": self._r(NOW - 10, end=NOW - 5)}, rest=True)[0]
+        self.assertNotIn("rest", fresh)   # a recent ended run is never marked
+        self._file({"open": self._r(old)}, NOW - PR.PLR_REST_S - 60)
+        self.assertEqual(PR.pl_model(SID, self.sd, [], None, NOW, "idle"), [])   # file past PLR_REST_S: not read
+
+    def test_R3_finished_last_stage_not_resting(self):
+        # a run finished on its last stage without `end` (bg `fin`, main's `tail`) cannot continue: never resting
+        old = NOW - H7
+        runs = {"fin": self._r(old, fin="설계"), "tail": self._r(old, tail="설계"), "open": self._r(old, fin="구현", tail="구현")}
+        self._file(runs, old)
+        out = PR.pl_model(SID, self.sd, [], None, NOW, "idle")
+        self.assertEqual([(r["name"], r.get("rest")) for r in out], [("open", True)])   # fin/tail of another stage: still resting
+        young = PR.pl_runs_of("", NOW - H7 + 60, _raw=runs, rest=True)   # within 6 h all three stay listed, none resting
+        self.assertEqual((len(young), [r for r in young if "rest" in r]), (3, []))
+
+    def test_R4_resumed_same_rid(self):
+        self._file({"open": self._r(NOW - H7)}, NOW - H7)
+        before = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+        st = {"설계": {"s": "done", "t0": NOW - H7 - 3600, "t1": NOW - H7, "n": 1}, "구현": {"s": "run", "t0": NOW - 10, "t1": NOW, "n": 1}}
+        self._file({"open": self._r(NOW, cur="구현", st=st, gp=[[NOW - H7, NOW - 10], [5, 1], "x"])}, NOW)
+        after = PR.pl_model(SID, self.sd, [], None, NOW, "run")[0]
+        self.assertEqual(after["rid"], before["rid"])
+        self.assertNotIn("rest", after)
+        self.assertEqual(after["end"], 0)
+        self.assertEqual(after["gp"], [[NOW - H7, NOW - 10]])   # bad pairs dropped
+        self.assertEqual(after["stages"]["구현"]["o"], "run")
+
+    def test_gaps_validated(self):
+        g = [[1, 2], [3, 3], [True, 5], [float("nan"), 9], [4, NOW + 301], [4, 5, 6], "x"] + [[10 + i, 11 + i] for i in range(5)]
+        self.assertEqual(PR._gaps(g, NOW), [[11.0, 12.0], [12.0, 13.0], [13.0, 14.0], [14.0, 15.0]])
+        self.assertEqual(PR._gaps({"a": 1}, NOW), [])
+
+
 if __name__ == "__main__":
     unittest.main()

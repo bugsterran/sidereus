@@ -202,6 +202,15 @@ class Guard(unittest.TestCase):
         self.t = 800.0 + G.STOP_PENDING_S
         self.assertIn("stopped", self.check(self.agent("리뷰")))
 
+    def test_R3_stop_ends_resting_run(self):
+        # R3: a run idle past IDLE_S is still un-ended; a stop ends it instead of leaving it «Resting».
+        self.runs({"검증": {"s": "run", "t0": 950.0, "t1": 950.0, "n": 1}}, cur="검증")   # t0 900, t1 990
+        self.t = 990.0 + H.IDLE_S + 60
+        self.stop({N: {"at": self.t - 30, "of": "req-7"}})
+        self.assertIn("stopped", self.check(self.agent("리뷰")))
+        r = self.saved()
+        self.assertEqual((r["stop"], r["end"], r["st"]["검증"]["s"], r["t0"]), (self.t - 30, self.t, "done", 900.0))
+
     def test_stop_rewrites_post_handoff(self):
         # R4: the returning dispatch's PASS/FAIL hand-off becomes the stop line.
         self.runs({"검증": {"s": "run", "t0": 950.0, "t1": 950.0, "n": 1}}, cur="검증", inflight={"검증": 1})

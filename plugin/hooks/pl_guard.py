@@ -226,13 +226,18 @@ def _stop_of(flow, sid, name):
     return float(at), (of if isinstance(of, str) and _STOP_ID.fullmatch(of) else "-")
 
 
+def _unended(r):
+    """⚠Not flow._is_open: a stop must end a run resting past IDLE_S too, or the screen keeps it «Resting»."""
+    return isinstance(r, dict) and not r.get("end")
+
+
 def _stop_active(flow, path, sid, name, now):
-    """(at, of, run) when the stop applies: the open run started at/before it, or no open run and it is recent."""
+    """(at, of, run) when the stop applies: the un-ended run started at/before it, or no un-ended run and it is recent."""
     s = _stop_of(flow, sid, name)
     if not s:
         return None
     r = flow._load(path)["runs"].get(name)
-    if flow._is_open(r, now):
+    if _unended(r):
         return (s[0], s[1], r) if float(r.get("t0") or 0) <= s[0] else None
     return (s[0], s[1], None) if 0 <= now - s[0] <= STOP_PENDING_S else None
 
@@ -261,7 +266,7 @@ def _end_stopped(flow, path, name, at, now, title=None):
             if lk.ok:
                 d = flow._load(path)
                 r = d["runs"].get(name)
-                if flow._is_open(r, now):
+                if _unended(r) and float(r.get("t0") or 0) <= at:
                     cur = r.get("cur") or ""
                     e = (r.get("st") or {}).get(cur)
                     if cur and isinstance(e, dict) and e.get("s") == "run":

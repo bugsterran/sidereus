@@ -437,6 +437,19 @@ class Outcome(unittest.TestCase):
         self.assertEqual(OC.run_cost([{"t0": 0, "end": 5, "ss": {"a": st("done", 100), "b": st("done", None)}}])["share"],
                          {"a": 100})
 
+    def test_R1_last_sec_excludes_gap(self):
+        # a run idle 8 h then continued keeps t0 (its id); its total is end - t0 minus the gaps inside [t0, end]
+        t0, end = P, P + 30000
+        gp = [[P - 500, P + 100], [P + 1000, P + 1000 + 8 * 3600 - 2000], [9, 2], "x", [1, float("inf")]]
+        self.ledger([{"name": N, "t0": t0, "end": end, "gp": gp, "ss": {"build": {"s": "done", "sec": 5, "n": 1, "tok": 10}}}])
+        rows = OC.ledger(OC.repo_key(self.proj), 0)
+        self.assertEqual(rows[0]["gp"], [[P - 500, P + 100], [P + 1000, P + 1000 + 8 * 3600 - 2000]])   # bad pairs dropped
+        # 30000 - 100 (gap clipped at t0) - 26800 = 3100
+        self.assertEqual(OC.run_cost(rows)["last"]["sec"], 3100)
+        self.ledger([{"name": N, "t0": t0, "end": end}])
+        self.assertNotIn("gp", OC.ledger(OC.repo_key(self.proj), 0)[0])
+        self.assertEqual(OC.run_cost(OC.ledger(OC.repo_key(self.proj), 0))["last"]["sec"], 30000)   # no gap: unchanged
+
     def test_outcome_cost_present(self):
         # R1-R3: outcome() carries run_cost of the 30-day window
         ss = {"impl": {"s": "done", "sec": 5, "n": 1, "tok": 400}}

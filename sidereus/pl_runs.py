@@ -19,6 +19,11 @@ from sidereus.agents import _agent_meta, _subs_mt
 
 PLR_DIR = os.path.join(DATA_DIR, "plmark")
 PLR_KEEP_S = 6 * 3600     # = hooks/pl_flow.py IDLE_S: an older run is over and the next tag opens a new one
+# An un-ended run idle past PLR_KEEP_S is listed «resting» (the hook continues it on its next stage) up to this age;
+# = harness_flow.HF_KEEP_S, and it bounds how long an abandoned runs file is still read.
+PLR_REST_S = 7 * 86400
+PLR_GP_MAX = 4            # idle gaps per run; = hooks/pl_flow.py GP_MAX
+_PLR_DOC_MEMO = BoundedMemo(64)   # path -> parsed runs file older than PLR_KEEP_S, stamped (mtime, size)
 PLR_MAX = 8               # runs per session row
 PLR_READ_MAX = 262144     # bytes read from one runs file; ⚠a cut file fails to parse and loses every run, and `past` multiplies its size
 PLR_STAGES_MAX = 32       # stages per run
@@ -103,19 +108,42 @@ def _loopbacks(v):
     return out
 
 
-def _load_doc(sid, now):
-    """Raw document of plmark/<sid>.runs.json, or {} (bad sid / missing / stale / unparsable)."""
+def _gaps(v, now):
+    """[[from, to]] idle gaps of a run (hook `gp`, newest last, ≤ PLR_GP_MAX); a bad pair is dropped, not the list."""
+    out = []
+    for g in (v if isinstance(v, list) else ()):
+        if isinstance(g, list) and len(g) == 2:
+            a, b = _num(g[0]), _num(g[1])
+            if 0 < a < b <= now + 300:
+                out.append([a, b])
+    return out[-PLR_GP_MAX:]
+
+
+def _load_doc(sid, now, keep=PLR_KEEP_S):
+    """Raw document of plmark/<sid>.runs.json, or {} (bad sid / missing / older than `keep` / unparsable).
+    Only pl_model passes keep=PLR_REST_S (resting runs); a file past PLR_KEEP_S is parsed once per (mtime, size)."""
     if not sid or not _PLR_SID.fullmatch(sid):
         return {}
     fp = os.path.join(PLR_DIR, sid + ".runs.json")
     try:
-        if now - os.path.getmtime(fp) > PLR_KEEP_S:
-            return {}
+        st = os.stat(fp)
+    except OSError:
+        return {}
+    age = now - st.st_mtime
+    if age > keep:
+        return {}
+    sig, old = (st.st_mtime, st.st_size), age > PLR_KEEP_S
+    if old:   # ⚠memo only idle files: the hot path must see every hook write at once
+        hit = _PLR_DOC_MEMO.get(fp, stamp=sig)
+        if hit is not None:
+            return hit
+    try:
         with open(fp, "rb") as f:
             d = json.loads(f.read(PLR_READ_MAX))
     except (OSError, ValueError, TypeError):
-        return {}
-    return d if isinstance(d, dict) else {}
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    return _PLR_DOC_MEMO.put(fp, d, stamp=sig) if old else d
 
 
 def pl_none(sid):
@@ -193,8 +221,9 @@ def _load_past(past, now):
     return out
 
 
-def pl_runs_of(sid, now, _raw=None):
-    """[{name, cur, end, t0, t1, st, lb, stop, fin}] newest first (≤ PLR_MAX) for `sid`; [] when missing/stale/bad."""
+def pl_runs_of(sid, now, _raw=None, rest=False):
+    """[{name, cur, end, t0, t1, st, lb, stop, fin, gp?, rest?}] newest first (≤ PLR_MAX) for `sid`; [] when missing/stale/bad.
+    With `rest`, an un-ended, unstopped run idle PLR_KEEP_S..PLR_REST_S is kept with rest=True (the hook continues it)."""
     runs = _load(sid, now) if _raw is None else _raw
     out = []
     for name, r in runs.items():
@@ -202,15 +231,29 @@ def pl_runs_of(sid, now, _raw=None):
             continue
         t1 = _num(r.get("t1"))
         # ⚠A far-future t1 (corrupt or hand-edited ledger) would never age out and stay «working» forever.
-        if now - t1 > PLR_KEEP_S or t1 > now + 300:
+        if t1 > now + 300:
             continue
         # `stop` = Sidereus «Stop» time stamped by hooks/pl_guard.py; ⚠a stopped run counts as ended (never shown running)
         stop = _num(r.get("stop"))
-        out.append({"name": name, "cur": _title(r.get("cur")) if isinstance(r.get("cur"), str) else "",
-                    "end": _num(r.get("end")) or stop, "t0": _num(r.get("t0")), "t1": t1, "st": _stages(r.get("st")),
-                    "lb": _loopbacks(r.get("lb")), "stop": stop,
-                    # `fin` = last stage whose bg dispatch returned (hook); pl_model closes the run once its agents finish
-                    "fin": _title(r["fin"]) if isinstance(r.get("fin"), str) and r["fin"] else ""})
+        end = _num(r.get("end")) or stop
+        resting = now - t1 > PLR_KEEP_S
+        cur = r.get("cur") if isinstance(r.get("cur"), str) else ""
+        # ⚠cur = the last stage reached (hook `fin`: bg last stage returned · `tail`: main's last-stage Bash) is finished
+        #   without `end`; no next stage exists, so the hook never continues it and it must not read as resting.
+        last = bool(cur) and cur in (r.get("fin"), r.get("tail"))
+        if resting and not (rest and not end and not last and now - t1 <= PLR_REST_S):
+            continue
+        row = {"name": name, "cur": _title(r.get("cur")) if isinstance(r.get("cur"), str) else "",
+               "end": end, "t0": _num(r.get("t0")), "t1": t1, "st": _stages(r.get("st")),
+               "lb": _loopbacks(r.get("lb")), "stop": stop,
+               # `fin` = last stage whose bg dispatch returned (hook); pl_model closes the run once its agents finish
+               "fin": _title(r["fin"]) if isinstance(r.get("fin"), str) and r["fin"] else ""}
+        gp = _gaps(r.get("gp"), now)
+        if gp:   # absent when empty, like `rest`: idle gaps readers subtract from end - t0
+            row["gp"] = gp
+        if resting:
+            row["rest"] = True
+        out.append(row)
     out.sort(key=lambda r: -r["t1"])
     return out[:PLR_MAX]
 
@@ -317,7 +360,7 @@ def _run_lab(ags, lo, hi):
 
 
 def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
-    """Row `plrun`: [{name, proj, sid, rid, lab, cur, end, t0, t1, stop, stages: {title: {o, n, t0, t1, from: {src: n}, ag?: [...]}},
+    """Row `plrun`: [{name, proj, sid, rid, lab, cur, end, t0, t1, stop, gp?, rest?, stages: {title: {o, n, t0, t1, from: {src: n}, ag?: [...]}},
     past: [{rid, t0, t1, end, cur, lab, stages}]}] — rid = t0, lab = first tagged agent's bare description, past = earlier
     runs of that name newest first (≤ PLR_PAST_MAX, meta-only `ag`, closed as idle).
     Newest first, ≤ PLR_MODEL_MAX; `ag` [{aid, tid, lab, run, t0, t1}] on every ended run and past entry (meta only) and on
@@ -325,9 +368,9 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
     Sources: runs.json st/lb/proj · tagged subagent meta · live `sub` rows ([pl:] in lab) · open `bgs` rows (tagged
     Bash(run_in_background); label = redacted description) · `plm` main marker.
     ⚠Metadata only (rule 1): ids, titles, times, counts, agentType+description label — never message/prompt text."""
-    doc = _load_doc(sid, now)
+    doc = _load_doc(sid, now, keep=PLR_REST_S)
     raw = doc.get("runs") if isinstance(doc.get("runs"), dict) else {}
-    runs = pl_runs_of(sid, now, _raw=raw)[:PLR_MODEL_MAX]
+    runs = pl_runs_of(sid, now, _raw=raw, rest=True)[:PLR_MODEL_MAX]
     # act = pl_act(row state); pend_sub = an ended session's subagents still open at the transcript end -> {(name, title)}
     pend = set()
     for x in (pend_sub if isinstance(pend_sub, list) else ()):
@@ -347,6 +390,9 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
         row = {"name": r["name"], "proj": _proj(rr.get("repo")) or _proj(rr.get("proj")), "sid": sid,
                "rid": r["t0"], "lab": _run_lab(byname.get(r["name"]), lo, hi),
                "cur": r["cur"], "end": r["end"], "t0": r["t0"], "t1": r["t1"], "stop": r["stop"], "stages": stages, "past": []}
+        for k in ("gp", "rest"):   # ⚠rid stays t0 across a rest: the hook never rewrites t0, it records the gap instead
+            if k in r:
+                row[k] = r[k]
         for p in past.get(r["name"], ()):
             if p["t0"] >= r["t0"]:
                 continue   # ⚠a past entry is never the current run itself (hook archives on a new open)
@@ -354,6 +400,8 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
             # `stop` None = archived before the hook kept it: a stopped run is indistinguishable from a finished one
             ps = {"rid": p["t0"], "t0": p["t0"], "t1": p["t1"], "end": p["end"], "cur": p["cur"], "stop": p["stop"] if p.get("sk") else None,
                   "lab": _run_lab(byname.get(r["name"]), plo, phi), "stages": _stage_map(p)}
+            if p.get("gp"):
+                ps["gp"] = p["gp"]
             _put_ag(ps["stages"], _meta_ags(byname, p, ps["stages"], plo, phi))   # ⚠without it a stage showed «Agents n» and no buttons
             _close_stale(ps, "idle", ())   # an archived run is over: nothing in it is live
             row["past"].append(ps)

@@ -459,6 +459,7 @@ html[data-ui=next] .plw .plrunst.on .plprog>i::before{content:'';position:absolu
 @keyframes plgrad{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 html[data-ui=next] .plw .plrunst.fin{color:var(--nx-ok)}
 html[data-ui=next] .plw .plrunst.fin .plprog>i{background:var(--nx-ok)}
+.plrunst .plrest{font-style:italic;color:var(--nx-t3,#84868c)}   /* «Resting» (48b): a quiet italic label so it reads apart from «Last run»; theme token, light and dark */
 @media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plnd.pl-run::before,html[data-ui=next] .plw .plspin,html[data-ui=next] .plw .plrunst.on .plprog>i::before,html[data-ui=next] .plw .plnd.pl-new,html[data-ui=next] .plw .plnd.pl-new .plok{animation:none}}
 @media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plnd.pl-run::before{opacity:.5}}   /* ⚠animation:none left opacity 0: the glow vanished */
 @media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plef.run{stroke-width:2.5}}

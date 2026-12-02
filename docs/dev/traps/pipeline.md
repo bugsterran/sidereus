@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A run continued after resting counted the rest as run time and the rest's work as its own** (`pl_runs` · `harness_flow` · `pl_outcome`).
+  - Cause: the hook keeps an idle run open on its next stage, so `end - t0` and the window `[t0-5, end+60]` spanned the idle hours and took the same session's gate rows and commits from then.
+  - ⇒ The hook records each rest in run/ledger `gp: [[from, to], ...]` (≤ 4); `run_cost` last `sec` subtracts the gaps clipped to `[t0, end]`, `harness_flow._flow`/`_heads` drop rows and commits with `a+60 < ts < b-5`, and `_edit` diffs around each rest (`_segs`; `b` not placeable in time = unknown, never the uncut a..b).
+  - ⇒ `pl_model` reads files up to `PLR_REST_S` (7 d, = `HF_KEEP_S`; bounds how long an abandoned file is read) and lists an un-ended, unstopped run idle past `PLR_KEEP_S` with `rest: true` (never when cur = hook `fin`/`tail`: a finished last stage has no next stage); past entries and every other `_load_doc` caller keep 6 h. Files past 6 h parse once per (mtime, size).
+  - ⚠t0 is never rewritten (rid = t0): the screen finds the same run when it resumes. Subtract `gp` instead of moving t0.
+  - ⚠The view-side `PLR_OPEN_S` close still sets a resting row's `end` (= its last activity); `rest` comes only from the raw run having no `end`/`stop`. `tests/test_pl_runs.py` `test_R3_resting_listed_and_marked` · `test_R4_resumed_same_rid`, `test_harness_flow.py` `test_R2_gap_rows_not_attributed`, `test_pl_outcome.py` `test_R1_last_sec_excludes_gap`.
 - **An idle run was dropped mid-flow and its next stage denied as a jump** (hooks/pl_flow.py `_is_open` · `_run_of`).
   - Cause: `t1` moves only on an allowed Pre, so an overnight gap or one stage agent running past `IDLE_S` (6 h) archived the run, opened an empty one and denied the next stage with «You skipped <every earlier stage>».
   - ⇒ An un-ended idle run stays open when the incoming title legally continues it (the exact rule is the next entry) and is not the first stage; `_run_of`, `_boundary`, `_declare` and the `_keep_proj` project lookup share that rule.

@@ -80,7 +80,7 @@ def _parse(sid, name, r, now):
     if not end and now - last > pl_runs.PLR_OPEN_S:
         end = last
     return {"id": "%s:%s:%d" % (sid[:8], name, int(t0)), "name": name, "sid8": sid[:8], "t0": t0, "t1": t1,
-            "end": end, "st": st, "lb": pl_runs._loopbacks(r.get("lb")),
+            "end": end, "st": st, "lb": pl_runs._loopbacks(r.get("lb")), "gp": pl_runs._gaps(r.get("gp"), now),
             "deny": _deny_n(r.get("deny")), "dl": _deny_log(r.get("dl")), "h0": _hex(r.get("h0")), "h1": _hex(r.get("h1"))}
 
 
@@ -209,25 +209,66 @@ class _Budget(object):
         return out
 
 
+def _in_gap(ts, run):
+    """True when `ts` falls inside one of the run's idle gaps (hook `gp`), with the run window's own edge slack."""
+    return any(a + HF_POST_S < ts < b - HF_PRE_S for a, b in (run["gp"] if run else ()))
+
+
 def _heads(run, before, win, commits, lo, hi):
     """(a, b): evidence heads first; else run h0 / the newest commit made inside the window / run h1 (runs.json)."""
     a = next((r["head"] for r in reversed(before) if r["head"]), "") or (run["h0"] if run else "")
     b = next((r["head"] for r in reversed(win) if r["head"]), "")
     if not b:
         cm = [c for c in (commits if isinstance(commits, list) else ()) if isinstance(c, dict) and _hex(c.get("h"))
-              and isinstance(c.get("ct"), (int, float)) and not isinstance(c.get("ct"), bool) and lo <= c["ct"] <= hi]
+              and isinstance(c.get("ct"), (int, float)) and not isinstance(c.get("ct"), bool) and lo <= c["ct"] <= hi
+              and not _in_gap(c["ct"], run)]   # ⚠a commit made while the run rested is other work of the same session
         b = max(cm, key=lambda c: c["ct"])["h"] if cm else (run["h1"] if run else "")
     return a, b
 
 
-def _edit(a, b, win, repo, bud):
+def _segs(run, a, b, commits):
+    """([(from, to)], n gap commits): head ranges of a..b with the commits made inside the run's idle gaps cut out,
+    using commit times from `commits`; ([(a, b)], 0) without gap commits, (None, n) when `b` cannot be placed in time."""
+    cm = sorted((c for c in (commits if isinstance(commits, list) else ()) if isinstance(c, dict) and _hex(c.get("h"))
+                 and isinstance(c.get("ct"), (int, float)) and not isinstance(c.get("ct"), bool)), key=lambda c: c["ct"])
+    gaps = sorted((g for g in (run["gp"] if run else ()) if any(g[0] + HF_POST_S < c["ct"] < g[1] - HF_PRE_S for c in cm)))
+    if not gaps:
+        return [(a, b)], 0
+    at = lambda h: next((c["ct"] for c in cm if c["h"].startswith(h) or h.startswith(c["h"])), None)
+    tb, ta, cur = at(b), at(a), a
+    tc = float("-inf") if ta is None else ta   # a base missing from the newest commits is older than all of them
+    out, n = [], 0
+    for ga, gb in gaps:
+        inside = [c for c in cm if ga + HF_POST_S < c["ct"] < gb - HF_PRE_S]
+        if tb is not None and tb <= ga + HF_POST_S:
+            break   # b predates this rest: nothing later to cut
+        if tb is None or tb < gb - HF_PRE_S:
+            return None, n + len(inside)   # ⚠b unplaced or made during the rest: a..b cannot be split, count unknown
+        pre = [c for c in cm if tc < c["ct"] <= ga + HF_POST_S]
+        out.append((cur, pre[-1]["h"] if pre else cur))
+        cur, tc, n = inside[-1]["h"], inside[-1]["ct"], n + len(inside)
+    return out + [(cur, b)], n
+
+
+def _edit(a, b, win, repo, bud, run=None, commits=None):
     dirty = win[-1]["dirty"] if win else False
     v = {"files": None, "commits": None, "from": a, "to": b, "dirty": dirty}
-    got = bud.diff(repo, a, b) if a and b else None
-    if got is None:
+    segs, n = _segs(run, a, b, commits) if a and b else (None, 0)
+    if n:
+        v["gap"] = n   # commits made while the run rested, left out of files/commits
+    got = [bud.diff(repo, x, y) for x, y in segs] if segs else [None]
+    if any(g is None for g in got):
         return _node("edit", "none", v)
-    v["files"], v["commits"] = got[1], got[2]
-    return _node("edit", "ok", v, got[0])
+    rec = {}
+    for g in got:   # ⚠one path changed on both sides of a rest is one file
+        for e in g[0]:
+            o = rec.setdefault(e["path"], {"path": e["path"], "add": 0, "del": 0})
+            for k in ("add", "del"):
+                o[k] = None if o[k] is None or e[k] is None else o[k] + e[k]
+    exact = all(len(g[0]) == g[1] for g in got)   # a capped rec list cannot give the union size
+    v["files"] = len(rec) if len(got) > 1 and exact else (got[0][1] if len(got) == 1 else None)
+    v["commits"] = sum(g[2] for g in got)
+    return _node("edit", "ok", v, got[0][0] if len(got) == 1 else list(rec.values())[:HF_REC_MAX])
 
 
 def _gate(win):
@@ -305,7 +346,7 @@ def _why(n, run, rows, floor, last, trail):
 
 
 def _flow(run, rows, lo, hi, repo, trail, bud, floor=0, commits=None):
-    win = [r for r in rows if lo <= r["ts"] <= hi]
+    win = [r for r in rows if lo <= r["ts"] <= hi and not _in_gap(r["ts"], run)]   # gate rows of the rest are not this run's
     before = [r for r in rows if r["ts"] < lo]
     last = win[-1] if win else None
     if run:
@@ -319,7 +360,7 @@ def _flow(run, rows, lo, hi, repo, trail, bud, floor=0, commits=None):
     dirty = last["dirty"] if last else None
     has = bool(b) and (last is not None or b != a)
     commit = _node("commit", ("run" if dirty else "ok") if has else "none", {"head": b, "dirty": dirty} if has or last else None)
-    meta["nodes"] = [req, _guard(run), _edit(a, b, win, repo, bud), _gate(win), _review(run), commit, _keep(last, trail)]
+    meta["nodes"] = [req, _guard(run), _edit(a, b, win, repo, bud, run, commits), _gate(win), _review(run), commit, _keep(last, trail)]
     for n in meta["nodes"]:
         n["why"] = _why(n, run, rows, floor, last, trail)
     return meta

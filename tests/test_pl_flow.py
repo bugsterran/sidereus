@@ -998,6 +998,56 @@ class Flow(unittest.TestCase):
         r = self.run_()
         self.assertEqual((r["t0"], r["cur"], r["st"]["설계"]["s"]), (t0, "구현", "done"))
 
+    def test_R1_idle_continue_records_gap(self):
+        self.pre("설계"), self.post("설계")
+        r = self.run_()
+        last = max([float(r["t1"])] + [float(e["t1"]) for e in r["st"].values()])
+        t0 = r["t0"]
+        self.t += 7 * 3600   # idle 7 h, then the next stage continues the run
+        self.assertIsNone(self.pre("구현"))
+        r = self.run_()
+        self.assertEqual((r["gp"], r["t0"]), ([[last, self.t]], t0))   # t0 = run id, never rewritten
+        self.pre("구현")   # t1 moved on the allowed Pre: no second gap
+        self.assertEqual(self.run_()["gp"], [[last, self.t]])
+        # repeated call for the same idle stretch moves the end only
+        g = {"t1": 100.0, "st": {"a": {"t1": 200.0}}, "inflight": {}}
+        H._gap_note(g, 200.0 + H.IDLE_S + 5)
+        H._gap_note(g, 200.0 + H.IDLE_S + 9)
+        self.assertEqual(g["gp"], [[200.0, 200.0 + H.IDLE_S + 9]])
+        # work in flight means not idle
+        f = {"t1": 100.0, "st": {}, "inflight": {"a": 1}}
+        H._gap_note(f, 100.0 + H.IDLE_S + 5)
+        self.assertNotIn("gp", f)
+        # cap keeps the newest GP_MAX
+        c = {"t1": 0.0, "st": {}, "inflight": {}}
+        for i in range(H.GP_MAX + 2):
+            c["t1"] = float(i * 2 * H.IDLE_S)
+            H._gap_note(c, c["t1"] + H.IDLE_S + 1)
+        self.assertEqual([x[0] for x in c["gp"]], [float(i * 2 * H.IDLE_S) for i in range(2, H.GP_MAX + 2)])
+        # gp reaches the past entry and the ledger row
+        d = {"runs": {}}
+        H._archive(d, N, r)
+        self.assertEqual(d["past"][N][0]["gp"], r["gp"])
+        with mock.patch.object(H, "_git_root", lambda p: self.proj):
+            H._ledger_add(r, N, self.t)
+        with open(os.path.join(self.tmp, "eval", H._key(r.get("repo") or r.get("proj")), "runs.jsonl"), encoding="utf-8") as fh:
+            rows = [json.loads(x) for x in fh if x.strip()]
+        self.assertEqual(rows[-1]["gp"], r["gp"])
+
+    def test_R1_background_agent_time_is_not_a_gap(self):
+        self.pre("설계"), self.post("설계", bg=True)   # bg Post: t1 stays at the dispatch while the agent works
+        r = self.run_()
+        self.assertEqual(r["bgo"], ["설계"])
+        row = sidereus("pl_runs").pl_runs_of("", self.t, _raw={N: r})[0]
+        self.assertNotIn("bgo", json.dumps(row))   # internal flag never reaches the screen rows
+        self.t += 7 * 3600
+        self.assertIsNone(self.pre("구현"))
+        r = self.run_()
+        self.assertEqual((r.get("gp"), r["bgo"], r["cur"]), (None, [], "구현"))   # moving on clears the flag
+        e = dict(H._new_run("", 0.0), cur="a", t1=0.0, bgo=["a"])
+        H._mark(e, "a", "done", 5.0)
+        self.assertEqual(e["bgo"], [])   # its work marked done clears the flag
+
     def test_idle_run_jump_still_denied(self):
         self.pre("설계"), self.post("설계")
         self.t += H.IDLE_S + 1   # a jump does not continue an idle run: fresh run, every earlier stage unrun

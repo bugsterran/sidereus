@@ -579,6 +579,8 @@ def _ledger_add(r, name, now):
             if isinstance(r.get(k), str) and _HEXH.fullmatch(r[k]):
                 row[k] = r[k]
         row["ss"] = _stage_summary(r, name, now)
+        if isinstance(r.get("gp"), list) and r["gp"]:
+            row["gp"] = r["gp"]   # idle gaps, subtracted from end - t0 by readers
         d = os.path.join(DATA_DIR, "eval", _key(proj))
         os.makedirs(d, mode=0o700, exist_ok=True)
         p = os.path.join(d, "runs.jsonl")
@@ -1029,6 +1031,8 @@ def _mark(r, title, s, now, n=0):
         r["st"][title]["ps"] = e["ps"]   # ⚠this dict is rebuilt: every new stage key needs a carry line here
     if isinstance(e.get("cm"), list):
         r["st"][title]["cm"] = e["cm"]
+    if s == "done" and isinstance(r.get("bgo"), list) and title in r["bgo"]:
+        r["bgo"] = [x for x in r["bgo"] if x != title]   # its work is marked done: later quiet time is idle again
 
 
 PS_MAX = 6   # closed earlier passes kept per stage
@@ -1386,6 +1390,7 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         e["m"] = True    # only main's own Bash/shell markers so far (n counts dispatches)
     if title != r["cur"]:
         r["inflight"] = {}   # ⚠counts left by background dispatches of another stage would block every hand-off
+        r["bgo"] = []   # the run moved on: background work of the left stage is no longer cur's
         # HEAD at stage start (one git call per transition; a fresh run reuses h0)
         h = r.get("h0") if not r["cur"] and r.get("h0") else _head(r.get("repo") or r.get("proj"))
         if h:
@@ -1431,6 +1436,8 @@ def post(name, title, st, after, r, bg, now):
         r["inflight"][title] = 0
     if title != r["cur"]:
         return None   # a late slice of a stage the run already left
+    if bg:   # ⚠t1 stays at the dispatch while the agent works on: _gap_note must not count that as idle
+        r["bgo"] = sorted(set([x for x in (r.get("bgo") if isinstance(r.get("bgo"), list) else []) if isinstance(x, str)] + [title]))
     nxt = r["ret"] or ""
     j = _idx(st, nxt) if nxt else _plain_next(st, i)
     # ⚠ret is cleared by the Pre that runs it, not here: the skip guard needs it to let a jump (e.g. to an
@@ -1490,7 +1497,7 @@ def end(name, title, st, after, r, fail, now):
     _lb(r, title, f["goto"], now)
     _reopen(st, r, g)
     r["ret"] = then if isinstance(then, str) and _idx(st, then) >= 0 else title
-    r["cur"], r["t1"], r["inflight"] = f["goto"], now, {}
+    r["cur"], r["t1"], r["inflight"], r["bgo"] = f["goto"], now, {}, []
     return "FAIL (round %d/%d) → next: %s" % (k, mx, _step(name, st[g]))
 
 
@@ -1566,7 +1573,7 @@ def _deny(why):
 
 
 PAST_MAX = 5   # replaced runs kept per pipeline in runs.json "past" (oldest first)
-PAST_KEYS = ("st", "lb", "cur", "end", "t0", "t1", "stop")   # ⚠only what pl_runs reads: runs.json over its read cap parses as nothing
+PAST_KEYS = ("st", "lb", "cur", "end", "t0", "t1", "stop", "gp")   # ⚠only what pl_runs reads: runs.json over its read cap parses as nothing
 
 
 def _archive(d, name, old):
@@ -1608,6 +1615,33 @@ def _boundary(st, r, title, now, cont=False):
     return True
 
 
+GP_MAX = 4   # idle gaps kept per run in r["gp"] (newest)
+
+
+def _gap_note(r, now):
+    """Record [last activity, now] in r["gp"] for an idle run continued past IDLE_S; ⚠never raises — runs live.
+    ⚠t0 is the run id and is never rewritten: readers subtract gp from the total instead."""
+    try:
+        if any(int(v or 0) > 0 for v in (r.get("inflight") or {}).values()):
+            return   # work in flight: the run was not idle
+        if isinstance(r.get("bgo"), list) and r.get("cur") in r["bgo"]:
+            return   # cur's background agent may still be working; its end is never seen by this hook
+        last = float(r.get("t1") or 0)
+        for e in (r.get("st") or {}).values():
+            if isinstance(e, dict) and isinstance(e.get("t1"), (int, float)):
+                last = max(last, float(e["t1"]))
+        if now - last <= IDLE_S:
+            return
+        gp = [g for g in (r.get("gp") if isinstance(r.get("gp"), list) else []) if isinstance(g, list) and len(g) == 2]
+        if gp and gp[-1][0] == last:
+            gp[-1] = [last, now]   # a repeated or denied Pre moves the end only
+        else:
+            gp.append([last, now])
+        r["gp"] = gp[-GP_MAX:]
+    except Exception:
+        pass
+
+
 def _run_of(d, name, cwd, now, fresh=True, st=None, title=None):
     """Run `name` in loaded runs file `d`, normalised; with `fresh` an ended or idle one (not continued by `title`,
     see _is_open) is replaced by a new run (the replaced one goes to d["past"])."""
@@ -1617,6 +1651,8 @@ def _run_of(d, name, cwd, now, fresh=True, st=None, title=None):
         if isinstance(old, dict):
             _archive(d, name, old)
         r = _new_run(cwd, now)
+    elif fresh and st is not None and now - float(r.get("t1") or 0) > IDLE_S:
+        _gap_note(r, now)   # kept through _is_open's idle branch: the idle stretch is not run time
     for k in ("st", "models", "agents", "efforts", "loops", "inflight"):
         if not isinstance(r.get(k), dict):
             r[k] = {}

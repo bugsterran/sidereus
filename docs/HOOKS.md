@@ -132,7 +132,10 @@ Agent/Task/SendMessage clears it. Stores pipeline, stage, time and cwd only. The
 Tracks each tagged pipeline run in `plmark/<session_id>.runs.json` (current stage, finished stages, slices in flight,
 loop rounds, times; never descriptions or output). ⚠Never `<session_id>.json`, which `pl_mark.py` owns.
 
-- Pre: a tag opens a run (none open, last one ended, or idle over 6 h). A jump forward past unrun stages
+- Pre: a tag opens a run (none open, or last one ended). A run idle over 6 h opens a new one unless the tag continues it:
+  the next stage, the current stage's `onFail.goto` or pending return, or the current stage while it has work in flight.
+  A continued run keeps its start and records the idle stretch (last activity to resume) in `gp` (newest 4), which is
+  left out of its total time. A jump forward past unrun stages
   (`onlyOnJump` stages excepted) is denied once per skipped stage; dispatching again passes. Earlier stages always pass;
   tagging the current stage's `onFail.goto` counts a loop round and returns to it (or `onFail.then`).
 - Pre: that loop-back is denied when every agent of the current stage's pass ended its report with `VERDICT: CLEAN` or

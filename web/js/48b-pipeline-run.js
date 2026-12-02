@@ -212,12 +212,19 @@ function plPass(L, i){
   return { st: p.s, w0: p.a, w1: p.b, p0: p.a, k: Math.max(1, (L.k || 1) - ps.length + i), ag, n: ag.length, labs: plAgLabs(ag), cm,
     sec: Math.max(0, Math.round(p.b - p.a)), tot: Math.max(0, Math.round(p.b - (L.w0 || p.a))), why: '', via: '', cap };   // cap = next pass start (plEvLine)
 }
+// Seconds of the run's idle gaps (plrun gp [[from, to], ...], s) inside [lo, hi]; a missing or malformed gp counts nothing.
+function plGapSec(gp, lo, hi){
+  return (Array.isArray(gp) ? gp : []).reduce((s, g) => s + (Array.isArray(g) && typeof g[0] === 'number' && typeof g[1] === 'number'
+    ? Math.max(0, Math.min(g[1], hi) - Math.max(g[0], lo)) : 0), 0);
+}
 function plPrLv(sid, pr, stages, now){
   const S = pr.stages || {}, ts = Object.keys(S), runT = ts.filter(t => S[t] && S[t].o === 'run'), ids = new Set();
   ts.forEach(t => ((S[t] && S[t].ag) || []).forEach(a => ids.add(a.aid || a.tid)));
   const hasAg = ts.some(t => S[t] && Array.isArray(S[t].ag));   // agent lists sent: count them, not the dispatch counts
-  return { sid, pr, lt: plPrLt(pr, stages, now), run: { run: runT.length > 0, phase: runT.join(', '), fail: ts.filter(t => S[t].o === 'fail').length,
-    total: hasAg ? ids.size : ts.reduce((a, t) => a + ((S[t] && S[t].n) || 0), 0), start: pr.t0 || 0, end: runT.length ? 0 : (pr.end || pr.t1 || 0) } };
+  const start = pr.t0 || 0, end = runT.length ? 0 : (pr.end || pr.t1 || 0);
+  // idle = gap seconds inside the run's span; plLiveHead subtracts them (a resting run continued later is not hours long). Only set when gp was sent.
+  return { sid, pr, lt: plPrLt(pr, stages, now), run: Object.assign({ run: runT.length > 0, phase: runT.join(', '), fail: ts.filter(t => S[t].o === 'fail').length,
+    total: hasAg ? ids.size : ts.reduce((a, t) => a + ((S[t] && S[t].n) || 0), 0), start, end }, pr.gp ? { idle: plGapSec(pr.gp, start, end || now / 1000) } : {}) };
 }
 // Direct-mode tag. ⚠The label is "<agentType>: <description ≤40 chars>" — keep pipeline names short so the prefix survives.
 const PL_DESC_RE = /\[pl:([a-z0-9-]{1,40})\/([^\]\n]{1,80})\]/;
@@ -570,11 +577,14 @@ document.addEventListener('keydown', e => {
 function plLiveHead(lv, lt){
   if(!lv) return '';
   const r = lv.run, v = Object.values(lt || {}), n = v.length, k = v.filter(x => x.st === 'done' || x.st === 'skip').length;   // a skipped stage is finished too
-  const fin = !r.run && n > 0 && k === n, sec = r.start ? Math.max(0, (r.run ? Date.now() / 1000 : (r.end || 0)) - r.start) : Math.max(0, ...v.map(x => x.sec || 0));
-  const txt = (fin ? T('Done') : r.run ? T('Running') : T('Last run')) + ' · ' + sid8(lv.sid)
+  const fin = !r.run && n > 0 && k === n, sec = r.start ? Math.max(0, (r.run ? Date.now() / 1000 : (r.end || 0)) - r.start - (r.idle || 0)) : Math.max(0, ...v.map(x => x.sec || 0));
+  const pr = lv.pr || {}, rest = !r.run && !fin && !!pr.rest;   // ⚠not !pr.end: pl_runs stamps end on any idle run; rest itself is sent only for a hook run with no end and no stop
+  const lab = fin ? T('Done') : r.run ? T('Running') : rest ? T('Resting') : T('Last run');
+  const tail = ' · ' + sid8(lv.sid)
     + (r.phase ? ' · ' + plgShow(r.phase) : '') + ' · ' + T('Agents') + ' ' + r.total + (r.fail ? ' · ' + T('Failures') + ' ' + r.fail : '') + ' · ' + TV({msg: '{n}/{m} done', vars: {n: k, m: n}}) + ' · ' + ago(Math.round(sec));   // counts finished stages; agents are counted above
+  const txt = lab + tail, labH = rest ? '<span class=plrest title="' + esc(T('No activity for over 6 h — its next stage continues this run')) + '">' + esc(lab) + '</span>' : esc(lab);
   const nav = plRunNav(lv), old = !!nav && nav.rid !== nav.cur;
-  return '<div class="plrunst' + (r.run ? ' on' : '') + (fin ? ' fin' : '') + (old ? ' old' : '') + '"><span title="' + esc(txt) + '">' + plRunPick(nav, !!lv.pin) + esc(txt)   // title: the bar line is ellipsised (43-pipeline.css)
+  return '<div class="plrunst' + (r.run ? ' on' : '') + (fin ? ' fin' : '') + (old ? ' old' : '') + (rest ? ' rest' : '') + '"><span title="' + esc(txt) + '">' + plRunPick(nav, !!lv.pin) + labH + esc(tail)   // title: the bar line is ellipsised (43-pipeline.css)
     + '</span><i class=plprog><i style="width:' + (n ? Math.round(100 * k / n) : 0) + '%"></i></i></div>';
 }
 async function plRunSend(){

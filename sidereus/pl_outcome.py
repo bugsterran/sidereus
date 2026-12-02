@@ -114,6 +114,21 @@ def _int(v):
     return max(0, min(10 ** 6, v)) if isinstance(v, int) and not isinstance(v, bool) else 0
 
 
+OC_GP_MAX = 4   # = hooks/pl_flow.py GP_MAX
+
+
+def _gp(v):
+    """[[from, to]] idle gaps of a ledger row (hook `gp`, newest last, ≤ OC_GP_MAX); a bad pair is dropped.
+    ⚠Local on purpose: importing pl_runs._gaps would add a core coupling (test_arch)."""
+    out = []
+    for g in (v if isinstance(v, list) else ()):
+        if isinstance(g, list) and len(g) == 2:
+            a, b = _num(g[0]), _num(g[1])
+            if 0 < a < b < 1e18:   # inf passes _num
+                out.append([a, b])
+    return out[-OC_GP_MAX:]
+
+
 def _title(v):
     return v[:OC_TITLE_MAX] if isinstance(v, str) else ""
 
@@ -129,9 +144,13 @@ def _row(d):
           for e in (d.get("lb") if isinstance(d.get("lb"), list) else [])[:32] if isinstance(e, dict)]
     dc = d.get("dc") if isinstance(d.get("dc"), dict) else {}
     hx = lambda v: v if isinstance(v, str) and OC_HEX.fullmatch(v) else ""
-    return {"name": d["name"], "t0": _num(d.get("t0")) or end, "end": end, "lb": lb, "deny": _int(d.get("deny")),
-            "dc": {c: _int(dc.get(c)) for c in OC_DENY_CODES if _int(dc.get(c))}, "h0": hx(d.get("h0")), "h1": hx(d.get("h1")),
-            "ss": _ss(d.get("ss"))}
+    out = {"name": d["name"], "t0": _num(d.get("t0")) or end, "end": end, "lb": lb, "deny": _int(d.get("deny")),
+           "dc": {c: _int(dc.get(c)) for c in OC_DENY_CODES if _int(dc.get(c))}, "h0": hx(d.get("h0")), "h1": hx(d.get("h1")),
+           "ss": _ss(d.get("ss"))}
+    gp = _gp(d.get("gp"))
+    if gp:   # absent when empty: rows without idle gaps keep the earlier shape
+        out["gp"] = gp
+    return out
 
 
 def _tok(v):
@@ -198,7 +217,10 @@ def run_cost(rows, tok_budget=None):
     # A stage with no known tok in any run has no share (dash on screen), not 0%.
     share = {t: int(v * 100 / tot + 0.5) for t, v in acc.items() if t in kn} if tot else {}
     r = rows[-1] or {}
-    sec = int(max(0, (r.get("end") or 0) - (r.get("t0") or 0)))
+    t0, end = r.get("t0") or 0, r.get("end") or 0
+    # ⚠A run continued after resting keeps t0 (its id): the idle gaps inside [t0, end] are not run time.
+    idle = sum(max(0, min(b, end) - max(a, t0)) for a, b in r.get("gp") or ())
+    sec = int(max(0, end - t0 - idle))
     out = {"share": share, "med": _med(per), "mn": len(per), "last": {"tok": last, "sec": sec}}
     bt = _bud_tok(tok_budget)
     if bt is not None:   # ⚠per holds known runs only: an all-unknown run is never «over», a partial one counts its lower bound

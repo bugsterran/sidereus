@@ -3,7 +3,7 @@
 // ⚠localStorage, not UIS (app-head.js keeps sidereus.visit out of the UIS migration): {seen, open:{since, at}} is per browser, shared by its tabs.
 const VISIT_KEY = 'sidereus.visit';
 const VISIT_GAP_S = 600, VISIT_SEEN_S = 30;   // away >= 10 min opens a window; `seen` is refreshed at most every 30 s while visible
-const VISIT_KEEP_S = 6 * 3600;   // = sidereus/pl_runs.py PLR_KEEP_S: older runs are gone from the rows
+const VISIT_KEEP_S = 6 * 3600;   // = sidereus/pl_runs.py PLR_KEEP_S: older ended runs are gone from the rows (an un-ended one stays, rest: true)
 const VISIT_PAST_MAX = 5;        // = sidereus/pl_runs.py PLR_PAST_MAX: earlier runs per name, oldest dropped first
 const VISIT_RUNS_MAX = 6;        // = sidereus/pl_runs.py PLR_MODEL_MAX: runs per session row
 let VISIT = { ready: false, away: false, w: 0, html: '', data: null, pop: null };
@@ -70,9 +70,11 @@ function visitCollect(sess, attn, since, at, defs, now){
       const proj = String(r.proj || x.cwd || ''), sid = String(r.sid || x.sid || ''), cur = r.rid != null ? r.rid : r.t0;
       const titles = typeof defs === 'function' ? defs(proj, String(r.name)) : null;
       const one = (q, past) => {
-        const rid = q.rid != null ? q.rid : q.t0, end = +q.end || (past ? +q.t1 || 0 : 0), S = q.stages && typeof q.stages === 'object' ? q.stages : {};
+        // ⚠A resting head row (rest: true) carries pl_runs' idle-stamped end but the hook continues it: still open, never «finished».
+        const rest = !past && q.rest === true, qe = rest ? 0 : +q.end || 0;
+        const rid = q.rid != null ? q.rid : q.t0, end = qe || (past ? +q.t1 || 0 : 0), S = q.stages && typeof q.stages === 'object' ? q.stages : {};
         // ⚠The verdict takes the stamped `end` only: the t1 fallback dates an idle-replaced past run but never proves it finished.
-        const stop = past && q.stop == null ? null : +q.stop || 0, vd = visitVerdict(S, +q.end || 0, stop, titles, q.cur, past), k = sid + '|' + r.name + '|' + rid;
+        const stop = past && q.stop == null ? null : +q.stop || 0, vd = visitVerdict(S, qe, stop, titles, q.cur, past), k = sid + '|' + r.name + '|' + rid;
         const base = { sid, name: String(r.name), proj, rid, cur, past, stage: String(q.cur || ''), vd };
         if(inW(end) && !sr.has(k)){ sr.add(k); runs.push(Object.assign({ k: 'run', t: end }, base)); }
         if(vd === 'fail' || (vd !== 'pass' && (end > 0 || stop))) return;   // commits count in a passed run or a still-open one only
