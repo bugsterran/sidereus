@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
+- **`perf_budget --live` write block let a sibling folder through** (`scripts/perf_budget.py` `_block_writes`).
+  - Cause: `startswith(allow)` with no separator accepted `<temp dir>2/...` as inside the temp dir.
+  - ⇒ `_under` checks the dir itself or dir + separator. The audit hook covers the child's own Python only; `claude agents` and git it spawns are not audited.
+  - ⚠Test `_under`, not `_block_writes`: an audit hook cannot be removed and would block the test process. `tests/test_perf_budget.py` `Under`.
+
 - **`--demo` answered `GET /api/v1/state` with 200 `{"ok": true}`** (`sidereus/demo_http.py` `respond`). Cause: unknown demo paths fall to a generic stub, and `state_v1` builds from live state only — a program reading the demo got a body with 5 schema errors.
   - ⇒ `/api/v1/*` in the demo is 404 `{"error": "not available in demo mode"}`. Test `tests/test_demo_v1_state.py`.
   - ⚠A new versioned endpoint must not fall to the stub either: refuse it in the demo or build it from the demo world.

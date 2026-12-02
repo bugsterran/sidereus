@@ -25,6 +25,15 @@ class P90(unittest.TestCase):
         self.assertIsNone(pb.p90([]))
 
 
+class Under(unittest.TestCase):
+    def test_sibling_prefix_is_outside(self):
+        root = "/tmp/sidereus-perf-build.ab"
+        self.assertTrue(pb._under(root, root))
+        self.assertTrue(pb._under(root + "/pyc/x.pyc", root))
+        self.assertFalse(pb._under(root + "2/x", root))   # a bare startswith let this through
+        self.assertFalse(pb._under("/tmp/other", root))
+
+
 class Compare(unittest.TestCase):
     def test_over_names_value_and_limit(self):
         n, over = pb.compare({"rss": 150, "warm": 5, "cold": 60, "agents": 1}, B)

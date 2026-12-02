@@ -308,6 +308,12 @@ _FS_EVENTS = ("os.remove", "os.rename", "os.replace", "os.mkdir", "os.rmdir", "o
               "os.symlink", "os.link", "os.truncate", "shutil.copyfile", "shutil.rmtree", "shutil.move")
 
 
+def _under(ap, root):
+    """True when absolute path `ap` is `root` or inside it. ⚠Prefix plus separator: a bare startswith let a sibling
+    such as `<root>2` through."""
+    return ap == root or ap.startswith(root.rstrip(os.sep) + os.sep)
+
+
 def _block_writes(allow):
     """Audit hook: any write or fs mutation outside `allow` (and /dev/) raises PermissionError. Reads pass."""
     def ok(p):
@@ -317,7 +323,7 @@ def _block_writes(allow):
             ap = os.path.abspath(os.fsdecode(p))
         except (TypeError, ValueError):
             return True
-        return ap.startswith(allow) or ap.startswith("/dev/")
+        return _under(ap, allow) or ap.startswith("/dev/")
 
     def hook(ev, args):
         if ev == "open":
@@ -361,7 +367,8 @@ BUILD_N = 10
 
 
 def live_build():
-    """-> (cold ms, build p90 ms) from a child process, or (None, None) when it fails. Writes only its temp dir."""
+    """-> (cold ms, build p90 ms) from a child process, or (None, None) when it fails.
+    The child's own Python writes only its temp dir (audit hook); CLIs it spawns (`claude agents`, git) are not audited."""
     tmp = tempfile.mkdtemp(prefix="sidereus-perf-build.")
     try:
         env = dict(os.environ, PYTHONPYCACHEPREFIX=os.path.join(tmp, "pyc"), GIT_OPTIONAL_LOCKS="0")
