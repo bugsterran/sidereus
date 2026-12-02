@@ -343,3 +343,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **The English demo showed a Korean stage name in a «pipeline · stage» chip** (`sidereus/demo_tools.py`): a demo skill row named a short stage title that `PLG_NAMES.en` (06-i18n-w.js) does not map, while the real release pipeline's longer title is mapped.
   ⇒ Demo rows reuse real pipeline stage titles. Test `tests/test_demo_stage_names_en.py` checks every demo `"stage"` against `PLG_NAMES.en`.
   ⚠Do not rename demo stage titles to English — the Korean demo then shows English (same reason as the demo pipeline titles).
+
+## A programmatic view switch closes popovers and the Remove-hook dialog (`92-mainview-tabs.js` mvCloseOverlays)
+- Cause: UIPOPS popovers close only on outside click / Esc, so a switch with no click (digit shortcut, `setMainView` from code) left «Message preview» (#rvq) and the body-attached «Remove hook» dialog (HNRM) over the new tab.
+- ⇒ `setMainView` calls `mvCloseOverlays` only when the view actually changes: every open UIPOPS entry gets `close(false)`, an open HNRM gets `hnRmClose()` with focus kept where it was (`test_switch_closes_popover_and_hookrm` · `test_same_view_closes_nothing`).
+- ⚠Close before the new view's work, never after — a jump that opens a popover while switching (`hnVdGo`) must end with it open (`test_popover_opened_by_new_view_stays_open`). Diff windows are not UIPOPS and stay open.

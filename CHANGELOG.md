@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Pipelines: the template gallery no longer stays above the canvas after you open it in Edit and close Edit, or after a pipeline is created from it.
+- Pipelines: closing Edit also closes the new-pipeline and AI-draft forms; switching project no longer carries the run panel over; leaving the Harness report closes the hook-remove dialog.
+- Switching the main view (tab, keyboard or back button) closes any open popover and the hook-remove dialog instead of leaving them over the new view.
+- Structure: picking another project or changing the filter closes the detail panel of the previous one.
+- Branch board: closing the board clears its row selection; closing a work tab clears the state tied to that tab.
+- Health: folding the «Stale» list drops a pending «Clear» confirm, so unfolding shows the list, not the old question.
 - Timeline: keyboard focus on the summary «more» toggle, a worktree fold caret or a pipeline strip no longer drops to the page on the next automatic refresh.
 - Tools: a Codex MCP server whose quoted name uses an escape (for example `"café"`) shows its real name, and its detail opens with the entry instead of empty.
 

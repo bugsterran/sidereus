@@ -4,6 +4,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Mailbox and chat
 
+- **Folding the «Stale» thread list kept its «Clear» confirm** (`25-health-todo.js` buildTodo). Cause: the cell only flipped `todoOpen`; `todoAsk` survived the fold, so unfolding showed the confirm again.
+  - ⇒ The `go === 'stale'` branch sets `todoAsk = false` when the list folds. Test `StaleTodoConfirm`.
+  - ⚠Reset only on fold: repaints while the list is open (every poll) must keep the confirm.
 - **The viewer's «Clear» post wrote a Hangul close tag** (`bus.CLOSE_SUBJECT` was the Korean «done» tag plus «cleanup»). Cause: the tag predates the English-source rule.
   - ⇒ It posts `[DONE] Cleanup` with an English body. `DONE` has been in `mailbox_core.CLOSE_TAGS` and `00-core.js` `DONE` since 0.1.0, so every reader version still closes the thread. Test `test_close_post_has_no_hangul`.
   - ⚠Never drop the Korean tags from `CLOSE_TAGS` / `DONE`: old posts, and sessions the MCP server tells to write the Korean «done» tag, still close threads with them.

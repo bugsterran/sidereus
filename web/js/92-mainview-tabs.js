@@ -198,12 +198,22 @@ function mvHashSync(){
   if(!h || location.hash === '#' + h) return;
   try{ history.replaceState(history.state, '', location.pathname + location.search + '#' + h); }catch(e){ softErr('hash', e); }
 }
+// ⚠A real view change closes UIPOPS + Remove-hook (no outside click on programmatic switches); runs before the new view's work so hnVdGo's popover stays.
+function mvCloseOverlays(){
+  try{ for(const q of UIPOPS) if(popIsOpen(q.id)) q.close(false); }catch(e){ softErr('mvPops', e); }
+  if(typeof HNRM === 'undefined' || !HNRM || typeof hnRmClose !== 'function') return;
+  // ⚠hnRmClose focuses its opener; keep focus where it was (the tab button on keyboard switches) unless it was inside the dialog.
+  const a = document.activeElement;
+  try{ hnRmClose(); }catch(e){ softErr('mvHnRm', e); }
+  if(a && a !== document.body && a.isConnected && a !== document.activeElement && a.focus) a.focus({ preventScroll: true });
+}
 function setMainView(v){
   const _prev = mainView;
   if(feed) mvScroll[_prev] = feed.scrollTop;
   // ⚠'work' is a popup window now (wkPopup); old saved 'work'/'fail' (tabs removed) and unknown values fall back to the timeline.
   mainView = (v === 'chat' || v === 'time' || v === 'br'
               || v === 'token' || v === 'struct' || v === 'hist' || v === 'retro' || v === 'pipe' || v === 'tools') ? v : 'time';
+  if(mainView !== _prev) mvCloseOverlays();
   // ⚠Leaving the structure tab **stops playback** — otherwise it redraws an invisible screen every 0.6s
   if(mainView !== 'struct') strStop();
   document.documentElement.dataset.mv = mainView;   // CSS hook: html[data-mv=struct] lifts the .wrap width cap

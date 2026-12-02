@@ -179,6 +179,25 @@ class PlMode(unittest.TestCase):
         body = s[s.index("async function plNewSend("):]
         self.assertIn("PLS.std = ''; PLSTD = false;", body[:body.index("\n}\n")])   # create success closes it too
 
+    def test_watch_closes_new_and_draft_forms_keeps_run(self):
+        r = run("var PLSTD = false, PLNEW = {name: 'x'}, PLDRAFT = {desc: 'd'}, PLRUN = {name: 'chg', req: 'r'};" + MODE
+                + "plModeSet('edit', true); const a = [!!PLNEW, !!PLDRAFT]; plModeSet('watch', true);"
+                "console.log(JSON.stringify([a, PLNEW, PLDRAFT, PLRUN]));")
+        self.assertEqual(r, [[True, True], None, None, {"name": "chg", "req": "r"}])   # forms survive Edit; Watch has no «New» entry
+
+    def test_proj_switch_drops_run_request(self):
+        r = run("let PLNEW = null, PLDRAFT = null, PLSTD = false, PLRUN = {name: 'chg', req: 'typed'};\n" + js_fn("plProjGo")
+                + "\nconst same = plProjGo('/p'), a = PLRUN; plProjGo('/q'); console.log(JSON.stringify([same, a, PLRUN]));")
+        self.assertEqual(r, [False, {"name": "chg", "req": "typed"}, None])
+
+    def test_leaving_harness_closes_hook_remove_dialog(self):
+        r = run("let PLVIEW = 'harness', mainView = 'pipe', HNRM = {st: 'prev'}, C = 0; const PLVIEWS = ['pipe', 'harness', 'struct'];"
+                "function plPipeTopSave(){} function plPipeTopRestore(){} function setMainView(){} function hnGoClear(){}"
+                "function hnRmClose(){ C++; HNRM = null; }\n" + js_fn("plSetView")
+                + "\nplSetView('harness'); const a = C; plSetView('pipe'); const b = C; plSetView('struct');"
+                "console.log(JSON.stringify([a, b, C]));")
+        self.assertEqual(r, [0, 1, 1])                                      # stays on Harness: kept; leaves: closed; nothing open: no call
+
     def test_r6_drafts_force_edit(self):
         r = run(MODE + "console.log(JSON.stringify([" + ",".join("plWatchFor(" + p + ")" for p in (
             SAVED, "{name: 'n', ok: true}", "{name: 's', ok: true, sha: 'x', std: 1}", "{name: 'g', ok: true, sha: 'x', suggest: 1}",

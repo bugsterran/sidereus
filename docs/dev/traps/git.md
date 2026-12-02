@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Branch tab, board, git and worktrees
 
+- **Leaving the Board ends «Select» mode** (`web/js/88b-board.js` `brBoard(false)`).
+  - Cause: `bdSelOn`/`bdSel`/`bdSelMenu` (88f) outlived the board, so ticks and «Relay ▾» came back when it reopened.
+  - ⇒ `brBoard(false)` resets all three; `brBoard(true)` and the poll repaint (`brBoardPaint`) leave them alone.
+  - ⚠Do not reset in `brBoardPaint` — a poll would drop the person's picks mid-selection. Test: `tests/test_close_resets_child_js.py`.
+
 - ★**External CLI sessions never reached the Branches repo picker** (2026-11-16 · pi in a git repo on a feature branch was missing). Cause: `ext_rows`, `ext_rollout_rows` and `ext_presence._row` hard-coded `branch: ""`, `repos: []`, `git: ""` and no `wt`; `brRepos` (88) lists a cwd only with `branch`, plus `repos`.
   - ⇒ All three call `gitinfo.cwd_git(cwd, branch, fp)`: `git_branch` · `_git_state` · cwd root, plus for pi the session file (`plat_pi.path_ok`) through `session_repos`, whose `_tool_inputs` also reads pi `toolCall` edit/write `path` (relative ones joined to cwd) · `wt` by the shared `repos_wt` rule. No git fork for an empty or missing cwd. Tests `tests/test_ext_repos.py` · `tests/test_branch_repopick_js.py`.
   - ⚠A new external row builder must call `cwd_git` too, and every ext row (and demo `GEM_ROW` / `_nohook_row`) keeps the `wt` key. pi read/bash paths are not edits and stay out; only the path is kept, never arguments' content.

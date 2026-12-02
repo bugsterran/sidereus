@@ -579,3 +579,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Cause: «Start from a template» draws from the global `PLSTD` through `plNewForm`, which `plWatchBody` also renders; closing Edit cleared only `PLS.diff`/`PLS.del`, so the gallery stayed above the Watch canvas.
 - ⇒ `plModeSet('watch')` and the create-success path in `plNewSend` set `PLSTD = false`. Test `tests/test_pl_mode_js.py` `test_watch_closes_template_gallery`.
 - ⚠An Edit-only panel flag that a Watch render path can reach is reset in `plModeSet`, not only by its own toggle.
+
+## Child state outlived its parent (`48k` `plModeSet` · `48` `plProjGo`/`plSetView`)
+- Cause: «+ New pipeline»/«Ask AI for a draft» (`PLNEW`/`PLDRAFT`) stayed in Watch with «Confirm — create/send»; a typed run request (`PLRUN`) followed into another project's same-named pipeline (48b `plRunPanel` matches by name only); the 47i «Remove hook» dialog (`HNRM`, on body) stayed over other views.
+- ⇒ `plModeSet('watch')` nulls `PLNEW`/`PLDRAFT`; `plProjGo` nulls `PLRUN`; `plSetView` leaving Harness calls `hnRmClose()`. Tests `tests/test_pl_mode_js.py` `test_watch_closes_new_and_draft_forms_keeps_run` · `test_proj_switch_drops_run_request` · `test_leaving_harness_closes_hook_remove_dialog`.
+- ⚠State a panel draws from a global is reset where its parent (mode, project, view) closes; `PLRUN` stays across Watch/Edit on the same project.

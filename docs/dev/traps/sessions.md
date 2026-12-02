@@ -287,6 +287,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Work-log popup and diff window
 
+- **Closing a work tab drops its stage agent chooser** (`web/js/65-worktabs.js` `wtClose` · `WPCH` in 35e).
+  - Cause: `WPCH` is keyed by tab key; the same tab reopened got the same key and the chooser came back open.
+  - ⇒ `wtClose(key)` sets `WPCH = null` only when `WPCH.k === key`.
+  - ⚠Closing another tab must leave the chooser open. Test: `tests/test_close_resets_child_js.py`.
+
 - ⚠**Whole-file diff: the change arrows need a sticky header** (2026-10-13). «▾ Show the whole file» in the unified view adds ▲▼ (`dfNav`, 30-diff.js) that scroll the next/previous run of +/- rows to a third of `.dbody`. Without `.dfh.dfhs{position:sticky}` the arrows scroll away with the file. ⇒ The step is read from the scroll position each click (no stored index), so a manual scroll is respected; ends wrap. Only one `.dfx` keeps `margin-left:auto` (`.dwnv ~ .dfx`), or the buttons spread across the row. Commit history above the diff folds to one line (`dfHistOpen`, ui pref `sidereus.dfhist`, folded by default). Test: `test_diff_change_nav_js.py`.
 - ★**Diff window counted files from the cut patch** (412 KB commit cut at 220000 B: «6 files» vs `git show --stat` 30; this repo's 111babd: patch 7 vs 29 files, +2603/−2264).
   - ⇒ `git_diff` sends `numstat` (`--numstat -z -M`, cap `STAT_FILES_MAX`) + `numstatN`; `dfFiles` (30-diff.js) takes counts from it and marks files past the cut «patch cut», the cut-through one «patch partial».

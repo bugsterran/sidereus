@@ -493,6 +493,7 @@ function strPickProj(p){
   if(!p || (strOn.length === 1 && strOn[0] === p)) return;
   strOn = [p]; strAuto = 0; tabSet('sidereus.strp', p);
   strStop(); strZoom = ''; strErr = '';
+  strPan = null;   // ⚠the old project's cell key is absent in the new one -> panel showed «does not exist at this point»
   strRebuild(true); paintStruct(); loadStruct(false);
 }
 function strWire(){
@@ -546,6 +547,7 @@ function strWire(){
   const tc = document.getElementById('strtf');
   if(tc) tc.onchange = () => {
     strStop(); strTests = Math.max(0, Math.min(2, +tc.value | 0)); strZoom = ''; strErr = '';
+    strPan = null;   // a different tests filter is a different snapshot set; the time slider (strGo) keeps the panel
     lsSet('mbStrTests', String(strTests));
     strRebuild(true); paintStruct(); loadStruct(false);
   };

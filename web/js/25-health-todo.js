@@ -109,7 +109,7 @@ function buildTodo(){
     if(go === 'bell') return openAlarm(true);
     if(go === 'attn'){ sesdrReveal(true); const a = document.getElementById('attn'); if(a) a.scrollIntoView({behavior:'smooth', block:'nearest'}); return; }
     if(go === 'run'){ sesdrReveal(); document.querySelector('.lside').scrollIntoView({behavior:'smooth', block:'nearest'}); return; }
-    if(go === 'stale'){ todoOpen = !todoOpen; return buildTodo(); }
+    if(go === 'stale'){ todoOpen = !todoOpen; if(!todoOpen) todoAsk = false; return buildTodo(); }   // a fold drops a pending «Clear» confirm so unfolding starts clean
     if(go === 'hooks'){ const h = hcTodo()[0]; if(h) hcAct('open', h.plat); return; }   // preview only; nothing is written before «Apply»
     if(go === 'review'){
       if(typeof brBoard === 'function') return brBoard(true);

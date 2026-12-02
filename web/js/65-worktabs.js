@@ -205,6 +205,7 @@ function wtClose(key){
   if(i < 0) return;
   wtabs.splice(i, 1);
   delete wtData[key]; delete wtScroll[key];
+  if(WPCH && WPCH.k === key) WPCH = null;   // 35e chooser is keyed by tab; reopening the tab must not bring it back
   if(wtSplit && wtPanes.includes(key)){
     // every pane that showed it takes the next tab not already shown, else stays empty
     wtPanes = wtPanes.map(k => {

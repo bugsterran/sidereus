@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **Switching project or tests filter closes the cell panel** (`web/js/81-structure-panel.js` `strPickProj` · `#strtf` onchange).
+  - Cause: `strPan` holds the old snapshot's area/cell key; the new project or filter has no such key, so the panel stayed and read «This area does not exist at this point».
+  - ⇒ Both reset `strPan = null` next to `strZoom = ''`.
+  - ⚠The time slider (`strGo`) keeps the panel — there the key is the same and «does not exist at this point» is the true answer. Test: `tests/test_close_resets_child_js.py`.
+
 - **A flow step with why `unchecked` is unknown, not failed** (`web/js/84k-structure-arch-flow.js` `archFlowSt`).
   - Cause: a stale `VERIFIER_V` or a missing verdict sets every step `ok:false, why:"unchecked"`; reading `!ok` as failure drew a whole repo's flows red with ✗.
   - ⇒ `archFlowSt` returns `ok` / `unk` / `bad`; only `bad` gets `.archfx`, a red rate and ✗; `unk` is «?» and a grey «Not checked» badge. Tooltips go through `archFlowWhy` (translated label, «Unknown reason» for an unknown code).

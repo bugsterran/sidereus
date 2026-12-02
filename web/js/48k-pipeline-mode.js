@@ -6,6 +6,7 @@ function plModeSet(m, quiet){
   PLMODE = m === 'edit' ? 'edit' : 'watch'; lsSet('sidereus.plmode', PLMODE);
   if(PLMODE === 'watch'){ PLS.diff = null; PLS.del = null; }   // ⚠a pending Save/Delete preview with «Confirm» must not show in Watch
   if(PLMODE === 'watch') PLSTD = false;   // ⚠the template gallery (48e plStdList, also drawn by plWatchBody's plNewForm) is an Edit-only panel
+  if(PLMODE === 'watch'){ PLNEW = null; PLDRAFT = null; }   // ⚠«+ New pipeline»/«Ask AI for a draft» forms (48e, drawn by plWatchBody's plNewForm) carry «Confirm»; Watch has no «New» entry
   if(!quiet) plPaint();
 }
 // Borrowed (p.from) is always Watch: it is read-only here, and a saved Edit mode left only a disabled «Edit» with Watch unreachable.

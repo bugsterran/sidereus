@@ -50,6 +50,7 @@ function plSetView(v){
   const on = mainView === 'pipe';
   if(on && PLVIEW === 'pipe' && v !== 'pipe') plPipeTopSave();
   if(PLVIEW === 'harness' && v !== 'harness' && typeof hnGoClear === 'function') hnGoClear();   // leaving Harness: a later plain visit shows no stale incident highlight/note
+  if(PLVIEW === 'harness' && v !== 'harness' && typeof hnRmClose === 'function' && typeof HNRM !== 'undefined' && HNRM) hnRmClose();   // ⚠47i «Remove hook» dialog sits on body, so it outlived the Harness view
   PLVIEW = v;
   lsSet('sidereus.plview', v);
   if(!on){ setMainView('pipe'); return; }
@@ -236,6 +237,7 @@ function plChips(){
 function plProjGo(p){
   if(p === PLS.proj) return false;
   PLS.proj = p; lsSet('sidereus.plproj', PLS.proj); PLNEW = null; PLDRAFT = null; PLSTD = false; PLS.std = ''; PLS.wf = null; PLS.diff = null; PLS.del = null; PLS.msg = '';
+  PLRUN = null;   // ⚠48b plRunPanel matches by pipeline name only: a typed request followed into a same-named pipeline elsewhere
   PLS.nowPick = null;   // 48j stage pick; ⚠nowSid/runSel are per project (plProjPref): clearing them here wiped the destination's saved pick
   const ss = typeof SESS === 'object' && SESS || [];   // restored nowSid whose session ended must not come back (runSel self-checks in 48b plViewRun)
   if(PLS.nowSid && ss.length && !ss.some(x => x && x.sid === PLS.nowSid && !['done', 'abort', 'gone'].includes(x.state))) PLS.nowSid = '';

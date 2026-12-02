@@ -16,6 +16,7 @@ function brBoardSave(){ try { UIS.setItem('sidereus.brboard', brBoardOn ? '1' : 
 // Open (true) / leave (false) the board; also used by the «Review N» chip from other tabs.
 function brBoard(open){
   brBoardOn = open !== false; brBdMenu = ''; brBoardSave();
+  if(!brBoardOn){ bdSelOn = false; bdSel = []; bdSelMenu = false; }   // leaving ends «Select» mode (88f); a poll repaint does not come here
   if(mainView !== 'br') return setMainView('br');
   if(brBoardOn) paintBr(); else loadBr(false);
 }
