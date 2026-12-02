@@ -171,6 +171,14 @@ class PlMode(unittest.TestCase):
         for bad in ("plDelPrev", "diff", "data-plsave", "data-pldel"):
             self.assertNotIn(bad, wb)
 
+    def test_watch_closes_template_gallery(self):
+        r = run("var PLSTD = true;" + MODE + "plModeSet('edit', true); const a = PLSTD; plModeSet('watch', true);"
+                "console.log(JSON.stringify([a, PLSTD]));")
+        self.assertEqual(r, [True, False])                                   # gallery survives Edit, closes on Watch
+        s = _src("web/js/48e-pipeline-new.js")
+        body = s[s.index("async function plNewSend("):]
+        self.assertIn("PLS.std = ''; PLSTD = false;", body[:body.index("\n}\n")])   # create success closes it too
+
     def test_r6_drafts_force_edit(self):
         r = run(MODE + "console.log(JSON.stringify([" + ",".join("plWatchFor(" + p + ")" for p in (
             SAVED, "{name: 'n', ok: true}", "{name: 's', ok: true, sha: 'x', std: 1}", "{name: 'g', ok: true, sha: 'x', suggest: 1}",

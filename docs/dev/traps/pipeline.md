@@ -574,3 +574,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Orchestrator stage agents are not missing agents (`sidereus/harness_verdict.py`)
 - Cause: `_ref_vd` flagged agent `main` (a stage the main agent runs itself) as `ref_missing`; it was half of the live «bad» count.
 - ⇒ `VD_NO_AGENT = ("main", "claude")` skipped for agents only (a skill named `main` is still checked); a test pins it to `hooks/pl_flow.py` `NO_AGENT`.
+
+## Template gallery left open in Watch (`48e` `PLSTD` · `48k` `plModeSet`)
+- Cause: «Start from a template» draws from the global `PLSTD` through `plNewForm`, which `plWatchBody` also renders; closing Edit cleared only `PLS.diff`/`PLS.del`, so the gallery stayed above the Watch canvas.
+- ⇒ `plModeSet('watch')` and the create-success path in `plNewSend` set `PLSTD = false`. Test `tests/test_pl_mode_js.py` `test_watch_closes_template_gallery`.
+- ⚠An Edit-only panel flag that a Watch render path can reach is reset in `plModeSet`, not only by its own toggle.
