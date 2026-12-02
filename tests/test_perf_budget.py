@@ -27,11 +27,13 @@ class P90(unittest.TestCase):
 
 class Under(unittest.TestCase):
     def test_sibling_prefix_is_outside(self):
-        root = "/tmp/sidereus-perf-build.ab"
+        # ⚠Built with os.path.join: _under splits on os.sep, so "/" literals failed on Windows
+        tmp = os.path.join(os.sep, "tmp")
+        root = os.path.join(tmp, "sidereus-perf-build.ab")
         self.assertTrue(pb._under(root, root))
-        self.assertTrue(pb._under(root + "/pyc/x.pyc", root))
-        self.assertFalse(pb._under(root + "2/x", root))   # a bare startswith let this through
-        self.assertFalse(pb._under("/tmp/other", root))
+        self.assertTrue(pb._under(os.path.join(root, "pyc", "x.pyc"), root))
+        self.assertFalse(pb._under(os.path.join(root + "2", "x"), root))   # a bare startswith let this through
+        self.assertFalse(pb._under(os.path.join(tmp, "other"), root))
 
 
 class Compare(unittest.TestCase):
