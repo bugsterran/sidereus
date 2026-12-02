@@ -22,7 +22,7 @@ PLR_KEEP_S = 6 * 3600     # = hooks/pl_flow.py IDLE_S: an older run is over and 
 # An un-ended run idle past PLR_KEEP_S is listed «resting» (the hook continues it on its next stage) up to this age;
 # = harness_flow.HF_KEEP_S, and it bounds how long an abandoned runs file is still read.
 PLR_REST_S = 7 * 86400
-PLR_GP_MAX = 4            # idle gaps per run; = hooks/pl_flow.py GP_MAX
+PLR_GP_MAX = 16           # idle gaps per run; = hooks/pl_flow.py GP_MAX (a smaller cap here drops gaps the hook kept)
 _PLR_DOC_MEMO = BoundedMemo(64)   # path -> parsed runs file older than PLR_KEEP_S, stamped (mtime, size)
 PLR_MAX = 8               # runs per session row
 PLR_READ_MAX = 262144     # bytes read from one runs file; ⚠a cut file fails to parse and loses every run, and `past` multiplies its size

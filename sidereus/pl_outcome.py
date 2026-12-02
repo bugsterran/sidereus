@@ -114,7 +114,7 @@ def _int(v):
     return max(0, min(10 ** 6, v)) if isinstance(v, int) and not isinstance(v, bool) else 0
 
 
-OC_GP_MAX = 4   # = hooks/pl_flow.py GP_MAX
+OC_GP_MAX = 16   # = hooks/pl_flow.py GP_MAX
 
 
 def _gp(v):

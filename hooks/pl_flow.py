@@ -1615,7 +1615,7 @@ def _boundary(st, r, title, now, cont=False):
     return True
 
 
-GP_MAX = 4   # idle gaps kept per run in r["gp"] (newest)
+GP_MAX = 16   # idle gaps kept per run in r["gp"] (newest); each is > IDLE_S, so an overflow needs > 4 idle days and drops the oldest (that run then overcounts its time). ⚠= sidereus/pl_runs.py PLR_GP_MAX = sidereus/pl_outcome.py OC_GP_MAX
 
 
 def _gap_note(r, now):

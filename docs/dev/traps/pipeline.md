@@ -4,9 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A run's 5th rest dropped its oldest gap** (hooks/pl_flow.py `GP_MAX` · `pl_runs.PLR_GP_MAX` · `pl_outcome.OC_GP_MAX`).
+  - Cause: `gp` kept the newest 4, so the 5th rest of one run lost the oldest gap and run time counted those 6 h+ as work again.
+  - ⇒ All three caps are 16; each gap is > `IDLE_S`, so an overflow needs > 4 idle days in one run.
+  - ⚠Keep the three caps equal: a smaller reader cap drops gaps the hook kept. Never merge two gaps on overflow — the work between them would hide its commits from `harness_flow`. `tests/test_pl_flow.py` `test_R1_five_rests_keep_every_gap`.
 - **A run continued after resting counted the rest as run time and the rest's work as its own** (`pl_runs` · `harness_flow` · `pl_outcome`).
   - Cause: the hook keeps an idle run open on its next stage, so `end - t0` and the window `[t0-5, end+60]` spanned the idle hours and took the same session's gate rows and commits from then.
-  - ⇒ The hook records each rest in run/ledger `gp: [[from, to], ...]` (≤ 4); `run_cost` last `sec` subtracts the gaps clipped to `[t0, end]`, `harness_flow._flow`/`_heads` drop rows and commits with `a+60 < ts < b-5`, and `_edit` diffs around each rest (`_segs`; `b` not placeable in time = unknown, never the uncut a..b).
+  - ⇒ The hook records each rest in run/ledger `gp: [[from, to], ...]` (≤ 16); `run_cost` last `sec` subtracts the gaps clipped to `[t0, end]`, `harness_flow._flow`/`_heads` drop rows and commits with `a+60 < ts < b-5`, and `_edit` diffs around each rest (`_segs`; `b` not placeable in time = unknown, never the uncut a..b).
   - ⇒ `pl_model` reads files up to `PLR_REST_S` (7 d, = `HF_KEEP_S`; bounds how long an abandoned file is read) and lists an un-ended, unstopped run idle past `PLR_KEEP_S` with `rest: true` (never when cur = hook `fin`/`tail`: a finished last stage has no next stage); past entries and every other `_load_doc` caller keep 6 h. Files past 6 h parse once per (mtime, size).
   - ⚠t0 is never rewritten (rid = t0): the screen finds the same run when it resumes. Subtract `gp` instead of moving t0.
   - ⚠The view-side `PLR_OPEN_S` close still sets a resting row's `end` (= its last activity); `rest` comes only from the raw run having no `end`/`stop`. `tests/test_pl_runs.py` `test_R3_resting_listed_and_marked` · `test_R4_resumed_same_rid`, `test_harness_flow.py` `test_R2_gap_rows_not_attributed`, `test_pl_outcome.py` `test_R1_last_sec_excludes_gap`.

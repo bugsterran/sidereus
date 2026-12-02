@@ -1034,6 +1034,20 @@ class Flow(unittest.TestCase):
             rows = [json.loads(x) for x in fh if x.strip()]
         self.assertEqual(rows[-1]["gp"], r["gp"])
 
+    def test_R1_five_rests_keep_every_gap(self):
+        # A cap of 4 dropped the oldest gap on the 5th rest: run time then counted 6 h+ of idle as work.
+        c = {"t1": 0.0, "st": {}, "inflight": {}}
+        for i in range(5):
+            c["t1"] = 1000.0 + i * 2 * H.IDLE_S   # readers drop a gap starting at 0
+            H._gap_note(c, c["t1"] + H.IDLE_S + 1)
+        self.assertEqual(len(c["gp"]), 5)
+        # readers keep every gap the hook keeps (a smaller reader cap drops them again)
+        pr, po = sidereus("pl_runs"), sidereus("pl_outcome")
+        self.assertEqual((pr.PLR_GP_MAX, po.OC_GP_MAX), (H.GP_MAX, H.GP_MAX))
+        now = c["t1"] + 2 * H.IDLE_S
+        self.assertEqual(pr._gaps(c["gp"], now), c["gp"])
+        self.assertEqual(po._gp(c["gp"]), c["gp"])
+
     def test_R1_background_agent_time_is_not_a_gap(self):
         self.pre("설계"), self.post("설계", bg=True)   # bg Post: t1 stays at the dispatch while the agent works
         r = self.run_()
