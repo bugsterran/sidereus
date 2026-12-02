@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-02
+
+**Highlights**
+
+- Tools and «Session tools»: pi, Codex and Gemini skills, agents, commands, MCP servers and hooks are listed read-only beside Claude Code's, with counts marked «not recorded» where those CLIs keep no use log.
+- Pipelines: a run left idle for more than 6 hours (overnight, or one long stage) continues on its next stage instead of being dropped and denying that stage as a skip; meanwhile it stays listed as «Resting», and its total time and Harness evidence leave the rest out.
+- Structure: the first drawing of a large map no longer freezes the page for about 0.4 s, and the same map gets the same routes on every load and every machine.
+
 ### Added
 
 - Tools: the list also shows pi, Codex and Gemini skills, agents, commands, MCP servers and hooks as read-only rows, each with its CLI logo; their Uses cell stays blank because those CLIs keep no per-tool use log.
@@ -15,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Pipelines: the review loop-back line in the evaluation popup and the report shows the run counts behind each percentage, e.g. «72% of runs (43/60, last 30 days)» ([#33](https://github.com/bugsterran/sidereus/issues/33)).
 - With several Claude Code accounts signed in, the official session lookup asks every account at once instead of one after another, so the first screen after a restart fills sooner.
+- Checks: `perf_budget.py --live` times a real `state()` build on the live data in a child process (a cold build, then a p90 over 10 builds) instead of a cached response, refusing every write outside the child's temp folder.
 
 ### Fixed
 
@@ -26,7 +35,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: with no runs in the last 30 days, the review loop-back line says so instead of «0% (0/0)».
 - Demo: the Gemini session's project-scope tool paths follow its own project.
 - Pipelines: a run left idle for more than 6 hours (overnight, or one long stage) continues on its next stage instead of being dropped and denying that stage as a skip.
+- Pipelines: while such a run rests (up to 7 days) it stays listed with «Resting» instead of vanishing and reappearing; once it continues, its total time and its Harness evidence (gates, commits, edit size) leave out the rest, and a background stage agent's working time is never counted as rest.
+- Pipelines: «Stop» ends a run that has been idle for more than 6 hours too; before, the stop was not recorded on such a run.
 - Structure: the first drawing of a large map no longer freezes the page for about 0.4 s (now about 0.15 s), and the same map is drawn with the same routes on every load and every machine.
+- Scripts: `scripts/ci_wait.sh` accepts a short commit sha (it reported «no run» after 5 minutes while the run was green); an unknown commit exits 2 at once.
+- Scripts: `scripts/ci_wait.sh` no longer reports a CI re-run that is still running as «CI FAIL» with shifted fields; it watches until the run completes and prints «CI PENDING» (exit 2) if it never does.
 
 ## [0.24.1] - 2026-11-30
 
@@ -1260,7 +1273,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.sidereus.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.24.1...HEAD
+[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/bugsterran/sidereus/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/bugsterran/sidereus/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/bugsterran/sidereus/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/bugsterran/sidereus/compare/v0.22.0...v0.23.0
