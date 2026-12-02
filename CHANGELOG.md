@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Branch board: closing the board clears its row selection; closing a work tab clears the state tied to that tab.
 - Health: folding the «Stale» list drops a pending «Clear» confirm, so unfolding shows the list, not the old question.
 - Settings: closing without «Save» discards unsaved feature toggles, mailbox-watch choices and preference texts, so a reopen no longer shows an old «Changes … Save/Undo» bar.
+- Settings › Diagnostics: the Sidereus hook chips under «Hooks on the same event» use a light blue tint instead of the solid button blue, so their dark text is readable again (about 2.6:1 before in the light theme).
 - Timeline: keyboard focus on the summary «more» toggle, a worktree fold caret or a pipeline strip no longer drops to the page on the next automatic refresh.
 - Tools: a Codex MCP server whose quoted name uses an escape (for example `"café"`) shows its real name, and its detail opens with the entry instead of empty.
 

@@ -353,3 +353,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: feature toggles (MPF_PEND), mailbox watch (MW_PEND) and preference texts (MPDRAFT, MPERR) outlived `cfgClose`, so a reopen showed old edits and a «Changes ... Save/Undo» bar.
 - ⇒ `cfgClose` calls `cfgDropDrafts` after hiding the modal; only an open modal is affected (`tests/test_cfg_close_drops_drafts_js.py`).
 - ⚠Saved-result notes (MPF_NOTE · MW_NOTE · MPDONE) stay — they report a save that already happened. MPDRAFT is a `const`: empty it, never reassign.
+
+## `--nx-info-bg` is a filled-button colour for white text (`85c-diag.css` .dxchip)
+- Cause: the Diagnostics hook chip put `--nx-t1` on `--nx-info-bg` (#1f63da light) — ★2.63:1 light, 3.3:1 dark.
+- ⇒ Text chips use a tint, `color-mix(in srgb, var(--nx-info) 14%, transparent)`, with `--nx-t1` (★11.57:1 light, 9.66:1 dark, blended over the panel).
+- ⚠Pair `--nx-info-bg` only with an explicit `#fff` under `html[data-ui]` (the light twin remaps `#fff`); dots and bars without text are exempt.
