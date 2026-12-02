@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Timeline: keyboard focus on the summary «more» toggle, a worktree fold caret or a pipeline strip no longer drops to the page on the next automatic refresh.
+- Tools: a Codex MCP server whose quoted name uses an escape (for example `"café"`) shows its real name, and its detail opens with the entry instead of empty.
+
 ## [0.25.0] - 2026-12-02
 
 **Highlights**

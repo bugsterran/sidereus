@@ -248,6 +248,18 @@ class ToolInvExtTest(unittest.TestCase):
             self.assertIn("cx", set(r.get("plat") for r in allr[len(cc):]))   # the Codex rows survive
             self.assertEqual(te.tool_file_all(self._id("cx", "mcp", "x"))[0], 200)
 
+    def test_r5_escaped_quoted_key_matches_entry(self):
+        # ⚠toml_mcp kept `"caf\u00e9"` undecoded while the entry reader decoded it: raw name on screen, empty detail
+        cfg = os.path.join(self.cx, "config.toml")
+        self._w(cfg, '[mcp_servers."caf\\u00e9"]\ncommand = "c"\n[mcp_servers."tab\\tx"]\ncommand = "t"\n'
+                     '[mcp_servers."\\uD800"]\ncommand = "s"\n')
+        names = [n for n, _t, _o in pcx.toml_mcp(cfg)]
+        self.assertEqual(names[:2], ["caf\u00e9", "tab\tx"])
+        self.assertEqual(names[2], "\\uD800")   # bad escape: kept raw (a str that still encodes)
+        ent = te._toml_mcp_entries(cfg)
+        self.assertEqual(ent["caf\u00e9"]["command"], "c")
+        self.assertEqual(te.tool_file_all(self._id("cx", "mcp", "caf\u00e9"))[0], 200)
+
     def test_r5_failing_platform_drops_only_itself(self):
         cc = tv.scan_items(30)
         saved_cx, saved_raw = te._codex, te._raw_ext

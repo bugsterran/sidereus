@@ -274,6 +274,36 @@ LANE = {"SessionStart": "SessionStart", "UserPromptSubmit": "UserPromptSubmit", 
 RULE_FILE = "AGENTS.md"
 _TOML_SEC = re.compile(r'^\[\s*mcp_servers\s*\.\s*("([^"]+)"|\'([^\']+)\'|[A-Za-z0-9_-]+)\s*(\.[^\]]*)?\]\s*(#.*)?$')
 _TOML_KEY = re.compile(r"^([A-Za-z0-9_-]+)\s*=\s*(.*)$")
+_KEY_ESC = {"b": "\b", "t": "\t", "n": "\n", "f": "\f", "r": "\r", '"': '"', "\\": "\\"}
+_HEX = frozenset("0123456789abcdefABCDEF")
+
+
+def _unesc(s):
+    """Decode a basic-quoted TOML key, or None on a bad escape.
+    ⚠Must agree with toolinv_ext._basic (the entry reader): an undecoded `"caf\\u00e9"` name missed its entry,
+    so the Tools row showed the raw escape and its detail came back empty. Surrogates are not scalar values."""
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c != "\\":
+            out.append(c)
+            i += 1
+            continue
+        e = s[i + 1:i + 2]
+        if e in _KEY_ESC:
+            out.append(_KEY_ESC[e])
+            i += 2
+            continue
+        n = 4 if e == "u" else 8 if e == "U" else 0
+        h = s[i + 2:i + 2 + n]
+        if not n or len(h) != n or not set(h) <= _HEX:
+            return None
+        cp = int(h, 16)
+        if 0xD800 <= cp <= 0xDFFF or cp > 0x10FFFF:
+            return None
+        out.append(chr(cp))
+        i += 2 + n
+    return "".join(out)
 
 
 def toml_mcp(p):
@@ -293,7 +323,7 @@ def toml_mcp(p):
             if not m:
                 cur = None
                 continue
-            nm = m.group(2) or m.group(3) or m.group(1)
+            nm = (_unesc(m.group(2)) or m.group(2)) if m.group(2) else (m.group(3) or m.group(1))
             cur = None if m.group(4) else out.setdefault(nm[:120], {"t": "", "on": True})   # sub-tables (.env) skipped
             continue
         m = _TOML_KEY.fullmatch(s) if cur is not None else None

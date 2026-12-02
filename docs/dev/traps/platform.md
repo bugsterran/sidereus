@@ -25,6 +25,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: `chr()` accepts a lone surrogate; the parsed entry then failed the utf-8 encode in `toolinv._item_bytes`, outside the per-platform guard, so `scan_all` fell back to Claude Code rows only.
   - ⇒ `\u`/`\U` escapes in the surrogate range are a bad escape (TOML allows scalar values only): a value stays a raw string, a key or header line is skipped.
   - ⚠Do not "fix" it by catching the encode error in `ext_rows` — that hides every other row with it. `tests/test_toolinv_ext.py` `test_r5_bad_toml_keeps_rows`.
+- **A Codex server named with an escape (`[mcp_servers."café"]`) showed the raw escape and an empty detail** (sweep 37).
+  - Cause: `plat_codex.toml_mcp` kept the quoted key undecoded while `toolinv_ext._toml_mcp_entries` decoded it, so `ent.get(nm)` missed.
+  - ⇒ `plat_codex._unesc` decodes basic-quoted keys with the same rules as `_basic`; a bad escape keeps the raw key.
+  - ⚠Both readers must name a server the same way. `test_r5_escaped_quoted_key_matches_entry`.
 
 - **`os.path.realpath` raises on a NUL path on newer builds only** (`sidereus/ident.py` `mbox_pi` · `mbox_codex`).
   - Cause: 3.12+, Windows and newer 3.9 patches raise ValueError; stock macOS 3.9.6 swallows it in `islink`. A hook cwd with NUL raised in `ext_rows` and its loop-wide except dropped every external row (CI red on all OS, green locally).

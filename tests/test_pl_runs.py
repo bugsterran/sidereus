@@ -626,8 +626,10 @@ class Resting(unittest.TestCase):
         self.assertEqual(after["stages"]["구현"]["o"], "run")
 
     def test_gaps_validated(self):
-        g = [[1, 2], [3, 3], [True, 5], [float("nan"), 9], [4, NOW + 301], [4, 5, 6], "x"] + [[10 + i, 11 + i] for i in range(5)]
-        self.assertEqual(PR._gaps(g, NOW), [[11.0, 12.0], [12.0, 13.0], [13.0, 14.0], [14.0, 15.0]])
+        # PLR_GP_MAX valid pairs after [1, 2]: the cap keeps the newest, so [1, 2] is the one dropped
+        n = PR.PLR_GP_MAX
+        g = [[1, 2], [3, 3], [True, 5], [float("nan"), 9], [4, NOW + 301], [4, 5, 6], "x"] + [[10 + i, 11 + i] for i in range(n)]
+        self.assertEqual(PR._gaps(g, NOW), [[10.0 + i, 11.0 + i] for i in range(n)])
         self.assertEqual(PR._gaps({"a": 1}, NOW), [])
 
 

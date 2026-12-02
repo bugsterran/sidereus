@@ -56,8 +56,13 @@ function a11yKey(el){
   return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
 }
 let a11yLast = null;
+// ⚠Self-managed controls (own role=button + tabindex, e.g. #tlsmore, .tlwtg, .tlpl) are rebuilt by the same repaints
+//   (paintTl rewrites #feed on every timeline fetch) but carry no data-kb, so they dropped focus to <body> on their own.
+function a11yTracked(t){
+  return !!(t && t.hasAttribute && (t.hasAttribute('data-kb') || (t.getAttribute('role') === 'button' && t.tabIndex >= 0)));
+}
 document.addEventListener('focusin', e => {
-  const t = e.target; a11yLast = t && t.hasAttribute && t.hasAttribute('data-kb') ? a11yKey(t) : null; });
+  const t = e.target; a11yLast = a11yTracked(t) ? a11yKey(t) : null; });
 document.addEventListener('pointerdown', () => { a11yLast = null; }, true);   // a mouse user moved on — do not pull focus back
 function a11yRestore(){
   const ae = document.activeElement;
@@ -65,7 +70,7 @@ function a11yRestore(){
   let el = null; try{ el = document.querySelectorAll(a11yLast.sel)[Math.max(a11yLast.i, 0)]; }catch(e){}
   if(!el) return;
   a11yOne(el);                                     // in case this pass skipped it
-  if(el.hasAttribute('data-kb')) el.focus({preventScroll: true});
+  if(a11yTracked(el)) el.focus({preventScroll: true});
 }
 // ★2026-09-28 UX audit: global shortcuts — 1–N tabs (current order) · / search box of this tab · s sessions · ? help.
 //   ⚠Ignored while typing (input/textarea/select/contenteditable), during IME composition and with Cmd/Ctrl/Alt.
