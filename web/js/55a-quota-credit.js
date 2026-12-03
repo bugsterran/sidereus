@@ -66,6 +66,8 @@ function curWinTok(){
   for(let i = 0; i < tk.v.length; i++) if(tk.t0 + i * tk.step >= bs) w += (tk.v[i] || 0);
   return w;
 }
+// ⚠No window and no usage (not signed in / no data) is unknown, not a real 0% — modal, bar and layer all use this.
+function qWinUnknown(o){ return !!o && !o.resets_at && !o.pct; }
 function buildQuota(u, q){
   const el0 = document.getElementById('quota');
   QERR = q && !(q.five_hour || q.seven_day) && q.err ? q.err : null;
@@ -93,8 +95,7 @@ function buildQuota(u, q){
     };
     const one = (o, label, loc, win, gauged) => {
       if(!o) return '';
-      // ⚠No window and no usage (not signed in / no data) is unknown, not a real 0%.
-      if(!o.resets_at && !o.pct) return label+' '+esc(T('used'))+' <b class=qstale>'+esc(T('unknown'))+'</b>';
+      if(qWinUnknown(o)) return label+' '+esc(T('used'))+' <b class=qstale>'+esc(T('unknown'))+'</b>';
       const p = Math.round(o.pct);
       const d = o.resets_at ? new Date(o.resets_at) : null;
       const when = d ? ((d.toDateString()===new Date().toDateString() ? '' :
@@ -133,9 +134,10 @@ function buildQuota(u, q){
     // Only the MEASURED local sum
     //   (cur.used_local / cur.wk_used_local) — head.used / wk.used are % x back-solved limit (estimates, 130M vs real).
     const gaugeTok = which => {
-      const c = (typeof BURN !== 'undefined' && BURN && BURN.ok) ? BURN.cur : null;
-      if(!c) return null;
-      return which === '7d' ? (c.wk_used_local != null ? c.wk_used_local : null) : (c.used_local != null ? c.used_local : null);
+      const b = (typeof BURN !== 'undefined' && BURN && BURN.ok) ? BURN : null, c = b && b.cur, wk = b && b.wk;
+      // 7d falls back to top-level `wk.used_local` (burn.py; also set when there is no `cur`) like the bar does.
+      if(which === '7d') return c && c.wk_used_local != null ? c.wk_used_local : (wk && wk.used_local != null ? wk.used_local : null);
+      return c && c.used_local != null ? c.used_local : null;
     };
     const g5 = gaugeTok('5h'), g7 = gaugeTok('7d');
     // ⚠No tally fallback: until the back-solve warms up the chip shows the % alone. A number from another

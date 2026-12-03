@@ -24,7 +24,7 @@ const R = {};
 
 
 def run(body):
-    fns = "".join(js_fn(n) + "\n" for n in ("tourPlan", "tourShouldAuto", "tourPluginLines", "tourStepper", "tourBody", "tourEnd", "tourClick", "tourPlEdit", "plNowShown", "demoCmd", "tourEditExists", "tourNewExists", "tourNowFolded"))
+    fns = "".join(js_fn(n) + "\n" for n in ("tourPlan", "tourShouldAuto", "tourPluginLines", "tourStepper", "tourBody", "tourEnd", "tourClick", "tourPlEdit", "plNowShown", "shq", "demoCmd","tourEditExists", "tourNewExists", "tourNowFolded"))
     code = STUB + STEPS + "\n" + KEY + "\n" + fns + body + "\nprocess.stdout.write(JSON.stringify(R));"
     r = subprocess.run(node_e(code), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:
@@ -112,7 +112,7 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
             self.assertEqual(b["cmds"], ["sidereus start --demo --open"])   # '' = pip install
 
     def test_demo_cmd_follows_install(self):
-        self.assertEqual(self.R["demoClone"], ["python3 -m sidereus start --demo --open"])
+        self.assertEqual(self.R["demoClone"], ["cd '/opt/sidereus' && python3 -m sidereus start --demo --open"])
 
     def test_no_strip_centres_pl_live_with_stepper(self):
         self.assertEqual(self.R["nostrip"]["mode"], "centre")

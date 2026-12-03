@@ -10,7 +10,7 @@ from tests._load import js_fn
 from tests.test_saver_quota_js import i18n, jconst
 from tests._node import node_e
 
-FNS = ("acctList", "mainAcct", "mainAcctOk", "acctHash", "acctCls", "fmtPct", "knQ", "lsGet", "lsSet", "lsDel",
+FNS = ("acctList", "mainAcct", "mainAcctOk", "acctHash", "acctCls", "fmtPct", "knQ", "qWinUnknown", "lsGet", "lsSet", "lsDel",
        "acctLabel", "acctPick", "acctInPick", "buildSbar", "sbPctCls", "sbPrimNote", "burnMainDir", "burnFor",
        "burnEst", "burnEstTip", "burnWkEst", "estLeftTxt")
 

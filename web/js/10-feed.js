@@ -157,7 +157,7 @@ async function send(){
     box.value=''; box.style.height='auto'; setReply(null); await poll();
     // ⚠«Outside rooms» shows only room-less posts, so a default-room post would vanish — follow it into that room.
     if(g.dflt && place.indexOf('room:') !== 0) rcOpen('room:' + g.room);
-  }catch(e){ await uiAlert(T('Could not send'), {body: TE(e.message)}); }  // ⚠TE: the error may carry a typed room name · awaited so finally's focus() runs after the dialog closes
+  }catch(e){ await uiAlert(T('Could not send'), {body: e instanceof TypeError ? fetchErrMsg(e) : TE(e.message)}); }  // ⚠TE: the error may carry a typed room name · a TypeError is the browser's untranslated network text · awaited so finally's focus() runs after the dialog closes
   finally{ btn._busy=false; btn.disabled=false; ctoPaint(); box.focus(); }
 }
 document.addEventListener('click', e=>{
@@ -209,7 +209,8 @@ window.addEventListener('DOMContentLoaded', ()=>{
   const box=document.getElementById('cbox');
   document.getElementById('csend').onclick=send;
   box.addEventListener('input', ()=>{ box.style.height='auto'; box.style.height=Math.min(box.scrollHeight,160)+'px'; });
-  box.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
+  // ⚠Safari's IME commit Enter arrives with isComposing false but keyCode 229 — it only ends composition, never sends.
+  box.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); send(); } });
 });
 
 function wireFold(scope){

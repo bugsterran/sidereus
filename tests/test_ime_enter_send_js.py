@@ -1,0 +1,89 @@
+"""Composer Enter handlers (chat box, work-popup composer, attention reply) ignore Safari's IME commit Enter
+(keyCode 229 with isComposing false), and a network failure on send shows fetchErrMsg's text, not the browser's
+untranslated «Failed to fetch»."""
+import json
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+from tests._load import js_fn
+from tests._node import node_e
+
+WEB = Path(__file__).resolve().parent.parent / "web" / "js"
+
+
+def run(js):
+    return json.loads(subprocess.run(node_e(js), capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+
+
+def dom_ready(rel):
+    # The file's DOMContentLoaded block, which wires the composer's keydown handler.
+    src = (WEB / rel).read_text(encoding="utf-8")
+    return re.search(r"^window\.addEventListener\('DOMContentLoaded', \(\) ?=> ?\{.*?^\}\);", src, re.S | re.M).group(0)
+
+
+# A DOM stub that records listeners; fire(id, ev) runs the element's keydown handlers.
+DOM = r"""
+const L = {}; let READY = null, SENT = 0;
+function mk(id){ return {id, style:{}, value:'', addEventListener(t, f){ (L[id + ':' + t] = L[id + ':' + t] || []).push(f); }}; }
+const EL = {};
+const document = {getElementById: i => EL[i] || (EL[i] = mk(i))};
+const window = {addEventListener(t, f){ if(t === 'DOMContentLoaded') READY = f; }};
+function fire(id, o){ let pd = false; const e = Object.assign({key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13,
+  preventDefault(){ pd = true; }}, o); (L[id + ':keydown'] || []).forEach(f => f(e)); return pd; }
+"""
+
+KEYS = "const out = {plain: fire(ID, {}), ime: fire(ID, {keyCode: 229}), composing: fire(ID, {isComposing: true})};"
+
+
+class ImeCommitEnter(unittest.TestCase):
+    def check(self, out):
+        self.assertEqual(out, {"plain": True, "ime": False, "composing": False, "sent": 1})
+
+    def test_chat_box(self):
+        js = (DOM + "function hdrLang(){} function send(){ SENT++; }\n" + dom_ready("10-feed.js") + "\nREADY();\n"
+              + KEYS.replace("ID", "'cbox'") + "out.sent = SENT; process.stdout.write(JSON.stringify(out));")
+        self.check(run(js))
+
+    def test_work_popup_composer(self):
+        js = (DOM + "const ISWP = true; let wkcAsk = null; function wkcSend(){ SENT++; }\n" + dom_ready("36-wkcompose.js")
+              + "\nREADY();\n" + KEYS.replace("ID", "'wkcbox'") + "out.sent = SENT; process.stdout.write(JSON.stringify(out));")
+        self.check(run(js))
+
+    def test_attention_reply(self):
+        js = (DOM + "let attnRp = {id: 's1', to: 'mb-s1', draft: '', busy: false}, attnHtml = '';"
+              " function buildAttn(){} function attnRpSend(){ SENT++; }\n" + js_fn("attnRpKey") + "\n"
+              "const tgt = {value: 'hi', matches: s => s === '.atrpi'};\n"
+              "L['r:keydown'] = [e => attnRpKey(Object.assign(e, {target: tgt}), null)];\n"
+              + KEYS.replace("ID", "'r'") + "out.sent = SENT; process.stdout.write(JSON.stringify(out));")
+        self.check(run(js))
+
+
+class NetworkErrorText(unittest.TestCase):
+    STUB = ("function T(s){ return 'T:' + s; } function TE(s){ return 'TE:' + s; }\n" + js_fn("fetchErrMsg") + "\n"
+            "let ERR = new TypeError('Failed to fetch'); const SHOWN = [];\n"
+            "function postJSON(){ return Promise.reject(ERR); }\n")
+
+    def test_chat_send(self):
+        js = (self.STUB + "function mk(){ return {value: ' hi ', style: {}, focus(){}, disabled: false}; }\n"
+              "const E = {cbox: mk(), csend: mk()}; const document = {getElementById: i => E[i]};\n"
+              "let replyTo = null; const MSGS = [];\n"
+              "function chatTarget(){ return {room: 'r1'}; } function ctoPaint(){} function note(){}\n"
+              "async function uiAlert(t, o){ SHOWN.push(o.body); }\n" + js_fn("send") + "\n"
+              "(async () => { await send(); ERR = new Error('server text'); await send();"
+              " process.stdout.write(JSON.stringify(SHOWN)); })();")
+        self.assertEqual(run(js), ["T:check the server", "TE:server text"])
+
+    def test_work_popup_send(self):
+        js = (self.STUB + "function mk(){ return {value: 'hi', style: {}, focus(){}, disabled: false, hidden: true, innerHTML: ''}; }\n"
+              "const E = {wkcsend: mk(), wkcbox: mk(), wkcq: mk()}; const document = {getElementById: i => E[i]};\n"
+              "let wkcBusy = false, wkcAsk = null; function wkcPaint(){}\n"
+              "function note(s){ SHOWN.push(s); }\n" + js_fn("wkcPost") + "\n"
+              "(async () => { await wkcPost('s1', 'hi'); ERR = new Error('server text'); await wkcPost('s1', 'hi');"
+              " process.stdout.write(JSON.stringify(SHOWN)); })();")
+        self.assertEqual(run(js), ["T:Could not send: T:check the server", "T:Could not send: TE:server text"])
+
+
+if __name__ == "__main__":
+    unittest.main()

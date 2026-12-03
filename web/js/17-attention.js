@@ -42,7 +42,8 @@ function attnRpClose(){ attnRp = {id: '', to: '', draft: '', busy: false}; }
 function attnRpKey(e, el){
   if(!(e.target && e.target.matches && e.target.matches('.atrpi'))) return;
   const redraw = () => { attnHtml = ''; buildAttn(); };
-  if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); attnRp.draft = e.target.value; attnRpSend(redraw); return; }
+  // ⚠Safari's IME commit Enter arrives with isComposing false but keyCode 229 — it only ends composition, never sends.
+  if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); attnRp.draft = e.target.value; attnRpSend(redraw); return; }
   if(e.key !== 'Escape') return;
   e.preventDefault(); e.stopPropagation();
   const id = attnRp.id; attnRpClose(); redraw();

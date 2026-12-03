@@ -179,7 +179,7 @@ class SbarNoSaver(unittest.TestCase):
         # Demo and installs without the saver hook send saver/saverView = null: #sbar must not draw a pace chip.
         from tests.test_sbar_pct import STUBS
         stubs = STUBS.replace("const svParts = () => null, svLive = () => null,", "const svLive = () => null,")
-        fns = ("fmtPct", "buildSbar", "burnEst", "burnEstTip", "burnWkEst", "svJudge", "svRate", "svOver", "svParts")
+        fns = ("fmtPct", "buildSbar", "qWinUnknown", "burnEst", "burnEstTip", "burnWkEst", "svJudge", "svRate", "svOver", "svParts")
         body = """
 let QLAST = {q: {five_hour: {pct: 40}, seven_day: {pct: 20}}}, BURN = null;
 const out = [];

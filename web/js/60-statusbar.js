@@ -251,6 +251,9 @@ function buildSbar(sv){
   //   the drawer badge was the only credit sign and is hidden while the drawer is closed. Credits replace both segments.
   const cs = !ma && typeof creditInfo === 'function' ? creditInfo(typeof QLAST !== 'undefined' && QLAST && QLAST.q) : null;
   const meterSeat = !!(cs && cs.meter), fh = meterSeat ? null : k5.w, sd = meterSeat ? null : k7.w;
+  // ⚠No window and no usage is unknown (qWinUnknown, same rule as the modal): «left ?» and no estimate, never «left 100%».
+  //   Only this case — a plain null pct keeps the history estimates (7d unmeasured, non-primary main account).
+  const unk5 = !!fh && qWinUnknown(fh), unk7 = !!sd && qWinUnknown(sd), p5 = unk5 ? null : fh && fh.pct, p7 = unk7 ? null : sd && sd.pct;
   const ctk = meterSeat ? sbCreditTok(USG, QLAST && QLAST.q && QLAST.q.extra) : null;
   if(meterSeat) out.push('<span class=sbcredit title="' + esc(cs.tip + ctk.tip) + '">' + aiLogo('cc').replace(/ title="[^"]*"/, '')
     + '<b class=sbwarn>' + esc(T('Credit mode')) + '</b>'
@@ -270,17 +273,18 @@ function buildSbar(sv){
   const bmA = ma && !kx && typeof burnFor === 'function' ? burnFor() : null, au5 = bmA && bmA.cur ? bmA.cur.used_acct : null, au7 = bmA && bmA.wk ? bmA.wk.used_acct : null;
   // «left N%»; «left ≈» from `burnEst` (history per-1%); 7d unmeasured: «Used ≈ · left ≈».
   const sbt = (l, v) => ' <small>· ' + esc(l) + '</small> <b>' + esc(fmtTok(v)) + '</b>';
-  const use = (p, n, k, a) => {
-    const w = k === '7d' && n == null && est0.wk_used != null ? burnWkEst(BURN) : null;
+  const use = (p, n, k, a, unk) => {
+    // Unknown window (unk): no estimate either — history alone would claim the whole limit is left.
+    const w = !unk && k === '7d' && n == null && est0.wk_used != null ? burnWkEst(BURN) : null;
     // main account: measured tokens are the primary's, so only «left ≈» from the main account's own history (est)
     const bm = ma && !kx && typeof burnFor === 'function' ? burnFor() : null;
     // ⚠A non-primary main account has no history (only the primary is quota-logged), so a low (own-window) est is all
     //   it ever gets: show it like any est; low accuracy is stated in the tooltip (burnEstTip), never hidden.
-    const e = ma ? (bm && (k === '7d' ? burnWkEst(bm) : burnEst(bm, k, null, p))) : w || burnEst(BURN, k, n, p);
+    const e = unk ? null : ma ? (bm && (k === '7d' ? burnWkEst(bm) : burnEst(bm, k, null, p))) : w || burnEst(BURN, k, n, p);
     // Remaining %; colour still keyed on used (≥70/≥90 used = ≤30/≤10 left). Tooltip keeps used %.
     const u = n != null ? sbt(T('used'), n) : w ? sbt(T('used ≈'), w.used) : a != null ? sbt(T('used ≈'), a) : '';
     // 7d used (.sbd8) goes before ext «Today»; 5h used stays (it is the live cycle).
-    return (p == null ? '' : '<small>' + esc(T('left')) + '</small> <b class=' + pc(p) + '>' + esc(fmtPct(Math.max(0, 100 - p))) + '</b>') + (u && k === '7d' ? '<span class=sbd8>' + u + '</span>' : u)
+    return (unk ? '<small>' + esc(T('left')) + '</small> <b>?</b>' : p == null ? '' : '<small>' + esc(T('left')) + '</small> <b class=' + pc(p) + '>' + esc(fmtPct(Math.max(0, 100 - p))) + '</b>') + (u && k === '7d' ? '<span class=sbd8>' + u + '</span>' : u)
       + (e ? '<span class=sbd3> <small>· ' + esc(T('left ≈')) + '</small> <b>' + esc(estLeftTxt(e)) + '</b></span>' : '');   // estLeftTxt: rounded 100% reads «< 1%», not 0
   };
   if(fh){
@@ -288,8 +292,8 @@ function buildSbar(sv){
     const m = !isNaN(ms) ? Math.max(0, Math.round((ms - now)/60000))
             : (fh.leftSec != null ? Math.max(0, Math.round(fh.leftSec/60)) : null);
     const bm5 = ma && !kx && typeof burnFor === 'function' ? burnFor() : null;
-    const e5 = ma ? (bm5 && burnEst(bm5, '5h', null, fh.pct)) : burnEst(BURN, '5h', cu0.used_local, fh.pct);
-    const t5 =T('5-hour limit — official usage') + ' ' + (fh.pct == null ? '?' : fmtPct(fh.pct)) + mtip(k5)
+    const e5 = unk5 ? null : ma ? (bm5 && burnEst(bm5, '5h', null, p5)) : burnEst(BURN, '5h', cu0.used_local, p5);
+    const t5 =T('5-hour limit — official usage') + ' ' + (p5 == null ? '?' : fmtPct(p5)) + mtip(k5)
       + (cu0.used_local != null ? '\n' + T('Tokens used') + ' ' + fmtTok(cu0.used_local) + ' — ' + burnUsedTip() : '')
       + (au5 != null ? '\n' + T('used ≈') + ' ' + fmtTok(au5) : '')
       + (e5 ? '\n' + T('left ≈') + ' ' + estLeftTxt(e5) + ' — ' + e5.tip : '')   // same pick as the bar text
@@ -299,7 +303,7 @@ function buildSbar(sv){
     // «left 100%» read as the main account's quota.
     out.push('<span title="' + esc(t5) + '">' + aiLogo('cc').replace(/ title="[^"]*"/, '')
       + (kx ? '<small class="sbkpi ' + esc(acctCls(kx)) + '">' + esc(kx) + '</small> ' : '') + '<b>5h</b> '
-      + use(fh.pct, cu0.used_local, '5h', au5)
+      + use(p5, cu0.used_local, '5h', au5, unk5)
       + (m != null ? ' <small class="sbd6' + (m < 30 ? ' sbwarn' : '') + '">· ' + esc(T('reset')) + ' ' + esc(LATER(HM(m))) + '</small>' : '') + '</span>');
     // Projected remaining at reset = 100 - burndown projection % (same «left» framing as the 5h segment); colour keyed on used.
     const bf = kx ? null : burnFor(), pj = bf && bf.proj;
@@ -327,16 +331,16 @@ function buildSbar(sv){
   }
   if(sd){
     const d = sd.resets_at ? new Date(sd.resets_at) : null;
-    const w7 = wkU == null && est0.wk_used != null ? burnWkEst(BURN) : null, e7m = bmA ? burnWkEst(bmA) : null;   // main: same pick as the bar
-    const t7 = T('7-day limit — official usage') + ' ' + (sd.pct == null ? '?' : fmtPct(sd.pct)) + mtip(k7)
+    const w7 = !unk7 && wkU == null && est0.wk_used != null ? burnWkEst(BURN) : null, e7m = !unk7 && bmA ? burnWkEst(bmA) : null;   // main: same pick as the bar
+    const t7 = T('7-day limit — official usage') + ' ' + (p7 == null ? '?' : fmtPct(p7)) + mtip(k7)
       + '\n' + T('Account limit window: from the reset · includes other devices and claude.ai (the Tokens tab «last 7 days» is this PC · calendar days)')
       + (wkU != null ? '\n' + T('Tokens used') + ' ' + fmtTok(wkU) + ' — ' + burnUsedTip() : '')
       + (au7 != null ? '\n' + T('used ≈') + ' ' + fmtTok(au7) : '')
       + (wkU == null && au7 == null && w7 ? '\n' + T('used ≈') + ' ' + fmtTok(w7.used) : '')   // bar's estimate case, so dropping .sbd8 loses nothing
-      + (est0.wk_left != null ? '\n' + T('left ≈') + ' ' + estLeftTxt({left: est0.wk_left}) + ' — ' + burnEstTip('7d', est0) : '')
+      + (!unk7 && est0.wk_left != null ? '\n' + T('left ≈') + ' ' + estLeftTxt({left: est0.wk_left}) + ' — ' + burnEstTip('7d', est0) : '')
       + (e7m ? '\n' + T('left ≈') + ' ' + estLeftTxt(e7m) + ' — ' + e7m.tip : '')
       + (d && !isNaN(d) ? '\n' + T('Resets', 'card') + ' ' + RST7(d).abs + ' · ' + RST7(d).rel : '');
-    out.push('<span title="' + esc(t7) + '"><b>7d</b> <small class=sbd6>' + esc(T('account')) + '</small> ' + use(sd.pct, wkU, '7d', au7)
+    out.push('<span title="' + esc(t7) + '"><b>7d</b> <small class=sbd6>' + esc(T('account')) + '</small> ' + use(p7, wkU, '7d', au7, unk7)
       + (d && !isNaN(d) ? ' <small class="sbd6' + (d - now < 6*3600e3 ? ' sbwarn' : '') + '">· ' + esc(T('reset')) + ' ' + esc(RST7(d).rel) + '</small>' : '') + '</span>');   // rel piece only: abs+rel pushed other segments out at 1100 (full text in the title)
   }
   // No 5h/7d at all: say why (lookup off · no login · API unreachable) instead of leaving the Claude group blank.

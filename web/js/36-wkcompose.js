@@ -74,7 +74,7 @@ async function wkcPost(to, body){
     if(ta.value.trim() === body) { ta.value = ''; ta.style.height = 'auto'; }
     wkcSentAt = Date.now();
     await poll();
-  }catch(e){ note(T('Could not send') + ': ' + TE(e.message)); }  // ⚠TE: server text may carry user data
+  }catch(e){ note(T('Could not send') + ': ' + (e instanceof TypeError ? fetchErrMsg(e) : TE(e.message))); }  // ⚠TE: server text may carry user data · a TypeError is the browser's untranslated network text
   finally{ wkcBusy = false; wkcAsk = null; const q = document.getElementById('wkcq'); q.hidden = true; q.innerHTML = ''; wkcPaint(); ta.focus(); }
 }
 function wkcSend(){
@@ -101,7 +101,8 @@ window.addEventListener('DOMContentLoaded', () => {
   if(!ta || !ISWP) return;
   document.getElementById('wkcsend').onclick = wkcSend;
   ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; });
-  ta.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); wkcSend(); } });
+  // ⚠Safari's IME commit Enter arrives with isComposing false but keyCode 229 — it only ends composition, never sends.
+  ta.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); wkcSend(); } });
   q.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-q]'); if(!b || !wkcAsk) return;
     if(b.dataset.q === 'ok'){ const a = wkcAsk; wkcPost(a.to, a.body); } else wkcCancel();

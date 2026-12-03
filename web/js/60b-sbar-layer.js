@@ -5,7 +5,8 @@
 function sblAccRows(q, list, main){
   if(!q) return [];
   const p = (list || []).find(a => a && a.primary), pl = String((p && p.label) || '');
-  const used = w => w && typeof w.pct === 'number' ? w.pct : null;
+  // ⚠No window and no usage is unknown (qWinUnknown, same rule as the modal), never «100% left».
+  const used = w => w && typeof w.pct === 'number' && !qWinUnknown(w) ? w.pct : null;
   const left = w => used(w) == null ? '—' : fmtPct(Math.max(0, 100 - w.pct));
   // resets_at arrives as an ISO string or epoch seconds.
   const rs = w => { const d = w && w.resets_at ? new Date(typeof w.resets_at === 'number' ? w.resets_at * 1000 : w.resets_at) : null; return d && !isNaN(d) ? CLK(d) : ''; };
@@ -31,7 +32,9 @@ function sblEst(r, k){
   const c = b.cur || {}, p = k === '5h' ? r.u5 : r.u7;
   if(p == null) return null;
   if(k === '5h') return burnEst(b, '5h', prim ? c.used_local : null, p);
-  return prim && c.wk_used_local != null ? burnEst(b, '7d', c.wk_used_local, p) : burnWkEst(b);
+  // 7d measured sum: top-level `wk.used_local` also covers a body without `cur` (same pick as the bar).
+  const wu = c.wk_used_local != null ? c.wk_used_local : (b.wk && b.wk.used_local != null ? b.wk.used_local : null);
+  return prim && wu != null ? burnEst(b, '7d', wu, p) : burnWkEst(b);
 }
 function sblEstHtml(r, k){
   const e = sblEst(r, k);

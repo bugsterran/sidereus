@@ -303,7 +303,8 @@ function plUseLine(p){ const u = String((p && p.use) || '').trim(); return u ? '
 // Head row items: in a .pltop (hd given, plMainBody) or as a standalone .plnames row (tests, callers without a head).
 function plHeadRow(hd, html){ if(hd){ hd.row = html; return ''; } return '<div class=plnames>' + html + '</div>'; }
 // Demo command for this install: a clone (dir = state codeDir) has no `sidereus` script on PATH, pip/pipx/uv installs do. Shared with the tour (98b).
-function demoCmd(dir){ return (dir ? 'python3 -m sidereus' : 'sidereus') + ' start --demo'; }
+// ⚠The clone shape needs the cd: `-m sidereus` only resolves from the code dir, so a bare copy fails in any other folder.
+function demoCmd(dir){ return (dir ? 'cd ' + shq(dir) + ' && python3 -m sidereus' : 'sidereus') + ' start --demo'; }
 function plBody(ov, hd){
   const d = PLS.data[PLS.proj];
   // First run (no project, no session): say how something appears here instead of a bare «Pick a project».

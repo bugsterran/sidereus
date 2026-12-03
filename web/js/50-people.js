@@ -79,7 +79,8 @@ function buildPeople(){
     const liveTip = unk ? T('This peer has no heartbeat (watcher process), so presence is unknown — only the moment an MCP tool is called gets recorded. It does not mean they are offline.')
                   : beatOnly ? T('The watcher heartbeat is running, but this id has had no real activity (MCP calls or messages) for over an hour — it does not mean the session is alive.') : '';
     // Count of my messages this person has not read — shows where to nudge
-    const owe = MSGS.filter(m => m.mine && m.audience.includes(p.id) && (CUR[p.id]||0) < m.t).length;
+    // ⚠IN, not MSGS: every other column is per place, so another room's backlog must not show here.
+    const owe = IN.filter(m => m.mine && m.audience.includes(p.id) && (CUR[p.id]||0) < m.t).length;
     // One list row (dot · name/state · metric columns); role, read time and rooms move to the tooltip.
     return '<div class=nxr title="' + esc([liveTip, p.role, p.read ? T('viewed') + ' ' + agoNs(p.read) : T('No read record'),
         p.rooms.length ? T('Rooms') + ' ' + p.rooms.join(', ') : T('No room')].filter(Boolean).join(' · ')) + '">'

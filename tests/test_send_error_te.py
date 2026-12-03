@@ -13,9 +13,9 @@ def _src(rel):
 
 class TestSendErrorTE(unittest.TestCase):
     def test_call_sites_use_te(self):
-        # 10-feed shows the server text as the shared dialog's body; 36-wkcompose as an inline note.
-        sites = (("web/js/10-feed.js", r"uiAlert\(\s*T\('Could not send'\)\s*,\s*\{\s*body:\s*TE\(e\.message\)\s*\}\s*\)"),
-                 ("web/js/36-wkcompose.js", r"T\('Could not send'\)\s*\+\s*': '\s*\+\s*TE\(e\.message\)"))
+        # 10-feed shows the server text as the shared dialog's body; 36-wkcompose as an inline note (network errors: fetchErrMsg).
+        sites = (("web/js/10-feed.js", r"uiAlert\(\s*T\('Could not send'\)\s*,\s*\{\s*body:\s*e instanceof TypeError \? fetchErrMsg\(e\) : TE\(e\.message\)\s*\}\s*\)"),
+                 ("web/js/36-wkcompose.js", r"T\('Could not send'\)\s*\+\s*': '\s*\+\s*\(e instanceof TypeError \? fetchErrMsg\(e\) : TE\(e\.message\)\)"))
         for rel, pat in sites:
             s = _src(rel)
             self.assertNotRegex(s, r"(?<![A-Za-z_])T\(\s*e\.message\s*\)", rel)

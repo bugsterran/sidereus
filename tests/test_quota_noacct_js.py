@@ -32,7 +32,7 @@ def _run(body, fns):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class QuotaNoAcct(unittest.TestCase):
-    FNS = ("fmtPct", "qErrText", "buildQuota", "acctList", "mainAcct", "mainAcctOk", "knQ", "qwhoApprox")
+    FNS = ("fmtPct", "qErrText", "buildQuota", "qWinUnknown", "acctList", "mainAcct", "mainAcctOk", "knQ", "qwhoApprox")
 
     def test_no_login_row_is_not_zero(self):
         h = _run("""

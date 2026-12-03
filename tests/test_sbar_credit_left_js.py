@@ -19,7 +19,7 @@ const UIS = {getItem: () => MAIN};
 const fmtTok = n => (n / 1e6).toFixed(1) + 'M';
 const gauge = p => '<g>', qcls = p => 'ok';
 """
-FNS = ("fmtPct", "fmtMoney", "ageU", "acctList", "mainAcct", "mainAcctOk", "sblAccRows", "estLeftTxt",
+FNS = ("fmtPct", "fmtMoney", "ageU", "acctList", "mainAcct", "mainAcctOk", "qWinUnknown", "sblAccRows", "estLeftTxt",
        "creditMoney", "creditExact", "creditPct", "creditRow", "creditInfo")
 
 

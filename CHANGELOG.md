@@ -24,6 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Settings › Preferences: after a Claude Code setting reads «Not applied» or «Could not re-read», typing in the field or applying the same value no longer leaves the row on «Checking…».
 - Settings › Preferences: every error and outcome note («Check the value», «Save failed», «Applied, but …», «Not applied», «Could not re-read», OTEL) switches language with the rest of the screen.
 - Session tools: a crowded Skills / Agents / Hooks graph now draws as a ring with no edge through a label at 1440 and 1100 wide too (it fell back to a grid with about 10 crossing edges); nodes are spaced by their own label width.
+- Structure › Security: a never-scanned project's window says «No scanner ran» instead of «No scanner findings», and a scan where no scanner ran reads «Security not checked» with no zero counts instead of «Top issues 0».
+- Status bar: a 5-hour or 7-day window with no reset time and no usage reads «left ?» in the bar, its tooltip and the quota layer, like the quota dialog (was «left 100%»); the 7-day used amount falls back to the measured weekly sum when the current-window body is missing.
+- Chat box, Attention reply and work-popup composer: the Enter that commits Korean/Japanese IME input in Safari no longer sends the message; a network failure in the chat box or composer shows the translated connection error instead of the browser's raw «Failed to fetch».
+- Participants: «Unread» counts only messages in the room or DM you are viewing, like the other columns.
+- Pipelines and the tour: the demo command for a cloned copy is `cd <dir> && python3 -m sidereus start --demo`, so it works when pasted in any folder.
 
 ## [0.25.0] - 2026-12-02
 

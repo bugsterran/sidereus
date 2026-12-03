@@ -10,7 +10,7 @@ from tests._load import js_fn
 from tests.test_saver_quota_js import i18n, jconst
 from tests._node import node_e
 
-FNS = ("fmtPct", "acctList", "mainAcct", "mainAcctOk", "knQ", "knQFor", "kpiAcct", "kpiQ",
+FNS = ("fmtPct", "acctList", "mainAcct", "mainAcctOk", "knQ", "qWinUnknown", "knQFor", "kpiAcct", "kpiQ",
        "sblAccRows", "sblHtml", "sbPctCls", "sblEst", "sblEstHtml")
 
 STUBS = """

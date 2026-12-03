@@ -198,8 +198,8 @@ function archChkScanAt(d){
 function archChkRanOk(d){ return archChkTools(archChkSec(d)).some(t => t.status === 'ok' && t.id !== 'syft'); }
 // Pure: never scanned = no scan time and no scanner result (older results may lack `at` but still carry tools).
 function archChkNever(d){ return !archChkScanAt(d) && !archChkRanOk(d); }
-// Pure: window headline and title. ⚠Never scanned reads «Never checked», not «Top issues 0» — unknown is not clean.
-function archChkHead(d, n){ return archChkNever(d) ? T('Never checked') : T('Top issues {n}').replace('{n}', n); }
+// Pure: window headline and title. ⚠Never scanned reads «Never checked», scanned with no scanner ok «Security not checked», never «Top issues 0» — unknown is not clean.
+function archChkHead(d, n){ return archChkNever(d) ? T('Never checked') : !archChkRanOk(d) ? T('Security not checked') : T('Top issues {n}').replace('{n}', n); }
 // Pure: «Last check MM-DD HH:MM · 3d ago» | «Never checked»; old = past 30 days (security-checks runs monthly). now = unix s, default the clock.
 function archChkLast(d, now){
   const at = archChkScanAt(d);
@@ -249,11 +249,11 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
   const nl = l => Math.max(0, sm[l[0]] - archChkTop(d).filter(x => (H[archChkRk(x)] || unl.indexOf(x) >= 0) && archChkLv(x.sev) === l && (!S.tool || String(x.tool || '') === S.tool)).length);
   // the severity filter drops the levels it hides, so «Critical only» reads «critical N» alone
   const cnt = (sf === 'critical' ? ['critical'] : sf === 'high' ? ['critical', 'high'] : ['critical', 'high', 'medium', 'low']).map(l => archChkLvLbl(l) + ' ' + nl(l)).join(' · ');
-  const nr = !!sec && !!archChkScanAt(d) && !archChkTools(sec).some(t => t.status === 'ok' && t.id !== 'syft');   // same «not checked» rule as archChkTopBtn
+  const nr = !archChkRanOk(d);   // same «not checked» rule as archChkTopBtn: never scanned is unknown too, not «No scanner findings»
   const tids = archChkTools(sec).map(t => String(t.id)).concat(archChkTop(d).map(x => String(x.tool || ''))).filter((t, i, a) => t && a.indexOf(t) === i);
   const why = !cands.length ? T('No live session') : !n ? T('Select at least one issue') : '';
   const nv = archChkNever(d);   // never scanned: no zero counts and no second «Never checked» next to the headline
-  let h = '<div class=ckwh><b>' + esc(archChkHead(d, top.length)) + '</b>' + (nv ? '' : '<span>' + esc(cnt)
+  let h = '<div class=ckwh><b>' + esc(archChkHead(d, top.length)) + '</b>' + (nr ? '' : '<span>' + esc(cnt)   // no scanner ok: zero counts would read clean
     + (flt ? ' · ' + esc(T('shown {n} of {m}').replace('{n}', top.length).replace('{m}', all.length)) : '')
     + '</span>') + (typeof archChkOsvHint === 'function' ? archChkOsvHint(sec) : '') + (nv ? '' : archChkLastHtml(d)) + '<span class=ckwp title="' + esc(p) + '">' + esc(archBase(p) + (cm ? ' · ' + cm : '')) + '</span>'
     + '<label class=ckwa><input type=checkbox data-ckall' + (top.length && top.every(x => S.sel && S.sel[archChkKey(x)]) ? ' checked' : '') + '>' + esc(T('Select all')) + '</label>'

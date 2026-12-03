@@ -109,10 +109,11 @@ function burnHead(b, nowS){
     body += '<span class=bhead><b class=blab>5h</b> ' + left(c.now_pct) + used(c.used_local) + lt('5h', c.used_local, c.now_pct) + (tail ? ' · ' + esc(tail) : '') + asof + '</span>';
   }
   // Top-level `wk` = the official 7d snapshot (server `_qb_add_wk`); omitted when missing — never a guessed 0.
-  const we = burnWkEst(b);
+  // 7d measured sum: top-level `wk.used_local` also covers a body without `cur` (same pick as the bar).
+  const we = burnWkEst(b), wu = c && c.wk_used_local != null ? c.wk_used_local : (w && w.used_local != null ? w.used_local : null);
   if(w && w.now_pct != null && w.left > 0)
     body += '<span class="bhead bheadwk"><b class=blab>7d</b> ' + left(w.now_pct)
-          + (c && c.wk_used_local != null ? used(c.wk_used_local) + lt('7d', c.wk_used_local, w.now_pct)
+          + (wu != null ? used(wu) + lt('7d', wu, w.now_pct)
              : we ? ' · <span title="' + esc(we.tip) + '">' + esc(burnWkTxt(b)) + '</span>' : '')
           + ' · ' + esc(T('resets') + ' ' + LATER(bnDur(w.left))) + '</span>';
   return body;

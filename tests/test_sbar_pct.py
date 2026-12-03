@@ -24,7 +24,7 @@ let SV = null, SVSW = null, SBAR_SV = null, SDRW_OPEN = false, EXTU = null, SB_J
 let ACCTS = [], BURNM = null, BURNM_DIR = '';
 const UIS = {getItem: () => null};
 """
-STUBS += "\n".join(js_fn(f) for f in ("acctList", "mainAcct", "mainAcctOk", "knQ", "sbPctCls", "sbPrimNote", "burnMainDir", "burnFor")) + "\n"   # buildSbar reads the cards' window (knQ)
+STUBS += "\n".join(js_fn(f) for f in ("acctList", "mainAcct", "mainAcctOk", "knQ", "qWinUnknown", "sbPctCls", "sbPrimNote", "burnMainDir", "burnFor")) + "\n"   # buildSbar reads the cards' window (knQ)
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

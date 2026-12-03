@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**Safari's IME commit Enter is not a send** (`10-feed.js` chat box · `17-attention.js` reply · `36-wkcompose.js`).
+  - Cause: Safari fires the Enter that ends Korean/Japanese composition with `isComposing` false but `keyCode` 229, so an `!e.isComposing` guard alone sent a half-typed message.
+  - ⇒ Every Enter-to-send handler also checks `e.keyCode !== 229` (`tests/test_ime_enter_send_js.py`).
+  - ⚠Do not drop the `keyCode` check as "deprecated" — it is the only signal Safari gives; a new Enter-to-send box needs both guards.
 - ⚠**Shared confirm (`08c-confirm.js`) listens on window capture, not on the dialog.** Document capture handlers (08-ui-kit popover outside-click/Esc, 41 drawer pointerdown, 42 hover Esc, 48e Esc) run before any listener on the dialog and would close panels behind it.
   - ⇒ `ucfKey`/`ucfPtr` stop propagation at window capture while open; Esc also `stopImmediatePropagation` + `preventDefault`.
   - ⚠`cfgBind` repaints `#cfgbox` while it is open and detaches the opener ⇒ `ucfDone` re-finds it by the `cfgFocusSel` selectors taken at open; close first (a modal makes the page inert, focus there is a no-op), resolve last.
