@@ -240,6 +240,13 @@ function attnDone(id, key){
   const a = attnAckParse(key); if(!id || !key || !a) return false;
   attnAckSave(id, a); return true;
 }
+// Click on a row showing «Done» hides that turn end under its own slot (id|done), so it never collides with the badge ack.
+// ⚠Only done: bgdone/gone and other below-threshold rows still ack nothing on click.
+function attnDoneAck(r){
+  const g = r && (r.sigs || []).find(s => s.k === 'done');
+  if(!g) return false;
+  attnAckSave(attnRowId(r) + '|done', { s: 'done', t: g.since || 0 }); return true;
+}
 // Card read keys behind a row's «agent completions unread» signal (server attention.py, at|kind|project).
 function attnSeenKeys(r){ return [].concat(...((r && r.sigs) || []).filter(g => g.k === 'bgdone' && Array.isArray(g.keys)).map(g => g.keys)).filter(k => typeof k === 'string' && k); }
 // «Seen» / opening the session: mark those cards read on the server (same store as the bell) and drop the signal locally until the next poll.
@@ -260,7 +267,10 @@ function attnRows(){
   const out = [], low = []; let snoozed = 0, quiet = 0;
   for(const r of rows){
     const id = attnRowId(r);
-    const vis = (r.sigs || []).filter(s => attnPolOf(s.k) !== 'hide');
+    // ⚠The done slot lives while the row does; a new turn end (since moved past the tolerance) drops it and shows done again.
+    const dk = id + '|done', dg = (r.sigs || []).find(s => s.k === 'done'), dAck = !!(dg && ack[dk] && attnAckHit(ack[dk], { s: 'done', t: dg.since || 0 }));
+    if(ack[dk] && (!dg || dAck)) ackKeep[dk] = ack[dk];
+    const vis = (r.sigs || []).filter(s => attnPolOf(s.k) !== 'hide' && !(dAck && s.k === 'done'));
     for(const s of r.sigs || []) live.add(id + '|' + s.k);
     if(!vis.length) continue;
     // Snooze value: number (until) | 'clear' | {u: until|'clear', t: since}. ⚠A newer ask/blocked since = a new question, so it wakes.
@@ -282,7 +292,7 @@ function attnRows(){
     const resp = vis.some(s => ALARM_TERM_KINDS.has(s.k) && attnPolOf(s.k) === 'badge');   // ⚠a policy-demoted ask is not a response
     const mk = key => ({ r, id, vis, top, key, score: (top.pts || 0) + 5 * (vis.length - 1), since: top.since || r.since || 0,
                why: attnWhy(top) + (vis.length > 1 ? ' ' + T('+{n} more', 'tail').replace('{n}', vis.length - 1) : ''), badge, resp });
-    // ⚠Below-threshold rows get key '' so a click never acks them: «N low-priority» must not shrink on click.
+    // ⚠Below-threshold rows get key '' so a click never acks them; only a 'done' signal is hidden by its own id|done slot (attnDoneAck).
     if(!badge){ quiet++; low.push(mk('')); continue; }   // list-only: counted, rendered only when expanded
     // ⚠List-only kinds (done/bgdone/gone) come and go between polls; keying on them re-shows an acked row.
     const kv = vis.filter(s => attnPolOf(s.k) !== 'list');
@@ -323,7 +333,8 @@ function attnRowHTML(x){
   const ac = ss ? acctRowCls(ss) : '', at = ss ? acctTip(ss) : '';   // account band only when the session is known
   const tone = attnTone(x.score);
   const tip = x.vis.map(g => attnLbl(g.k) + ' — ' + attnWhy(g) + (g.since ? ' · ' + agoAt(g.since) : '') + '\n   ' + attnLife(g)).join('\n')
-    + '\n\n' + (attnTermSid(r) ? T('Click to open its terminal') : T(x.key ? 'Click to jump to that session card; the row hides until its signal changes' : 'Click to jump to that session card; low-priority rows stay listed'))
+    + '\n\n' + (attnTermSid(r) ? T('Click to open its terminal') : T(x.key ? 'Click to jump to that session card; the row hides until its signal changes'
+                                                                : x.vis.some(g => g.k === 'done') ? 'Click to jump to that session card; Done hides until the next turn ends' : 'Click to jump to that session card; low-priority rows stay listed'))
     + (at ? '\n' + at : '');
   const hasDiff = x.vis.some(g => g.k === 'wreck' || g.k === 'fail') || /~/.test(s.git || '');
   const isExt = !!extTid(s), to = attnRpTo(ss);
@@ -457,9 +468,10 @@ function attnTitle(){ if(!ISPOP && !ISWP && !ISBP) document.title = titleOf(attn
     if(!act && e.target.closest('.atcp, .atrp')) return;   // clicks in the manual-copy box or reply box never jump/dismiss
     // acknowledge: fade out (150ms), then hide until the signal set / top since changes
     const dismiss = () => {
+      const dn = !row.classList.contains('gone') && attnDoneAck(rowOf());   // ⚠before the key check: a low row has key ''
       const key = row.getAttribute('data-akey');
-      if(!key || row.classList.contains('gone')) return;
-      if(!attnDone(id, key)) return;
+      if(!key || row.classList.contains('gone')){ if(dn) redraw(); return; }
+      if(!attnDone(id, key)){ if(dn) redraw(); return; }
       if(attnRp.id === id) attnRpClose();
       if(attnAsk.id === id) attnAsk = {id: '', to: '', body: '', busy: false};
       // ⚠A pid-less external pending row is never pruned by age, so the ack also drops it from the server store.
@@ -514,4 +526,11 @@ function attnTitle(){ if(!ISPOP && !ISWP && !ISBP) document.title = titleOf(attn
   });
   el.addEventListener('input', e => { if(e.target.matches && e.target.matches('.atrpi')) attnRp.draft = e.target.value; });
   el.addEventListener('keydown', e => attnRpKey(e, el));
+  // ⚠88d-term.js stops terminal-button clicks in a document capture listener, so el.onclick never sees them; this one runs first.
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('#attn [data-term]'), row = b && b.closest('.atr');
+    if(!row || row.classList.contains('gone')) return;
+    const id = row.getAttribute('data-aid'), r = ((ATTN && ATTN.rows) || []).find(x => attnRowId(x) === id);
+    if(attnDoneAck(r)) setTimeout(() => { attnHtml = ''; buildAttn(); buildTodo(); attnTitle(); }, 0);   // after termGo has used the button
+  }, true);
 })();

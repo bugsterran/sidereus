@@ -38,7 +38,8 @@ _TF_TOOL = (("Exit code", "Bash"), ("Blocked: sleep", "Bash"), ("File does not e
             ("File content (", "Read"), ("EISDIR", "Read"), ("String to replace", "Edit"),
             ("Found N matches", "Edit"), ("File has not been read", "Edit"), ("### Error", "MCP"))
 _TF_NAME = re.compile(r"^(?:InputValidationError: )?([\w.-]{2,60}) (?:was called|failed due)")
-ATT_DONE_S = (15, 7200)     # done & waiting: state "wait" already needs a turn-end marker; the floor only debounces a quick reply-then-type
+ATT_DONE_S = (15, 1800)     # done & waiting: state "wait" already needs a turn-end marker; the floor only debounces a quick reply-then-type
+                            # ⚠30 min cap: an untouched finished session is not news after that (a click also hides it, 17-attention.js)
 # Failure card kinds -> English title (page label source); an unknown f-kind folds into "fail".
 # ⚠Tie-break ranks that keep the pre-`v` picks: cards with the same `at` sorted by their former (Korean) title codepoints,
 #   and an unknown tool (None) outranks every named tool on an equal count, as its former fallback word sorted above ASCII names.

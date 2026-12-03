@@ -224,3 +224,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Wreckage with no sid, or whose owner is not a listed row, stays cwd-wide — dropping it would hide leftovers whose owner is gone.
 - ⚠The `fwreck` card carries the same owner `sid` and `_card_sigs` routes it to that row (fallback `own(cw)`); routed by cwd alone it split from the `wreck` signal and the newest row's activity cleared the owner's card. `test_fwreck_card_goes_to_owner_session`.
 - ⚠Every failure card (`fcut`·`fcheck`·`flimit` too) is routed by its `sid` the same way: by cwd they landed on the newest row with `same` False, so the owner's resume never cleared them and they waited out `ATT_FAIL_CARD_S`. A card with no sid keeps `own(cw)`. `test_other_fail_cards_go_to_owner_session`.
+
+## «Done · waiting for input» lingered and could not be dismissed (`ATT_DONE_S`, `17-attention.js` `attnDoneAck`)
+
+- Cause: done is list-only, so its row got ack key '' (a click never acks below-threshold rows) and stayed for the whole `ATT_DONE_S` window (2 h).
+- ⇒ The cap is 30 min (floor 15 s kept). A click on a row that shows done (row body, «Work log», diff, the terminal button) saves `id|done` -> `{s:'done', t: since}`; `attnRows` drops done from `vis` while that slot hits within `ATTN_ACK_TOL`, and keeps the slot while the row exists. A new turn end (new since) shows it again. `tests/test_attn_done_ack_js.py`.
+- ⚠Own slot, never the row's badge ack: an ask/blocked row's key and click rules stay as they were; the done slot only removes the done signal.
+- ⚠Only done: bgdone/gone and other below-threshold rows still ack nothing on click.
+- ⚠`88d-term.js` stops terminal-button clicks in a document capture listener, so `#attn` onclick never sees them; `17-attention.js` registers its own capture listener first (load order) to ack done there.

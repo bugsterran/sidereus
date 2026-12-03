@@ -74,7 +74,7 @@ class TestPoints(Base):
     def test_thresholds(self):
         self.assertEqual((att.ATT_FAIL_CARD_S, att.ATT_STALL_S, att.ATT_LOOP_N, att.ATT_TOOLFAIL_N,
                           att.ATT_TOOLFAIL_S, att.ATT_TOOLFAIL_RECENT_S, att.ATT_DONE_S),
-                         (1800, 1800, 8, 4, 600, 180, (15, 7200)))
+                         (1800, 1800, 8, 4, 600, 180, (15, 1800)))
 
     def test_ranking_across_sessions(self):
         rows = [
@@ -133,8 +133,9 @@ class TestDone(Base):
         self.assertEqual(self.kinds(sess("a", state="wait", age=14)), [])
         self.assertEqual(self.kinds(sess("a", state="wait", age=15)), ["done"])
         self.assertEqual(self.kinds(sess("a", state="wait", age=20)), ["done"])
-        self.assertEqual(self.kinds(sess("a", state="wait", age=7200)), ["done"])
-        self.assertEqual(self.kinds(sess("a", state="wait", age=7201)), [])
+        self.assertEqual(self.kinds(sess("a", state="wait", age=1799)), ["done"])
+        self.assertEqual(self.kinds(sess("a", state="wait", age=1800)), ["done"])
+        self.assertEqual(self.kinds(sess("a", state="wait", age=1801)), [])
 
     def test_not_while_working(self):
         for st in ("think", "tool"):

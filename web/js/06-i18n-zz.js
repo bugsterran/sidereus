@@ -27,6 +27,7 @@ Object.assign(I18N.ko, {
   'Copied the resume command — paste it in a terminal': 'resume 명령을 복사했습니다 — 터미널에 붙여 넣으세요',
   'Click to jump to that session card; the row hides until its signal changes': '누르면 사이드바의 그 세션 카드로 가고, 이 줄은 신호가 바뀔 때까지 사라집니다',
   'Click to jump to that session card; low-priority rows stay listed': '누르면 사이드바의 그 세션 카드로 갑니다 — 기준 아래 줄은 눌러도 남습니다',
+  'Click to jump to that session card; Done hides until the next turn ends': '누르면 사이드바의 그 세션 카드로 가고, 작업 끝 표시는 다음 턴이 끝날 때까지 사라집니다',
   'Wakes automatically when a higher signal appears': '더 높은 신호가 새로 뜨면 자동으로 깨어납니다',
   'Copied ✓': '복사됨 ✓',
   'Copy failed — select and copy': '복사 실패 — 선택해서 복사',

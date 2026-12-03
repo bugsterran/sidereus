@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Attention: «Done · waiting for input» now shows for 30 minutes after a turn ends (was 2 hours), and clicking its row, its terminal button, «Work log» or diff hides that one episode; the session's next turn end shows it again. Rows that need an answer are unchanged.
+
 ### Fixed
 
 - Pipelines: the template gallery no longer stays above the canvas after you open it in Edit and close Edit, or after a pipeline is created from it.
