@@ -33,6 +33,8 @@ function mpOrderAct(cur, all, lock, k, op){
 const mpStock = (p, all) => !p.hide.length && p.order.join() === all.join();
 // Server prefs (GET /api/prefs) — loaded when the pane opens, refreshed at most every 15s.
 let MPSRV = null, MPSRV_AT = 0, MPSRV_LD = false, MPERR = {}, MPDONE = {};
+// MPERR value: text, or a thunk translated at paint so a note set before a language switch follows it.
+const mpErrTxt = v => typeof v === 'function' ? v() : v;
 const MP_SRV_LAB = {
   saver_hook_dir: ['Saver hook folder', 'Folder where saver.py reads its switch and goal files.'],
   compact_history: ['Auto-compact history', '[["YYYY-MM-DD", tokens or null], ...] in ascending date order. Empty = only the current compact threshold.'],
@@ -98,6 +100,17 @@ const MP_SRV_ERR = [[/^port must be/, 'whole number only', '1024~65535 '],[/must
 // Takes the reply object ({err, vars}) so TE can fill {e}-style slots; a bare string still works.
 function mpSrvErr(r){ const e = String((r && typeof r === 'object' ? (r.err || r.error || r.why) : r) || '?'); const m = MP_SRV_ERR.find(x => x[0].test(e)); return T('Save failed') + ': ' + (m ? (m[2] || '') + T(m[1]) : (TE(r && typeof r === 'object' ? r : e) || e)); }
 const mpBad = msg => T('Check the value') + ': ' + msg;
+// MPERR thunk for a refused value: chk() re-runs the pure check, so its message is built in the paint-time language.
+const mpBadF = chk => () => mpBad(chk()[1]);
+// Window text check shared by the single field and «Per account» rows; refused, not clamped (see MP_RULE).
+const mpWinChk = t => { const n = Number(t); return t === '' || !isFinite(n) ? [false, T('Enter a number')] : mpCheck('cc_compact_window', n); };
+// «Applied, but …» note (hist_err / skipped or failed files) as an MPERR thunk, or null; labels are user data, kept outside T().
+function mpAppliedF(he, miss){
+  if(!he && !miss.length) return null;
+  return () => [he ? T('Applied, but the auto-compact history was not updated') + ': ' + TE(he) : '',
+    miss.length ? T('Applied, but not to') + ': ' + miss.map(f => String(f.label || f.path || '?') + ' (' + (f.err ? TE(f) : TE(String(f.status))) + ')').join(', ') : '']
+    .filter(Boolean).join(' · ');
+}
 // Typing in a field drops its stale error note in place (a repaint would steal focus).
 if(document.addEventListener) document.addEventListener('input', e => {   // guard: node tests load this file with a bare document stub
   const el = e.target, k = el && el.dataset && (el.dataset.mpin || el.dataset.mpcin);
@@ -124,9 +137,9 @@ async function mpSrvSetRun(key, reset){
   let body = {key: key, reset: true}, after = mpShow(it.default);
   delete MPERR[key];
   if(!reset){
-    const el = document.querySelector('#cfgbox [data-mpin="' + key + '"]'), raw = el ? el.value : '', p = mpParse(raw, it.default);
-    const c = p[0] ? mpCheck(key, p[1]) : p;   // before the confirm: the preview must be the stored value
-    if(!c[0]){ MPERR[key] = mpBad(c[1]); MPDRAFT[key] = raw; paintCfg(); return; }
+    const el = document.querySelector('#cfgbox [data-mpin="' + key + '"]'), raw = el ? el.value : '';
+    const chk = () => { const p = mpParse(raw, it.default); return p[0] ? mpCheck(key, p[1]) : p; }, c = chk();   // before the confirm: the preview must be the stored value
+    if(!c[0]){ MPERR[key] = mpBadF(chk); MPDRAFT[key] = raw; paintCfg(); return; }
     body = {key: key, value: c[1]}; after = mpShow(c[1]);
   }
   if(after === mpShow(it.value)){ delete MPDRAFT[key]; paintCfg(); return; }
@@ -144,8 +157,8 @@ async function mpSrvSetRun(key, reset){
   try{ r = await postJSON('/api/prefs/set', body); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
   if(!reset && !(r && r.ok)){ const el = document.querySelector('#cfgbox [data-mpin="' + key + '"]'); if(el) MPDRAFT[key] = el.value; }   // refused by the server: keep the text too
   if(r && r.ok){ delete MPERR[key]; delete MPDRAFT[key]; MPDONE[key] = 1; it.value = r.value; it.src = reset ? 'default' : 'file';
-    if(r.otel && !r.otel.ok) MPERR[key] = 'OTEL: ' + (TE(r.otel) || '?'); else if(r.otel && r.otel.value) MPSRV.otel.value = r.otel.value; }
-  else MPERR[key] = mpSrvErr(r);
+    if(r.otel && !r.otel.ok) MPERR[key] = () => 'OTEL: ' + (TE(r.otel) || '?'); else if(r.otel && r.otel.value) MPSRV.otel.value = r.otel.value; }
+  else MPERR[key] = () => mpSrvErr(r);
   paintCfg();
 }
 // Claude Code keys (sidereus/cc_settings.py). ⚠Only these two keys of ~/.claude/settings.json are ever written.
@@ -166,7 +179,7 @@ function mpCcPaint(){
 function mpCcPane(){
   const K = MPSRV.keys, a = K.cc_auto_compact, w = K.cc_compact_window;
   if(!a || !w) return '';
-  const note = k => MPERR[k] ? '<span class="mpnote err">' + esc(MPERR[k]) + '</span>'
+  const note = k => MPERR[k] ? '<span class="mpnote err">' + esc(mpErrTxt(MPERR[k])) + '</span>'
     : MPDONE[k] ? '<span class=mpnote>' + esc(T(MPDONE[k] === 2 ? 'Checking…' : 'Applies from new sessions')) + '</span>' : '';
   let h = '<div class=cfgpd>' + esc(T('Claude Code settings')) + ': <code>' + esc(MPSRV.cc_path || a.path || '') + '</code> · ' + esc(T('Applies from new sessions'))
     + ' · ' + esc(T('A running Claude Code may rewrite this file, so it is re-read after 3 seconds to check.')) + '</div>';
@@ -219,7 +232,7 @@ function mpAcctPane(){
     const ctl = cfgSeg(T('Auto-compact'), cfgOpt('mpacc', i + ':on', T('On', 'state'), d.auto === true) + cfgOpt('mpacc', i + ':off', T('Off', 'state'), d.auto === false))
       + '<input class=svin data-mpacct=' + i + ' type=number min=50000 max=1000000 step=10000 style="width:96px" value="' + esc(x.err ? '' : d.win)
       + '" aria-label="' + esc(T('Compact threshold (tokens)')) + '">'
-      + (MPERR[k] ? '<span class="mpnote err">' + esc(MPERR[k]) + '</span>' : '');
+      + (MPERR[k] ? '<span class="mpnote err">' + esc(mpErrTxt(MPERR[k])) + '</span>' : '');
     return cfgSet(String(x.label || x.path || '?'), String(x.path || '') + (x.err ? ' · ' + T('skipped') + ': ' + TE(x) : ''), ctl, false, x.err ? TE(x) : '');
   }).join('');
 }
@@ -241,8 +254,8 @@ async function mpAcctApplyRun(){
     MPACD[x.path] = {auto: d.auto, win: t};
     let w = null;
     if(t !== '' || x.window != null){   // unset stays unset; clearing a set value is refused like the single field
-      const n = Number(t), c = t === '' || !isFinite(n) ? [false, T('Enter a number')] : mpCheck('cc_compact_window', n);
-      if(!c[0]){ MPERR['cc_acct' + i] = mpBad(c[1]); bad = true; return; }
+      const c = mpWinChk(t);
+      if(!c[0]){ MPERR['cc_acct' + i] = mpBadF(() => mpWinChk(t)); bad = true; return; }
       w = c[1];
     }
     // ⚠auto only when it differs: the server appends autoCompactEnabled to a file that lacked it otherwise.
@@ -252,7 +265,7 @@ async function mpAcctApplyRun(){
   const post = async dry => { try{ return await postJSON('/api/prefs/set', {key: 'cc_accounts', dry: dry, accts: accts}); }
     catch(e){ return e.body || {ok: false, err: String((e && e.message) || e)}; } };
   const r0 = await post(true);
-  if(!(r0 && r0.ok)){ MPERR.cc_accounts = mpSrvErr(r0); paintCfg(); return; }
+  if(!(r0 && r0.ok)){ MPERR.cc_accounts = () => mpSrvErr(r0); paintCfg(); return; }
   const files = Array.isArray(r0.files) ? r0.files : [], nm = f => String(f.label || '') + ' ' + String(f.path || '');
   const ch = files.filter(f => f && f.status === 'change'), sk = files.filter(f => f && f.status === 'skipped');
   const skTxt = sk.map(f => nm(f) + '\n' + T('skipped') + ': ' + (f.err ? TE(f) : '?'));
@@ -260,14 +273,10 @@ async function mpAcctApplyRun(){
   const msg = ch.map(f => nm(f) + '\n' + mpAcctFmt(f.before) + ' → ' + mpAcctFmt(f.after)).concat(skTxt).join('\n\n');
   if(!await uiConfirm(T('Change this Claude Code setting? It applies from new sessions.'), {body: msg, ok: T('Change')})){ paintCfg(); return; }
   const r = await post(false);
-  if(!(r && r.ok)){ MPERR.cc_accounts = mpSrvErr(r); paintCfg(); return; }
+  if(!(r && r.ok)){ MPERR.cc_accounts = () => mpSrvErr(r); paintCfg(); return; }
   const out = Array.isArray(r.files) ? r.files : [], wr = out.filter(f => f && f.status === 'written');
-  const miss = out.filter(f => f && (f.status === 'skipped' || f.status === 'failed'));
-  if(r.hist_err) MPERR.cc_accounts = T('Applied, but the auto-compact history was not updated') + ': ' + TE(r.hist_err);
-  if(miss.length){
-    const m = T('Applied, but not to') + ': ' + miss.map(f => String(f.label || f.path || '?') + ' (' + (f.err ? TE(f) : TE(String(f.status))) + ')').join(', ');
-    MPERR.cc_accounts = MPERR.cc_accounts ? MPERR.cc_accounts + ' · ' + m : m;
-  }
+  const ap = mpAppliedF(r.hist_err, out.filter(f => f && (f.status === 'skipped' || f.status === 'failed')));
+  if(ap) MPERR.cc_accounts = ap;
   MPDONE.cc_accounts = 2; MPACD = {};
   mpAcctLocal(MPSRV, wr);
   paintCfg();
@@ -275,12 +284,14 @@ async function mpAcctApplyRun(){
   setTimeout(async () => {
     let g = null;
     try{ g = await getJSON('/api/prefs'); }catch(e){ g = null; }
-    if(!(g && g.ok && g.keys)) MPERR.cc_accounts = T('Could not re-read');
+    // ⚠A note set here clears MPDONE: left at 2, deleting the note fell back to «Checking…» for good.
+    if(!(g && g.ok && g.keys)){ MPERR.cc_accounts = () => T('Could not re-read'); delete MPDONE.cc_accounts; }
     else {
       MPSRV = g; MPSRV_AT = Date.now();
       const now = {}; mpAcctRows().forEach(x => { now[x.path] = x; });
       const back = wr.filter(f => { const x = now[f.path]; return !x || x.auto !== (f.after || {}).auto || x.window !== (f.after || {}).window; });
-      if(back.length) MPERR.cc_accounts = T('Not applied') + ' — ' + T('a running Claude Code wrote the file back') + ' (' + back.map(nm).join(', ') + ')';
+      const names = back.map(nm).join(', ');   // user data: joined outside T()
+      if(back.length){ MPERR.cc_accounts = () => T('Not applied') + ' — ' + T('a running Claude Code wrote the file back') + ' (' + names + ')'; delete MPDONE.cc_accounts; }
       else MPDONE.cc_accounts = 1;
     }
     mpCcPaint();
@@ -301,10 +312,10 @@ async function mpCcSetRun(key, val){
   delete MPERR[key];
   let raw = null;
   if(key === 'cc_compact_window'){
-    const el = document.querySelector('#cfgbox [data-mpcin="' + key + '"]'), t = el ? String(el.value).trim() : '', n = Number(t);
+    const el = document.querySelector('#cfgbox [data-mpcin="' + key + '"]'), t = el ? String(el.value).trim() : '';
     raw = el ? el.value : '';
-    const c = t === '' || !isFinite(n) ? [false, T('Enter a number')] : mpCheck(key, n);   // refused, not clamped (see MP_RULE)
-    if(!c[0]){ MPERR[key] = mpBad(c[1]); MPDRAFT[key] = raw; paintCfg(); return; }
+    const c = mpWinChk(t);
+    if(!c[0]){ MPERR[key] = mpBadF(() => mpWinChk(t)); MPDRAFT[key] = raw; paintCfg(); return; }
     val = c[1];
   }
   if(val === it.value){ delete MPDRAFT[key]; paintCfg(); return; }
@@ -321,25 +332,23 @@ async function mpCcSetRun(key, val){
     delete MPDRAFT[key]; paintCfg(); return; }
   let r = null;
   try{ r = await postJSON('/api/prefs/set', {key: key, value: val}); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
-  if(!(r && r.ok)){ MPERR[key] = mpSrvErr(r); if(raw != null) MPDRAFT[key] = raw; paintCfg(); return; }
+  if(!(r && r.ok)){ MPERR[key] = () => mpSrvErr(r); if(raw != null) MPDRAFT[key] = raw; paintCfg(); return; }
   delete MPERR[key]; delete MPDRAFT[key]; MPDONE[key] = 2; it.value = r.value;
   // ⚠Mirror written extras too: a stale cc_accts made mpAcctOn flip to «Per account» until the 3 s re-read.
   const ck = key === 'cc_auto_compact' ? 'auto' : 'window', ex = Array.isArray(MPSRV.cc_accts) ? MPSRV.cc_accts : [];
   (Array.isArray(r.files) ? r.files : []).forEach(f => { if(f && f.status === 'written') ex.forEach(x => { if(x.path === f.path) x[ck] = r.value; }); });
-  if(r.hist_err) MPERR[key] = T('Applied, but the auto-compact history was not updated') + ': ' + TE(r.hist_err);
-  const miss = (Array.isArray(r.files) ? r.files : []).filter(f => f && (f.status === 'skipped' || f.status === 'failed'));
-  if(miss.length){
-    const m = T('Applied, but not to') + ': ' + miss.map(f => String(f.label || f.path || '?') + ' (' + (f.err ? TE(f) : TE(String(f.status))) + ')').join(', ');
-    MPERR[key] = MPERR[key] ? MPERR[key] + ' · ' + m : m;
-  }
+  const ap = mpAppliedF(r.hist_err, (Array.isArray(r.files) ? r.files : []).filter(f => f && (f.status === 'skipped' || f.status === 'failed')));
+  if(ap) MPERR[key] = ap;
   paintCfg();
   // ⚠A running Claude Code may write settings.json back — re-read after 3 s and flag a revert.
   setTimeout(async () => {
     let g = null;
     try{ g = await getJSON('/api/prefs'); }catch(e){ g = null; }
     const now = g && g.ok && g.keys && g.keys[key];
-    if(!now) MPERR[key] = T('Could not re-read');
-    else if(now.value !== r.value) MPERR[key] = T('Not applied') + ' — ' + T('a running Claude Code wrote the file back') + ' (' + show(now.value) + ')';
+    // ⚠A note set here clears MPDONE: left at 2, typing or an unchanged Apply deleted the note and the row read «Checking…» for good.
+    const v = now && now.value;
+    if(!now){ MPERR[key] = () => T('Could not re-read'); delete MPDONE[key]; }
+    else if(v !== r.value){ MPERR[key] = () => T('Not applied') + ' — ' + T('a running Claude Code wrote the file back') + ' (' + show(v) + ')'; delete MPDONE[key]; }
     else MPDONE[key] = 1;
     if(g && g.ok && g.keys){ MPSRV = g; MPSRV_AT = Date.now(); }
     mpCcPaint();
@@ -383,7 +392,7 @@ function cfgPaneMe(){
           + opt('mpt', 'reset', T('default'), false), true)
     + mpMainAcctRow()
     + set(T('Reset display settings'), T('Returns display settings (sizes, filters, selected tabs and so on) to their initial state. Note drafts and notification permission stay.'),
-          opt('mpr', 'go', T('Reset'), false) + (MPERR.uireset ? '<span class="mpnote err">' + esc(MPERR.uireset) + '</span>' : ''))
+          opt('mpr', 'go', T('Reset'), false) + (MPERR.uireset ? '<span class="mpnote err">' + esc(mpErrTxt(MPERR.uireset)) + '</span>' : ''))
     + H(T('Server') + ' · ' + T('Applies after restart'));
   mpSrvLoad(false);
   if(!MPSRV) return h + '<div class=cfgpd>' + esc(T('Loading…')) + '</div>';
@@ -396,7 +405,7 @@ function cfgPaneMe(){
     const src = '<span class="mpsrc s-' + esc(it.src || 'default') + '">' + esc(env ? 'env' : T(it.src === 'file' ? 'File' : 'default')) + '</span>';
     // ⚠port: the viewer is not restarted here; the new address only answers after a restart, in a new tab.
     const done = k === 'port' ? T('Applies after a restart — open a new tab at the new address') + ': http://127.0.0.1:' + mpShow(it.value) + '/' : T('Applies after restart');
-    const note = (MPERR[k] ? '<span class="mpnote err">' + esc(MPERR[k]) + '</span>' : MPDONE[k] ? '<span class=mpnote>' + esc(done) + '</span>' : '');
+    const note = (MPERR[k] ? '<span class="mpnote err">' + esc(mpErrTxt(MPERR[k])) + '</span>' : MPDONE[k] ? '<span class=mpnote>' + esc(done) + '</span>' : '');
     // compact_history is display-only: the «Compaction threshold» apply appends to it (mpCcSet), hand edits are not offered.
     const ctl = ro ? '<code class=mpro>' + esc(mpShow(it.value)) + '</code>' + src
       : '<input class="svin mpin" data-mpin="' + esc(k) + '" ' + (k === 'port' ? 'type=number min=1024 max=65535 step=1' : 'type=text') + ' autocomplete=off spellcheck=false value="' + esc(k in MPDRAFT ? MPDRAFT[k] : mpShow(it.value)) + '" aria-label="' + esc(T(l[0])) + '">'
@@ -421,7 +430,7 @@ async function mpUiResetRun(){
   if(!await uiConfirm(T('Return display settings (sizes, filters, selected tabs and so on) to their initial state? The current settings are moved to the backup folder.'), {ok: T('Reset'), danger: true})) return;
   let r = null;
   try{ r = await postJSON('/api/ui-prefs/reset', {}); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
-  if(!(r && r.ok)){ MPERR.uireset = mpSrvErr(r); paintCfg(); return; }
+  if(!(r && r.ok)){ MPERR.uireset = () => mpSrvErr(r); paintCfg(); return; }
   delete MPERR.uireset;
   UIS.wipe();
   try{ sessionStorage.clear(); }catch(e){ softErr('uireset-ss', e); }

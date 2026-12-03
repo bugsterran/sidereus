@@ -359,3 +359,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the Diagnostics hook chip put `--nx-t1` on `--nx-info-bg` (#1f63da light) — ★2.63:1 light, 3.3:1 dark.
 - ⇒ Text chips use a tint, `color-mix(in srgb, var(--nx-info) 14%, transparent)`, with `--nx-t1` (★11.57:1 light, 9.66:1 dark, blended over the panel).
 - ⚠Pair `--nx-info-bg` only with an explicit `#fff` under `html[data-ui]` (the light twin remaps `#fff`); dots and bars without text are exempt.
+
+## A post-save note in MPERR clears MPDONE (`90b-mypref.js` mpCcSetRun · mpAcctApplyRun)
+- Cause: the 3 s re-read set MPERR («Not applied» / «Could not re-read») but left MPDONE at 2; typing, an unchanged Apply or `cfgDropDrafts` deleted the note and the row read «Checking…» for good.
+- ⇒ Setting a re-read note deletes MPDONE[key] (`tests/test_mypref_js.py` ReRead).
+- ⚠Every MPERR note is a thunk built at paint (`mpBadF` · `mpAppliedF` · `() => mpSrvErr(r)`); a pre-translated string stays in the old language after a switch. Read it through `mpErrTxt`; user data and server text stay outside T().

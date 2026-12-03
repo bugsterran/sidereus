@@ -27,6 +27,22 @@ _DATA = {"ok": True, "now": 10000, "sid": _ROW["sid"], "plat": "cc", "supported"
          "kinds": {"skill": {"supported": True, "items": _SK, "more": 0}, "agent": {"supported": True, "items": _AG, "more": 0},
                    "hook": {"supported": True, "items": _HK, "more": 0}}}
 _UNSUP = dict(_DATA, plat="pi", kinds={k: {"supported": False, "items": [], "more": 0} for k in ("skill", "agent", "hook")})
+# 22 hook nodes as a crowded live session draws them (event names, mixed used / unused).
+_HK22 = [{"name": n, "scope": "user", "plug": "", "path": "", "n": (i * 7) % 5, "last": 10000 - i * 400} for i, n in enumerate((
+    "PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Notification", "Stop", "SubagentStart", "SubagentStop",
+    "PreCompact", "PostCompact", "SessionStart", "SessionEnd", "PermissionRequest", "Setup", "TeammateIdle", "TaskCompleted",
+    "ConfigChange", "WorktreeCreate", "WorktreeRemove", "InstructionsLoaded", "Elicitation", "ElicitationResult"))]
+# Drawn edge (the mcpcPath curve, sampled 40x) through a label box b = [x0, y0, x1, y1]: an independent check of mcpcCross.
+_SEG = ("const seg = (x0, y0, x1, y1, a, b, c, d) => { let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;"
+        " for(const [p, q] of [[-dx, x0 - a], [dx, c - x0], [-dy, y0 - b], [dy, d - y0]]){ if(p === 0){ if(q <= 0) return false; continue; }"
+        " const r = q / p; if(p < 0){ if(r > t1) return false; t0 = Math.max(t0, r); } else { if(r < t0) return false; t1 = Math.min(t1, r); } }"
+        " return t1 - t0 > 1e-9; };"
+        " const curve = (p, cx, cy, b) => { const m = /Q ([-\\d.]+) ([-\\d.]+)/.exec(mcpcPath(p.x, p.y, cx, cy, p.a)), qx = +m[1], qy = +m[2];"
+        " let x0 = p.x, y0 = p.y; for(let k = 1; k <= 40; k++){ const t = k / 40, u = 1 - t, x1 = u * u * p.x + 2 * u * t * qx + t * t * cx,"
+        " y1 = u * u * p.y + 2 * u * t * qy + t * t * cy; if(seg(x0, y0, x1, y1, ...b)) return true; x0 = x1; y0 = y1; } return false; };"
+        " const crossOf = (ps, g, ws) => { let n = 0; ps.forEach((p, i) => ps.forEach((q, j) => {"
+        " if(i !== j && curve(p, g.cx, g.cy, [q.x - ws[j], q.y - 14, q.x + ws[j], q.y + 70])) n++; })); return n; };"
+        " const outOf = (ps, ws, W, h) => ps.filter((p, i) => p.x - ws[i] < 0 || p.x + ws[i] > W || p.y - 14 < 0 || p.y + 68 > h).length;")
 
 
 def _js(body, pre=""):
@@ -135,42 +151,77 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertIn("메일박스에 로그인하지 않았습니다", out["h"])
 
     def test_R5_many_items_never_overlap(self):
-        out = _js("const R = []; for(const [W, H, n] of [[1406, 834, 60], [986, 834, 60], [1018, 620, 60], [818, 520, 60], [818, 520, 150]]){"
-                  " const w = 84, h = mcpcGrowH(W, H, n, 0, true), g = mcpcGeo(W, h, n, 0, true), ps = g.inner;"
-                  " R.push([W, H, n, h, ps.filter(Boolean).length, mcpcHits(ps, w * 2), ps.filter(p => p.x - w < 0 || p.x + w > W || p.y - 14 < 0 || p.y + 68 > h).length]); }"
-                  " const items = Array.from({length: 60}, (_, i) => ({name: 'toolkit:task-' + i, kind: 'skill', scope: 'plugin', plug: 'toolkit', path: '', n: i % 3, last: 9000}));"
-                  " const D = {ok: true, now: 10000, sid: 's', kinds: {skill: {supported: true, items, more: 0}}}; MCPC.kind = 'skill';"
-                  " const st = mcpcStage({sid: 's', plat: 'cc', project: 'p'}, D, 818, mcpcGrowH(818, 520, 60, 0, true));"
+        # Overlaps and bounds use the same per-label box (mcpcKindWs) the layout spaces by; `true` keeps the 168px box.
+        out = _js(_SEG + " const mk = n => Array.from({length: n}, (_, i) => ({name: 'toolkit:task-' + i, kind: 'skill', scope: 'plugin', plug: 'toolkit', path: '', n: i % 3, last: 9000}));"
+                  " const R = []; for(const [W, H, n] of [[1406, 834, 60], [986, 834, 60], [1018, 620, 60], [818, 520, 60], [818, 520, 150]]){"
+                  " const ws = mcpcKindWs('skill', mk(n), 10000), h = mcpcGrowH(W, H, n, 0, ws), g = mcpcGeo(W, h, n, 0, ws), ps = g.inner;"
+                  " const w8 = Array(n).fill(84), h8 = mcpcGrowH(W, H, n, 0, true), g8 = mcpcGeo(W, h8, n, 0, true);"
+                  " R.push([W, H, n, h, ps.filter(Boolean).length, mcpcHits(ps, ws), outOf(ps, ws, W, h), h8, mcpcHits(g8.inner, w8), outOf(g8.inner, w8, W, h8)]); }"
+                  " const items = mk(60), D = {ok: true, now: 10000, sid: 's', kinds: {skill: {supported: true, items, more: 0}}}; MCPC.kind = 'skill';"
+                  " const st = mcpcStage({sid: 's', plat: 'cc', project: 'p'}, D, 818, mcpcGrowH(818, 520, 60, 0, mcpcKindWs('skill', items, 10000)));"
                   " console.log(JSON.stringify({R, nodes: (st.match(/<button[^>]*data-mcpcn=/g) || []).length, undef: st.indexOf('undefined') >= 0 || st.indexOf('NaN') >= 0}))")
-        for W, H, n, h, placed, hits, outside in out["R"]:
-            self.assertEqual((placed, hits, outside), (n, 0, 0), (W, H, n, h))
-            self.assertLess(h, 8000)
+        for W, H, n, h, placed, hits, outside, h8, hits8, out8 in out["R"]:
+            self.assertEqual((placed, hits, outside, hits8, out8), (n, 0, 0, 0, 0), (W, H, n, h))
+            self.assertLess(max(h, h8), 8000)
         self.assertEqual(out["nodes"], 60)
         self.assertFalse(out["undef"])
 
     def test_R5_crowded_ring_uses_stage_and_edges_clear_labels(self):
-        # 22 wide nodes on the measured stages (1920/1440/1100/900 windows + 1570x960): the grid fallback stayed ~704px
-        # across on any width and its drawn edges ran through other labels. The curve is the mcpcPath one, sampled 40x here.
-        seg = ("const seg = (x0, y0, x1, y1, a, b, c, d) => { let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;"
-               " for(const [p, q] of [[-dx, x0 - a], [dx, c - x0], [-dy, y0 - b], [dy, d - y0]]){ if(p === 0){ if(q <= 0) return false; continue; }"
-               " const r = q / p; if(p < 0){ if(r > t1) return false; t0 = Math.max(t0, r); } else { if(r < t0) return false; t1 = Math.min(t1, r); } }"
-               " return t1 - t0 > 1e-9; };"
-               " const curve = (p, cx, cy, b) => { const m = /Q ([-\\d.]+) ([-\\d.]+)/.exec(mcpcPath(p.x, p.y, cx, cy, p.a)), qx = +m[1], qy = +m[2];"
-               " let x0 = p.x, y0 = p.y; for(let k = 1; k <= 40; k++){ const t = k / 40, u = 1 - t, x1 = u * u * p.x + 2 * u * t * qx + t * t * cx,"
-               " y1 = u * u * p.y + 2 * u * t * qy + t * t * cy; if(seg(x0, y0, x1, y1, ...b)) return true; x0 = x1; y0 = y1; } return false; };")
-        out = _js(seg + " const R = {}; for(const [W, H] of [[1402, 789], [1570, 960], [2400, 960], [982, 609], [1008, 620], [808, 760], [818, 520]]){"
-                  " const w = 84, h = mcpcGrowH(W, H, 22, 0, true), g = mcpcGeo(W, h, 22, 0, true), ps = g.inner, xs = ps.map(p => p.x); let cross = 0;"
-                  " ps.forEach((p, i) => ps.forEach((q, j) => { if(i !== j && curve(p, g.cx, g.cy, [q.x - w, q.y - 14, q.x + w, q.y + 70])) cross++; }));"
-                  " R[W] = {h, H, span: Math.max(...xs) - Math.min(...xs), cross, hits: mcpcHits(ps, w * 2), n: ps.length,"
-                  " out: ps.filter(p => p.x - w < 0 || p.x + w > W || p.y - 14 < 0 || p.y + 68 > h).length}; }"
-                  " console.log(JSON.stringify(R))")
-        for W, r in out.items():
-            self.assertEqual((r["n"], r["hits"], r["out"]), (22, 0, 0), (W, r))   # narrow widths still never overlap
-        for W in ("1402", "1570"):
-            self.assertGreater(out[W]["span"], 1000, (W, out[W]))
-            self.assertEqual(out[W]["cross"], 0, (W, out[W]))                     # no drawn edge runs through another label
-            self.assertLessEqual(out[W]["h"], out[W]["H"] * 1.25, (W, out[W]))   # grown for a ring only within 1.25x
-        self.assertGreater(out["2400"]["span"], out["1570"]["span"])           # a wider stage draws a wider graph
+        # 22 hook labels on the measured stages (1920 / 1440 / 1100 / 900 windows + 1570x960 and 2400x960). Spacing every node by the
+        # 168px box rang only at 1920; per-label boxes ring at 1440 (972x570 fit, 972x628) and 1100 (1006x618) as well.
+        out = _js(_SEG + " const IT = %s, ws = mcpcKindWs('hook', IT, 10000), R = {};"
+                  " for(const [W, H] of [[1392, 868], [1402, 789], [1570, 960], [2400, 960], [972, 570], [972, 628], [1006, 618], [806, 520]]){"
+                  " const h = mcpcGrowH(W, H, 22, 0, ws), g = mcpcGeo(W, h, 22, 0, ws), ps = g.inner, xs = ps.map(p => p.x);"
+                  " R[W + 'x' + H] = {h, H, ring: !!g.ring, span: Math.max(...xs) - Math.min(...xs), cross: crossOf(ps, g, ws), own: mcpcCross(ps, g.cx, g.cy, ws),"
+                  " hits: mcpcHits(ps, ws), n: ps.length, out: outOf(ps, ws, W, h)}; }"
+                  " console.log(JSON.stringify({R, grow: MCPC_GROW, ws}))" % json.dumps(_HK22))
+        R = out["R"]
+        for k, r in R.items():
+            self.assertEqual((r["n"], r["hits"], r["out"]), (22, 0, 0), (k, r))   # every width: no overlap, inside the stage
+            self.assertLessEqual(r["h"], r["H"] * out["grow"], (k, r))
+        for k in ("1392x868", "1402x789", "1570x960", "2400x960", "972x570", "972x628", "1006x618"):
+            self.assertTrue(R[k]["ring"], (k, R[k]))
+            self.assertEqual((R[k]["cross"], R[k]["own"]), (0, 0), (k, R[k]))     # no drawn edge runs through another label
+        self.assertEqual(R["1392x868"]["h"], 868)                                  # 1920 rings without growing
+        for k in ("1402x789", "1570x960"):
+            self.assertGreater(R[k]["span"], 1000, (k, R[k]))
+        self.assertGreater(R["2400x960"]["span"], R["1570x960"]["span"])            # a wider stage draws a wider graph
+        self.assertFalse(R["806x520"]["ring"])                                      # 900 keeps the grid (a ring needs ~2.25x)
+        self.assertTrue(all(w <= 84 for w in out["ws"]))
+        self.assertLess(sum(out["ws"]) / 22, 62)                                    # far under the 84px box half
+
+    def test_R5_grow_tries_the_cap_height(self):
+        # 1440x900 live stage 980x607, 22 heavily run hooks: a ring first fits at ~997, 60px steps go 967 -> 1027 past the cap (1001).
+        its = [dict(it, n=120) for it in _HK22]
+        out = _js(_SEG + " const IT = %s, ws = mcpcKindWs('hook', IT, 10000), h = mcpcGrowH(980, 607, 22, 0, ws), g = mcpcGeo(980, h, 22, 0, ws), ps = g.inner;"
+                  " console.log(JSON.stringify({h, cap: Math.floor(607 * MCPC_GROW), ring: !!g.ring, at967: !!mcpcGeo(980, 967, 22, 0, ws, true).ring,"
+                  " hits: mcpcHits(ps, ws), cross: crossOf(ps, g, ws), own: mcpcCross(ps, g.cx, g.cy, ws), out: outOf(ps, ws, 980, h)}))" % json.dumps(its))
+        self.assertFalse(out["at967"], out)                                       # the case: no ring on the last 60px step
+        self.assertTrue(out["ring"], out)
+        self.assertLessEqual(out["h"], out["cap"], out)
+        self.assertEqual((out["hits"], out["cross"], out["own"], out["out"]), (0, 0, 0, 0), out)
+
+    def test_R5_label_width_estimate_and_poll_stability(self):
+        # Estimate vs Chrome canvas widths of the 41c font (bold 13px names, regular 12px status lines): never narrower, at most +10%.
+        meas = [["PreToolUse", 13, True, 72.5], ["SubagentStop", 13, True, 92.4], ["Stop", 13, True, 30.3], ["SessionStart", 13, True, 83.2],
+                ["12 runs · 59 min ago", 12, False, 114.6], ["not recorded", 12, False, 72.9], ["기록 없음", 12, False, 44.9]]
+        it = {"name": "PreToolUse", "scope": "user", "plug": "", "path": "", "n": 3}
+        out = _js("const M = %s, it = %s; LANG = 'en';"
+                  " const a = mcpcKindWs('hook', [Object.assign({}, it, {last: 9995})], 10000)[0], b = mcpcKindWs('hook', [Object.assign({}, it, {last: 10000 - 7200})], 10000)[0];"
+                  " const c = mcpcKindWs('hook', [Object.assign({}, it, {last: 10000 - 86400 * 40})], 10000)[0];"
+                  " const items = %s, D = {ok: true, now: 10000, sid: 's', kinds: {hook: {supported: true, items, more: 0}}}; MCPC.kind = 'hook';"
+                  " const ws = mcpcKindWs('hook', items, 10000), h = mcpcGrowH(972, 628, 22, 0, ws), g = mcpcGeo(972, h, 22, 0, ws);"
+                  " const st = mcpcStage({sid: 's', plat: 'cc', project: 'p'}, D, 972, h), drawn = [...st.matchAll(/data-mcpcn=[^>]*left:(-?\\d+)px;top:(-?\\d+)px/g)].map(m => [+m[1], +m[2]]);"
+                  " console.log(JSON.stringify({w: M.map(([s, px, bold]) => mcpcTextW(s, px, bold)), poll: [a, b, c], drawn, geo: g.inner.map(p => [Math.round(p.x), Math.round(p.y)]),"
+                  " big: mcpcLabelHalf('x'.repeat(60), '', 1), fs: mcpcLabelHalf('PreToolUse', '', 1.25) > mcpcLabelHalf('PreToolUse', '', 1)}))"
+                  % (json.dumps(meas), json.dumps(it), json.dumps(_HK22)))
+        for (s, _, _, m), w in zip(meas, out["w"]):
+            self.assertGreaterEqual(w, m, s)
+            self.assertLessEqual(w, m * 1.1, s)
+        self.assertEqual(len(set(out["poll"])), 1, out["poll"])                     # seconds, hours, days ago: one width, no ring/grid flip
+        self.assertEqual(out["drawn"], out["geo"])                                  # 47m draws the layout mcpcSize sized (same widths)
+        self.assertEqual(out["big"], 84)                                            # capped at the 168px kind node
+        self.assertTrue(out["fs"])                                                  # a larger --fs widens the box
 
     def test_R2_label_full_without_plugin_prefix(self):
         out = _js("console.log(JSON.stringify([mcpcKindLabel('skill', {name: 'plugx:ask', plug: 'plugx'}),"

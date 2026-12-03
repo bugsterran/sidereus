@@ -99,9 +99,12 @@ function mcpcClamp(v, lo, hi){ return hi < lo ? (lo + hi) / 2 : Math.max(lo, Mat
 // alternating radii); otherwise a staggered grid of label-sized cells around the core, nearest cells first (local servers
 // nearest, connectors outside them), assigned clockwise. Cells cannot collide; mcpcGrowH grows the stage until there are
 // enough of them. fit = no label overlaps; ring = a ring was accepted (mcpcGrowH grows for one); fitOnly (mcpcGrowH) skips the grid pick, whose result it never reads.
+// wide: true = every inner node takes the 168px kind box, false = the 136px node, an array = per-node label half-widths (mcpcKindWs).
 function mcpcGeo(W, H, nIn, nOut, wide, fitOnly){
   // ⚠hw is the 136px node (41c): the 120px narrow rule follows the .mcpc container, not this stage width, so never assume it.
-  const cx = W / 2, cy = H / 2, hw = wide ? 84 : 68;   // wide = the 168px kind node (41c .mcpcn.kind)
+  const lw = Array.isArray(wide) && wide.length >= nIn ? wide : null;
+  // ⚠With lw, hw = the widest label: the grid cells and the outer radius still fit any node; ring spacing and checks use each label's own width.
+  const cx = W / 2, cy = H / 2, hw = lw ? Math.max(1, ...lw.slice(0, nIn)) : wide ? 84 : 68, wi = i => lw ? lw[i] : hw;
   // Radii follow the stage (its height fits the feed) with the ellipse capped at 1.5:1, so a tall stage is not a ring in a corner.
   const RY = H * 0.34, R = Math.min(W * 0.34, RY * 1.5), R2Y = H * 0.45, R2 = Math.min(W * 0.46, R2Y * 1.5);
   const at = (i, n, rx, ry, off, w) => {
@@ -110,13 +113,14 @@ function mcpcGeo(W, H, nIn, nOut, wide, fitOnly){
   };
   // ⚠Without the stage-sized rings a crowded ring fell to the grid, whose size depends only on its cells: ~700px across on any width.
   const MY = Math.max(RY, H / 2 - 70), MX = Math.max(R, W / 2 - hw - 4), M2Y = Math.max(R2Y, H / 2 - 70), M2 = Math.max(R2, W / 2 - 54);
-  const s = nOut ? 0.62 : 1, ws = Array.from({length: nIn + nOut}, (_, i) => i < nIn ? hw : 50);
-  const pt = (t, rx, ry) => ({a: t, x: mcpcClamp(cx + Math.cos(t) * rx, hw + 4, W - hw - 4), y: mcpcClamp(cy + Math.sin(t) * ry, 22, H - 44)});
+  const s = nOut ? 0.62 : 1, ws = Array.from({length: nIn + nOut}, (_, i) => i < nIn ? wi(i) : 50);
+  // ⚠The edge clamp uses the node's own label width: the widest one pulled narrow side labels in, across their neighbours.
+  const pt = (t, rx, ry, w) => ({a: t, x: mcpcClamp(cx + Math.cos(t) * rx, w + 4, W - w - 4), y: mcpcClamp(cy + Math.sin(t) * ry, 22, H - 44)});
   // Stage-sized rings at label-box steps (mcpcBoxT): one ring, then alternating radii (even nodes outside, odd ones a
   // half step later on a ring scaled by k) — ★22 wide labels at 1402x789: one ring holds 21.2 steps, so only two fit.
   const ringIn = k => {
-    const no = k === 1 ? nIn : Math.ceil(nIn / 2), ni = nIn - no;
-    const op = mcpcBoxT(Array.from({length: no}, (_, i) => i / Math.max(1, no)), MX * s, MY * s, hw).map(t => pt(t, MX * s, MY * s));
+    const no = k === 1 ? nIn : Math.ceil(nIn / 2), ni = nIn - no, oi = j => k === 1 ? j : 2 * j;
+    const op = mcpcBoxT(Array.from({length: no}, (_, j) => wi(oi(j))), MX * s, MY * s).map((t, j) => pt(t, MX * s, MY * s, wi(oi(j))));
     // ⚠An inner label's box hangs 70px below its point: centre the box (point + 28) on the ray halfway between the two outer
     // edges around it; a half step on the ellipse put it across the outer edge beside it.
     const ip = Array.from({length: ni}, (_, j) => {
@@ -124,17 +128,18 @@ function mcpcGeo(W, H, nIn, nOut, wide, fitOnly){
       let f2 = Math.atan2(q.y - cy, q.x - cx);
       if(f2 < f1) f2 += 2 * Math.PI;
       const f = (f1 + f2) / 2, t = Math.atan2(MX * Math.sin(f), MY * Math.cos(f));
-      const x = mcpcClamp(cx + Math.cos(t) * MX * s * k, hw + 4, W - hw - 4), y = mcpcClamp(cy + Math.sin(t) * MY * s * k - 28, 22, H - 44);
+      const w = wi(2 * j + 1), x = mcpcClamp(cx + Math.cos(t) * MX * s * k, w + 4, W - w - 4), y =mcpcClamp(cy + Math.sin(t) * MY * s * k - 28, 22, H - 44);
       return {a: Math.atan2(y - cy, x - cx), x, y};
     });
     return k === 1 ? op : Array.from({length: nIn}, (_, i) => i & 1 ? ip[i >> 1] : op[i >> 1]);
   };
   const outerAt = (r2, r2y) => Array.from({length: nOut}, (_, i) => at(i, nOut, r2, r2y, 0.5, 50));
-  const rings = [() => [Array.from({length: nIn}, (_, i) => at(i, nIn, R, RY, 0, hw)), outerAt(R2, R2Y)]]
+  const rings = [() => [Array.from({length: nIn}, (_, i) => at(i, nIn, R, RY, 0, wi(i))), outerAt(R2, R2Y)]]
     .concat([1, 0.72, 0.66, 0.6, 0.55].map(k => () => [ringIn(k), outerAt(M2, M2Y)]));
   for(const mk of rings){
     const [inner, outer] = mk(), all = inner.concat(outer);
-    if(!mcpcHits(inner, hw * 2) && !mcpcHits(outer, 100) && !mcpcHits(all, hw * 2) && !mcpcCross(all, cx, cy, ws)) return {cx, cy, inner, outer, fit: true, ring: true};
+    const hit = lw ? mcpcHits(all, ws) : mcpcHits(inner, hw * 2) || mcpcHits(outer, 100) || mcpcHits(all, hw * 2);
+    if(!hit && !mcpcCross(all, cx, cy, ws)) return {cx, cy, inner, outer, fit: true, ring: true};
   }
   const cw = hw * 2 + 8, ch = 88;
   let cells = [];
@@ -169,14 +174,56 @@ function mcpcGeo(W, H, nIn, nOut, wide, fitOnly){
 }
 // Overlapping label boxes among placed nodes (box = w wide, 84 tall: the measured 72..82 px of icon + name + status line).
 // Node name: long names step the font down (41c .mcpct.l1..l3) before any ellipsis; the title keeps the full name.
+function mcpcLabelCls(s){ const n = String(s).length; return n <= 14 ? '' : n <= 17 ? 'l1' : n <= 20 ? 'l2' : 'l3'; }
 function mcpcLabelHtml(s){
-  const n = String(s).length, l = n <= 14 ? '' : n <= 17 ? ' l1' : n <= 20 ? ' l2' : ' l3';
-  return '<span class="mcpct' + l + '">' + esc(s) + '</span>';
+  const l = mcpcLabelCls(s);
+  return '<span class="mcpct' + (l ? ' ' + l : '') + '">' + esc(s) + '</span>';
 }
+// Estimated text width in px: per-character em widths (hundredths) of the 41c label font (system sans), measured with
+// Chrome canvas at bold 13px for a-z, A-Z, 0-9; regular 12px ≈ 0.95x; Hangul/CJK 0.87em at both weights; +3% for other fonts.
+// ⚠An estimate, not a measurement: the layout runs before the nodes exist. mcpcLabelHalf adds a 2px margin on top.
+const MCPC_EM = [58,65,58,65,59,40,64,63,28,28,60,29,93,62,61,64,64,43,56,41,62,58,84,57,59,56, 73,69,73,74,62,59,75,78,31,59,70,59,90,76,78,67,78,69,67,65,75,71,100,72,70,67,
+  68,51,64,66,68,66,68,60,69,68];
+function mcpcTextW(s, px, bold){
+  let em = 0, cj = 0;
+  for(const ch of String(s)){
+    const c = ch.codePointAt(0);
+    if(c >= 0x1100){ cj += 0.88; continue; }
+    const k = c >= 97 && c <= 122 ? c - 97 : c >= 65 && c <= 90 ? c - 39 : c >= 48 && c <= 57 ? c + 4 : -1;
+    em += k >= 0 ? MCPC_EM[k] / 100 : /[.,:;!|'`\u00b7]/.test(ch) ? 0.35 : ch === ' ' ? 0.27 : /[-/()]/.test(ch) ? 0.5 : 0.72;
+  }
+  return (em * (bold ? 1 : 0.95) + cj) * px * 1.03;
+}
+// Half-width of a node's drawn label box: the widest of the 30px used icon, the name (41c .mcpct size step, 12px floor of
+// 00-core fsApply) and the status line (12px), each with its 4px side padding, capped at the 168px kind node; fs = --fs scale.
+// ⚠The one width source for layout and checks: mcpcGeo spaces, clamps and tests overlaps and crossings with these values.
+function mcpcLabelHalf(name, use, fs){
+  const f = fs > 0 ? fs : 1, px = {'': 13, l1: 12, l2: 11, l3: 10.5}[mcpcLabelCls(name)];
+  const w = Math.max(30, mcpcTextW(name, Math.max(12, px) * f, true) + 8, mcpcTextW(use, 12 * f, false) + 8);
+  return Math.min(84, Math.ceil(w / 2) + 2);
+}
+function mcpcFs(){
+  try{
+    const v = typeof getComputedStyle === 'function' && document.documentElement ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs')) : 0;
+    return v > 0 ? v : 1;
+  }catch(e){ return 1; }
+}
+// Per-node label half-widths for a kind stage; mcpcKindStage (47m) and mcpcSize pass the same array to mcpcGeo / mcpcGrowH.
+// ⚠The time part is sized at its widest form («99» + the widest unit): a poll that ages «5m» to «12m» must not flip ring and grid.
+function mcpcKindWs(k, items, now){
+  const fs = mcpcFs(), ag = ['s', 'm', 'h', 'd'].map(u => AGO(U(99, u))).reduce((a, b) => mcpcTextW(b, 12, false) > mcpcTextW(a, 12, false) ? b : a);
+  return items.map(it => {
+    let u = mcpcKindUse(k, it, now);
+    if(+it.n > 0){ const i = u.lastIndexOf(' · '); if(i >= 0) u = u.slice(0, i + 3) + ag; }
+    return mcpcLabelHalf(mcpcKindText(k, it), u, fs);
+  });
+}
+// w = a box width shared by every pair, or an array of per-node half-widths (a pair clears at w[i] + w[j]).
 function mcpcHits(ps, w){
+  const ar = Array.isArray(w);
   let n = 0;
   for(let i = 0; i < ps.length; i++) for(let j = i + 1; j < ps.length; j++)
-    if(Math.abs(ps[i].x - ps[j].x) < w && Math.abs(ps[i].y - ps[j].y) < 84) n++;
+    if(Math.abs(ps[i].x - ps[j].x) < (ar ? w[i] + w[j] : w) && Math.abs(ps[i].y - ps[j].y) < 84) n++;
   return n;
 }
 // Segment (x0,y0)-(x1,y1) passes through the open box [bx0,bx1]x[by0,by1] (Liang-Barsky clip; touching an edge does not count).
@@ -213,30 +260,50 @@ function mcpcCross(ps, cx, cy, ws){
     if(i !== j && mcpcCurveBox(ps[i], cx, cy, ps[j].x - ws[j], ps[j].y - 14, ps[j].x + ws[j], ps[j].y + 70)) n++;
   return n;
 }
-// Ellipse angles (clockwise from 12 o'clock) at the given fractions of its length in label-box steps: a step advances
-// max(|dx|/2w, |dy|/84), so flat-top neighbours sit 2w apart and side neighbours one label height apart.
-// ⚠Equal angles wasted the sides: 22 wide labels never fitted on a 612x325 ring that holds 21.
-function mcpcBoxT(fs, rx, ry, w){
-  const M = 720, step = 2 * Math.PI / M, cum = [0];
-  let px = 0, py = -ry;
+// Ellipse angles (clockwise from 12 o'clock) for nodes with label half-widths ws, every gap the same number of label-box
+// steps: a step from node j advances max(|dx|/(ws[j]+ws[j+1]), |dy|/84), so flat-top neighbours sit their two half-widths
+// apart and side neighbours one label height apart; the step count is the largest that closes the ring (bisection).
+// ⚠Equal angles wasted the sides: 22 wide labels never fitted on a 612x325 ring that holds 21. Equal ws = equal steps.
+// ⚠Gaps follow each pair's widths: spacing every node by the 168px box rang 22 labels (★avg 95px drawn) only at 1920.
+function mcpcBoxT(ws, rx, ry){
+  const n = ws.length, M = 720, step = 2 * Math.PI / M, dx = new Float64Array(M + 1), dy = new Float64Array(M + 1), at = new Float64Array(n);
+  if(!n) return [];
+  let px = 0, py = -ry, top = 0, dmin = Infinity;
   for(let i = 1; i <= M; i++){
     const t = -Math.PI / 2 + i * step, x = Math.cos(t) * rx, y = Math.sin(t) * ry;
-    cum.push(cum[i - 1] + Math.max(Math.abs(x - px) / (2 * w), Math.abs(y - py) / 84)); px = x; py = y;
+    dx[i] = Math.abs(x - px); dy[i] = Math.abs(y - py); px = x; py = y;
   }
-  let j = 1;
-  return fs.map(f => {
-    const s = f * cum[M];
-    while(j < M && cum[j] < s) j++;   // fs ascend: one pass
-    const d = cum[j] - cum[j - 1];
-    return -Math.PI / 2 + (j - 1 + (d > 0 ? Math.max(0, Math.min(1, (s - cum[j - 1]) / d)) : 0)) * step;
-  });
+  for(let j = 0; j < n; j++) dmin = Math.min(dmin, Math.max(1, ws[j] + ws[(j + 1) % n]));
+  for(let i = 1; i <= M; i++) top += Math.max(dx[i] / dmin, dy[i] / 84);
+  // Walk gaps of lam steps; true when the closing gap (last node back to node 0) still holds lam. Monotone in lam.
+  const walk = lam => {
+    let j = 0, acc = 0;
+    for(let i = 1; i <= M; i++){
+      let used = 0;   // fraction of piece i already spent
+      for(;;){
+        const c = Math.max(dx[i] / Math.max(1, ws[j] + ws[(j + 1) % n]), dy[i] / 84);
+        if(j < n - 1 && c > 0 && acc + c * (1 - used) >= lam){ used += (lam - acc) / c; at[++j] = i - 1 + used; acc = 0; continue; }
+        acc += c * (1 - used); break;
+      }
+    }
+    return j === n - 1 && acc >= lam;
+  };
+  let lo = 0, hi = top / n + 1e-9;
+  for(let k = 0; k < 24; k++){ const mid = (lo + hi) / 2; if(walk(mid)) lo = mid; else hi = mid; }
+  walk(lo);
+  return Array.from(at, p => -Math.PI / 2 + p * step);
 }
 // Taller stage (60px steps, cap 8000: 150 wide kind nodes at 900px need ~4200) until every label fits; the feed scrolls instead of names piling up.
-// A grid layout (its edges may cross labels) keeps growing up to 1.25x for room for a ring, else takes the first height that fit.
+// A grid layout (its edges may cross labels) keeps growing up to MCPC_GROW for room for a ring, else takes the first height that fit.
+// ★1.65: 22 hook labels (time part at its widest) ring at 1440 (fit 570) from ~920 = 1.61x and at 1100 (620) from ~880 = 1.42x;
+// 900 (520) needs ~1170 = 2.25x, so it keeps the grid. ⚠Raise it only for a measured case: each step past the fit scrolls the feed.
+const MCPC_GROW = 1.65;
+// ⚠The cap height itself is tried: 60px steps from 607 went 967 -> 1027 and skipped a ring that first fits at ~990 (cap 1001).
 function mcpcGrowH(W, H, nIn, nOut, wide){
+  const cap = Math.floor(H * MCPC_GROW);
   let first = 0;
-  for(let h = H; h < 8000; h += 60){
-    if(first && h > H * 1.25) return first;
+  for(let h = H; h < 8000; h = h < cap && h + 60 > cap ? cap : h + 60){
+    if(first && h > cap) return first;
     const g = mcpcGeo(W, h, nIn, nOut, wide, true);
     if(g.ring) return h;
     if(g.fit && !first) first = h;
@@ -378,7 +445,10 @@ function mcpcSize(box, d){
   const W = st && st.clientWidth > 0 ? st.clientWidth : Math.max(320, w > 1500 ? w - 434 : w > 1100 ? w - 374 : w - 2);   // same breakpoints as 41c
   const kd = mcpcKindOf(d), sp = kd === 'mcp' && d && d.ok && d.supported !== false ? mcpcSplit(d.servers) : null;
   const H = mcpcFitH(box, st);
-  if(kd !== 'mcp') return [W, d && d.ok ? mcpcGrowH(W, H, mcpcKindItems(d, kd).length, 0, true) : H];
+  if(kd !== 'mcp'){
+    const it = d && d.ok ? mcpcKindItems(d, kd) : [];   // ⚠same label widths as mcpcKindStage, or the grown height is for another layout
+    return [W, d && d.ok ? mcpcGrowH(W, H, it.length, 0, mcpcKindWs(kd, it, +d.now || 0)) : H];
+  }
   return [W, sp ? mcpcGrowH(W, H, sp.local.length + (sp.cloud.length ? 1 : 0), MCPC.cloudOpen ? sp.cloud.length : 0) : H];
 }
 function paintMcpConn(box){

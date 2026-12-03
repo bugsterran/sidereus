@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Settings › Diagnostics: the Sidereus hook chips under «Hooks on the same event» use a light blue tint instead of the solid button blue, so their dark text is readable again (about 2.6:1 before in the light theme).
 - Timeline: keyboard focus on the summary «more» toggle, a worktree fold caret or a pipeline strip no longer drops to the page on the next automatic refresh.
 - Tools: a Codex MCP server whose quoted name uses an escape (for example `"café"`) shows its real name, and its detail opens with the entry instead of empty.
+- Settings › Preferences: after a Claude Code setting reads «Not applied» or «Could not re-read», typing in the field or applying the same value no longer leaves the row on «Checking…».
+- Settings › Preferences: every error and outcome note («Check the value», «Save failed», «Applied, but …», «Not applied», «Could not re-read», OTEL) switches language with the rest of the screen.
+- Session tools: a crowded Skills / Agents / Hooks graph now draws as a ring with no edge through a label at 1440 and 1100 wide too (it fell back to a grid with about 10 crossing edges); nodes are spaced by their own label width.
 
 ## [0.25.0] - 2026-12-02
 

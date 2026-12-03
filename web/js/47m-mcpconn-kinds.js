@@ -23,12 +23,14 @@ function mcpcKindUse(k, it, now){
 }
 // Node label: a plugin item drops its «plugin:» prefix (every node of one plugin read the same once cut; the title and
 // the detail card keep the full name), and long labels step the font down (41c .mcpct.l1..l3) instead of being cut.
-function mcpcKindLabel(k, it){
+// mcpcKindText = the drawn label text, shared with the layout's width estimate (47k mcpcKindWs).
+function mcpcKindText(k, it){
   let s = mcpcKindName(k, it);
   const pre = it.plug ? String(it.plug) + ':' : '';
   if(pre && s.replace(/^\//, '').indexOf(pre) === 0) s = (s[0] === '/' ? '/' : '') + s.replace(/^\//, '').slice(pre.length);
-  return mcpcLabelHtml(s);
+  return s;
 }
+function mcpcKindLabel(k, it){ return mcpcLabelHtml(mcpcKindText(k, it)); }
 // ⚠nc: a used/unused filter left over from a counted session would dim every unknown node, so it is ignored.
 function mcpcKindDim(it, nc){ return !nc && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
 function mcpcKindNode(k, it, p, now, nc){
@@ -53,7 +55,7 @@ function mcpcKindStage(row, d, W, H, k){
   const sky = '<svg class=mcpcsky viewBox="0 0 ' + W + ' ' + H + '" aria-hidden=true>';
   if(!b || !items.length) return '<div class=mcpcst' + hs + '>' + sky + '</svg>' + mcpcCore(row, d, {cx: W / 2, cy: H / 2})
     + '<div class=mcpcmsg>' + esc(b ? mcpcKindEmpty(k) : T('Not read for this CLI yet')) + '</div></div>';
-  const now = +d.now || 0, g = mcpcGeo(W, H, items.length, 0, true), nc = mcpcKindNoCount(b);
+  const now = +d.now || 0, g = mcpcGeo(W, H, items.length, 0, mcpcKindWs(k, items, now)), nc = mcpcKindNoCount(b);
   let edges = '', nodes = '';
   items.forEach((it, i) => {
     const p = g.inner[i];

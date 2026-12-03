@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._i18n_js import i18n_prelude
+from tests._i18n_js import i18n_prelude, i18n_switch
 from tests._load import js_fn
 from tests._node import node_e
 
@@ -89,7 +89,7 @@ vm.runInContext('mpAcctApply()', c).then(() => {
   vm.runInContext("MPACD = {'/w/settings.json': {auto: true, win: '10'}}", c);
   return vm.runInContext('mpAcctApply()', c);
 }).then(() => {
-  R.badWin = [POSTS.length, vm.runInContext('MPERR.cc_acct1', c)];
+  R.badWin = [POSTS.length, vm.runInContext('mpErrTxt(MPERR.cc_acct1)', c)];
   POSTS.length = 0;
   cc([same, {label: 'gone', path: '/g/settings.json', auto: true, window: 450000, err: null}]);
   vm.runInContext("MPACD = {'/w/settings.json': {auto: false, win: '450000'}}", c);
@@ -148,6 +148,112 @@ const srv = () => vm.runInContext("MPSRV = {ok: true, keys: {port: {value: 8800,
   process.stdout.write(JSON.stringify(R));
 })();
 """
+
+
+# 3 s re-read after a Claude Code write: a revert / failed re-read note never decays to «Checking…» and follows LANG.
+REREAD = "let LANG = 'en';\n" + i18n_switch(("T", "KE", "TE")) + r"""
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const R = {}, TIMERS = [];
+let IN = null, TYPED = '300000', GET = null, POST = null;
+const c = {T, TE, softErr: () => {}, UIS: {getItem: () => null, setItem(){}, removeItem(){}}, esc: String, CFGCAT: 'me',
+  setTimeout: f => { TIMERS.push(f); return 0; }, paintCfg: () => {}, fmtTok: String,
+  cfgSet: (a, b, x) => '[' + a + '|' + x + ']', cfgSeg: (a, x) => x, cfgOpt: (a, v) => '<' + v + '>',
+  document: {documentElement: {dataset: {}}, activeElement: null, addEventListener: (t, f) => { IN = f; },
+    getElementById: () => ({hidden: false, contains: () => false}), querySelector: () => ({value: TYPED})},
+  uiConfirm: async () => true, getJSON: async () => GET(),
+  postJSON: async (u, b) => POST ? POST(u, b) : b.key === 'cc_accounts'
+    ? {ok: true, files: [{label: 'me', path: '/p/settings.json', primary: true, status: b.dry ? 'change' : 'written',
+       before: {auto: true, window: 450000}, after: {auto: true, window: 300000}}]}
+    : {ok: true, value: b.value, files: []}};
+vm.createContext(c);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'web', 'js', '90b-mypref.js'), 'utf8'), c);
+const keys = w => ({cc_auto_compact: {value: true, path: '/p/settings.json'}, cc_compact_window: {value: w, path: '/p/settings.json'}});
+const reset = () => vm.runInContext('MPSRV = ' + JSON.stringify({ok: true, cc_path: '/p/settings.json', keys: keys(450000)})
+  + "; MPERR = {}; MPDONE = {}; MPACON = null; MPACD = {}; MPANOTE = '';", c);
+const fire = async () => { const f = TIMERS.shift(); await f(); };
+const pane = () => vm.runInContext('mpCcPane()', c);
+const reverted = async () => { reset(); TYPED = '300000'; GET = () => ({ok: true, keys: keys(450000)});
+  await vm.runInContext("mpCcSet('cc_compact_window', null)", c); R.mid = R.mid || pane(); await fire(); };
+(async () => {
+  // a: revert, then typing in the field drops the note
+  await reverted();
+  R.revert = [pane(), vm.runInContext('MPDONE.cc_compact_window', c)];
+  IN({target: {dataset: {mpcin: 'cc_compact_window'}, value: '3', closest: () => null}});
+  R.typed = pane();
+  // a: revert, then Apply with the value already stored
+  await reverted(); TYPED = '450000';
+  await vm.runInContext("mpCcSet('cc_compact_window', null)", c);
+  R.same = pane();
+  // b: the note set under en repaints in ko
+  await reverted(); LANG = 'ko'; R.ko = pane(); LANG = 'en';
+  // a+b: «Per account» re-read failure
+  reset(); vm.runInContext("MPACON = true; MPSRV.cc_accts = [{label: 'work', path: '/w/settings.json', auto: true, window: 450000, err: null}]", c); GET = () => { throw new Error('down'); };
+  await vm.runInContext('mpAcctApply()', c); await fire();
+  R.acct = [vm.runInContext('MPDONE.cc_accounts', c), pane()];
+  LANG = 'ko'; R.acctKo = pane(); LANG = 'en';
+  vm.runInContext('delete MPERR.cc_accounts', c); R.acctGone = pane();
+  // every other MPERR family: set under en, repainted under ko
+  const both = () => { const e = pane(); LANG = 'ko'; const k = pane(); LANG = 'en'; return [e, k]; };
+  const errOf = k => { const e = vm.runInContext('mpErrTxt(MPERR.' + k + ')', c); LANG = 'ko'; const o = vm.runInContext('mpErrTxt(MPERR.' + k + ')', c); LANG = 'en'; return [e, o]; };
+  reset(); TYPED = '10'; await vm.runInContext("mpCcSet('cc_compact_window', null)", c); R.fCheck = both();
+  reset(); TYPED = '10'; vm.runInContext("MPACON = true; MPSRV.cc_accts = [{label: '<w>', path: '/w/settings.json', auto: true, window: 450000, err: null}]", c);
+  await vm.runInContext('mpAcctApply()', c); R.fAcct = errOf('cc_acct0');
+  reset(); TYPED = '300000'; POST = async () => ({ok: false, err: 'weird'});
+  await vm.runInContext("mpCcSet('cc_compact_window', null)", c); R.fSrv = both();
+  reset(); POST = async (u, b) => ({ok: true, value: b.value, hist_err: 'symlink', files: [{label: '<w>', path: '/w/settings.json', status: 'skipped', err: 'symlink'}]});
+  await vm.runInContext("mpCcSet('cc_compact_window', null)", c); TIMERS.length = 0; R.fApplied = both();
+  vm.runInContext("MPSRV = {ok: true, otel: {ok: true, value: 'http://127.0.0.1:8800'}, keys: {port: {value: 8800, default: 8799, src: 'file'}}}; MPERR = {};", c);
+  TYPED = '9000'; POST = async (u, b) => ({ok: true, value: b.value, otel: {ok: false, err: 'symlink'}});
+  await vm.runInContext("mpSrvSet('port', false)", c); R.fOtel = errOf('port');
+  c.UIS.wipe = () => {}; POST = async () => ({ok: false, err: 'weird'});
+  await vm.runInContext('mpUiReset()', c); R.fReset = errOf('uireset');
+  process.stdout.write(JSON.stringify(R));
+})().catch(e => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class ReRead(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        r = subprocess.run(node_e("const ROOT = %s;\n" % json.dumps(ROOT) + REREAD), capture_output=True, text=True, timeout=20, encoding="utf-8")
+        if r.returncode != 0:
+            raise AssertionError(r.stderr)
+        cls.R = json.loads(r.stdout)
+
+    def test_revert_note_then_typing_not_checking(self):
+        self.assertIn("Checking…", self.R["mid"])                   # before the re-read lands
+        self.assertIn("Not applied — a running Claude Code wrote the file back (450000)", self.R["revert"][0])
+        self.assertNotEqual(self.R["revert"][1], 2)
+        self.assertNotIn("Checking…", self.R["typed"])
+
+    def test_revert_note_then_same_value_apply_not_checking(self):
+        self.assertNotIn("Checking…", self.R["same"])
+
+    def test_note_follows_language(self):
+        self.assertIn("적용 안 됨 — 실행 중인 Claude Code 가 파일을 되돌렸습니다 (450000)", self.R["ko"])
+        self.assertNotIn("Not applied", self.R["ko"])
+
+    def test_per_account_reread_failure(self):
+        done, p = self.R["acct"]
+        self.assertNotEqual(done, 2)
+        self.assertIn("Could not re-read", p)
+        self.assertIn("다시 읽지 못했습니다", self.R["acctKo"])
+        self.assertNotIn("Checking…", self.R["acctGone"])
+
+    def test_every_note_family_follows_language(self):
+        en, ko = self.R["fCheck"]
+        self.assertIn("Check the value: min 50000", en)
+        self.assertIn("값 확인: 최소 50000", ko)
+        self.assertEqual(self.R["fAcct"], ["Check the value: min 50000", "값 확인: 최소 50000"])
+        en, ko = self.R["fSrv"]
+        self.assertIn("Save failed: weird", en)
+        self.assertIn("저장 실패: weird", ko)                       # server text itself stays as sent
+        en, ko = self.R["fApplied"]
+        self.assertIn("Applied, but the auto-compact history was not updated: symlink · Applied, but not to: <w> (symlink)", en)
+        self.assertIn("적용됐지만 자동 압축 이력은 못 남겼습니다: 심볼릭 링크 · 적용됐지만 반영 안 된 계정: <w> (심볼릭 링크)", ko)
+        self.assertEqual(self.R["fOtel"], ["OTEL: symlink", "OTEL: 심볼릭 링크"])
+        self.assertEqual(self.R["fReset"], ["Save failed: weird", "저장 실패: weird"])
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
