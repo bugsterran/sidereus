@@ -382,7 +382,7 @@ class DemoTest(unittest.TestCase):
             for ev in e["evidence"] if isinstance(e["evidence"], list) else [e["evidence"]]:
                 self.assertIn(ev["file"], by)
         f = self.get("/api/structure/file", "file=order/OrderService.java&line=3")
-        self.assertEqual(set(f), {"ok", "path", "file", "line", "n", "code", "truncated", "bytes", "enc", "masked", "note"})
+        self.assertEqual(set(f), {"ok", "path", "file", "line", "n", "code", "truncated", "bytes", "enc", "note"})
         self.assertTrue(f["ok"] and f["line"] == 3 and "class OrderService" in f["code"])
         self.assertEqual(f["bytes"], by["order/OrderService.java"]["sz"])
         self.assertEqual(self.get("/api/structure/file", "file=.env"), {"ok": False, "locked": True, "msg": "This file cannot be opened."})

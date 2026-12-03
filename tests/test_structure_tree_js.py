@@ -46,7 +46,7 @@ R.none = strTreeHtml(F, 'zzz', '', '');
 R.cur = strTreeHtml(F, '', 'd:src/app', '').html;
 R.ad = strTreeAdapt('tree', {ok: true, files: ['a.py', {path: 'b.py', sec: 1, sz: 7}, {p: ''}], truncated: 1});
 R.af = strTreeAdapt('file', {ok: false, locked: true});
-R.ok = strTreeAdapt('file', {ok: true, code: 'x', n: 3, bytes: 1, enc: 'cp949', masked: 2});
+R.ok = strTreeAdapt('file', {ok: true, code: 'x', n: 3, bytes: 1, enc: 'cp949'});
 R.st = strTreeAdapt('tree', {ok: true, files: [{p: 'a/n.py', st: 'R'}, {p: 'a/m.py', st: 'M'}, {p: 'g.py', st: 'D'}, {p: 'c.py', st: 'Z'}]});
 R.stn = strTreeAdapt('tree', {ok: true, files: [], stn: {A: 2, M: '3', D: 1}}).stn;
 R.gone = strTreeAdapt('file', {ok: false, gone: true, msg: 'x'});
@@ -121,7 +121,7 @@ R.col = openOf(strTreeFoldAll(new Set(), all, false));
         self.assertTrue(self.R["ad"]["truncated"])
         self.assertTrue(self.R["af"]["locked"])
         self.assertFalse(self.R["af"]["ok"])
-        self.assertEqual((self.R["ok"]["text"], self.R["ok"]["lines"], self.R["ok"]["enc"], self.R["ok"]["masked"]), ("x", 3, "cp949", 2))
+        self.assertEqual((self.R["ok"]["text"], self.R["ok"]["lines"], self.R["ok"]["enc"]), ("x", 3, "cp949"))
         self.assertEqual(self.R["ok"]["note"], "")
 
 

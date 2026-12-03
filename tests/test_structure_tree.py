@@ -104,14 +104,14 @@ class TreeTest(Base):
 
 
 class FileTest(Base):
-    def test_ok_shape_and_redaction(self):
+    def test_ok_shape_shown_as_written(self):
+        # a source viewer shows the file as it is; secret files are locked by name instead (test_refusals)
         self.put("app.py", "a = 1\npassword=hunter22\nb = 2\n")
         out = self.file("app.py", 2)
         self.assertTrue(out["ok"])
-        self.assertNotIn("hunter22", out["code"])
-        self.assertEqual(out["masked"], 1)
+        self.assertIn("password=hunter22", out["code"])
         self.assertEqual((out["file"], out["line"], out["n"], out["enc"], out["truncated"]), ("app.py", 2, 4, "utf-8", False))
-        self.assertEqual(set(out), {"ok", "path", "file", "line", "n", "code", "truncated", "bytes", "enc", "masked", "note"})
+        self.assertEqual(set(out), {"ok", "path", "file", "line", "n", "code", "truncated", "bytes", "enc", "note"})
 
     def test_refusals(self):
         self.put("a.py")

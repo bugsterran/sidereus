@@ -38,7 +38,6 @@ Object.assign(I18N.ko, {
   '— the snapshot before was capped; may be older': '— 그 전 시점은 상한에 걸려 더 이를 수 있습니다',
   '<em>{n}</em> lines · <em>{m}</em> edits': '<em>{n}</em>줄 · 편집 <em>{m}</em>회',
   'Lines per snapshot · {n} points': '스냅샷별 줄 수 · 시점 {n}개',
-  '{n} values masked': '값 {n}개 가림',
   '{n} added': '추가 {n}',
   '{n} modified': '수정 {n}',
   '{n} deleted': '삭제 {n}',

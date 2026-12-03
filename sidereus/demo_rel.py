@@ -215,7 +215,7 @@ def demo_file(path="", file="", line="1"):
         return {"ok": False, "bin": True, "bytes": v, "msg": "This is a binary file."}
     ls = v.split("\n")
     return {"ok": True, "path": _root(path), "file": file, "line": min(max(1, _int1(line)), len(ls)),
-            "n": len(ls), "code": v, "truncated": False, "bytes": len(v.encode()), "enc": "utf-8", "masked": 0, "note": ""}
+            "n": len(ls), "code": v, "truncated": False, "bytes": len(v.encode()), "enc": "utf-8", "note": ""}
 
 
 

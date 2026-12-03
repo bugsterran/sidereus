@@ -12,7 +12,6 @@ import time
 from sidereus.config import claude_home
 from sidereus.claude_roots import accounts as claude_accounts
 from sidereus.gitinfo import _git_slot, git_argv, git_env
-from sidereus.redact import redact
 from sidereus.structure_scan import STRUCT_SKIP
 from sidereus.structure import _struct_src_root
 
@@ -293,7 +292,7 @@ def _decode(data):
 
 
 def structure_file(path=None, file="", line=1):
-    """Body of GET /api/structure/file — one whole file (capped), secrets masked."""
+    """Body of GET /api/structure/file — one whole file (capped), shown as written."""
     root, err = _root_or_err(path)
     if err:
         return err
@@ -336,12 +335,11 @@ def structure_file(path=None, file="", line=1):
     lines = body.split("\n")
     if len(lines) > FILE_MAX_LINES:
         lines, trunc = lines[:FILE_MAX_LINES], True
-    red = [redact(x) for x in lines]
-    masked = sum(1 for a, b in zip(lines, red) if a != b)
+    # ⚠Lines are not redacted: a source viewer that blanks values (`KEY = •••`) reads as if the file held them.
+    #   The guards above stay — secret file names lock, PRIVATE KEY refuses, *.jsonl and ~/.claude refuse.
     note = "" if enc != "replace" else "Characters not readable as UTF-8/CP949 show as replacement characters"
-    return {"ok": True, "path": root, "file": rel, "line": min(line, len(red)), "n": len(red),
-            "code": "\n".join(red), "truncated": trunc, "bytes": size, "enc": enc,
-            "masked": masked, "note": note}
+    return {"ok": True, "path": root, "file": rel, "line": min(line, len(lines)), "n": len(lines),
+            "code": "\n".join(lines), "truncated": trunc, "bytes": size, "enc": enc, "note": note}
 
 
 def _img_ext(p):

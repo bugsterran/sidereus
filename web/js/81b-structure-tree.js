@@ -25,7 +25,7 @@ function strTreeAdapt(kind, j){
   if(!j || !j.ok) return { ok: false, locked: !!(j && j.locked), bin: !!(j && j.bin), gone: !!(j && j.gone), msg: fail.msg, vars: fail.vars };
   const code = (j.code != null) ? j.code : j.text;
   return { ok: true, text: String(code == null ? '' : code), lines: +(j.n || j.lines) || 0, bytes: +j.bytes || 0,
-           truncated: !!j.truncated, enc: String(j.enc || ''), masked: +j.masked || 0, note: j.note ? String(j.note) : '' };
+           truncated: !!j.truncated, enc: String(j.enc || ''), note: j.note ? String(j.note) : '' };
 }
 function strTreeRedraw(){ if(strPop && strPop.tree) strPopPaint(); }
 function strTreeGet(p){
@@ -93,8 +93,7 @@ function strTreeCode(g, q){
   const enc = (g.enc && g.enc !== 'utf-8') ? g.enc : '';
   const notes = (g.truncated ? '<div class=strpnh>' + esc(T('First 512 KB only')) + '</div>' : '')
     + ((g.note || enc) ? '<div class=strpnh>' + esc(T(g.note || 'Not UTF-8 — shown with a guessed encoding'))
-                         + (enc ? ' (' + esc(enc) + ')' : '') + '</div>' : '')
-    + (g.masked > 0 ? '<div class=strpnh>' + esc(T('{n} values masked').replace('{n}', g.masked)) + '</div>' : '');
+                         + (enc ? ' (' + esc(enc) + ')' : '') + '</div>' : '');
   if(!q.fold || q.fold.file !== q.file) q.fold = { file: q.file, ranges: strFoldRanges(g.text, strFoldKind(q.file)), shut: new Set() };
   if(q.line > 0) strFoldReveal(q.fold.ranges, q.fold.shut, q.line - 1);     // a deep link never lands inside a fold
   const md1 = strIsMd(q.file);
