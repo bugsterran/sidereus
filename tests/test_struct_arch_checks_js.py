@@ -12,7 +12,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 FNS = ["mboxIn", "strHdBadge", "hhmm", "archBase", "archHome", "archNoHome", "archChkN", "archChkTools", "archChkLv", "archChkLvLbl", "archChkSevF", "archChkSum", "archChkStat", "archChkSec",
-       "archChkTop", "archChkTopBtn", "archChkHelp", "archChkRule", "archChkKey", "archChkSel", "archChkFixCands", "archChkCandLabel", "archChkPick", "archChkFixBody", "archDmBody", "archChkReqKey", "archChkGoLabel", "archChkSentHtml", "archChkLogHtml", "archChkEntry", "archChkHdBtn", "archChkRunCands", "archChkRunBody", "archChkRunCmds", "archChkScanAt", "archChkRunHtml", "archChkWinHtml"]
+       "archChkTop", "archChkTopBtn", "archChkHelp", "archChkRule", "archChkKey", "archChkSel", "archChkFixCands", "archChkCandLabel", "archChkPick", "archChkFixBody", "archDmBody", "archChkReqKey", "archChkGoLabel", "archChkSentHtml", "archChkLogHtml", "archChkEntry", "archChkHdBtn", "archChkRunCands", "archChkRunBody", "archChkRunCmds", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkHead", "archChkRunHtml", "archChkWinHtml"]
 FNS += ["archChkLast", "archChkLastHtml"]   # last-check line (window header, badge tooltip)
 FNS.append("plCxHint")   # 48b: Codex recipient hint (archChkRunHtml calls it)
 FNS += ["archChkTid", "archChkImgGap", "archChkImgBox", "archChkImgHtml"]   # 84l3: trivy scanner label, image-scan gap line, «Include images» box, base-image groups
@@ -80,7 +80,7 @@ class StructArchChecks(unittest.TestCase):
         self.assertNotIn("<em", r[0])                         # no quality badges / chips
         self.assertNotIn("archckiw", r[0])                    # errors > 0 -> red
         self.assertEqual(r[1:4], ["", "", ""])                # a quality-only payload shows nothing
-        self.assertIn(">보안 문제 0</button>", r[4])               # shown at 0 so missing scanners stay visible
+        self.assertIn(">보안 미점검</button>", r[4])              # no scanner result: still shown, as unknown (not «issues 0»)
         w = run("const c = " + json.dumps(CHECKS) + "; c.tools.forEach(t => { t.n = {warning: 1}; }); console.log(JSON.stringify(archChkTopBtn({checks: {security: c}})));")
         self.assertIn("strbg-archckiw", w)                   # warnings only -> amber
 

@@ -26,8 +26,18 @@ class Unchecked(unittest.TestCase):
         self.assertNotIn("archckiw", r[0])
         self.assertIn(">Security issues 0</button>", r[1])       # ran clean stays amber «issues 0»
         self.assertIn("strbg-archckiw", r[1])
-        self.assertIn(">Security issues 0</button>", r[2])       # «Never checked» unchanged
-        self.assertNotIn("archckin", r[2])
+        self.assertIn(">Security not checked</button>", r[2])   # never scanned is unknown too, not «issues 0»
+        self.assertIn("strbg-archckin", r[2])
+
+    def test_window_never_scanned_head(self):
+        # never scanned: headline and title read «Never checked», no zero counts, no «Top issues 0»
+        r = run("globalThis.lsJson = () => ({}); const qs = " + json.dumps([_d(NEVER), _d(CLEAN)]) + ";"
+                "console.log(JSON.stringify([archChkWinHtml('/r', qs[0], {sel: {}}, []), archChkHead(qs[0], 0),"
+                " archChkHead(qs[1], 0)]));", lang="en")
+        self.assertIn("<b>Never checked</b>", r[0])
+        self.assertNotIn("Top issues", r[0])
+        self.assertNotIn("Critical 0", r[0])
+        self.assertEqual(r[1:], ["Never checked", "Top issues 0"])
 
     def test_window_none_ran_line(self):
         r = run("globalThis.lsJson = () => ({}); const qs = " + json.dumps([_d(NONE_RAN), _d(CLEAN)]) + ";"

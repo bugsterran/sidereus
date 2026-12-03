@@ -55,8 +55,8 @@ function archChkTopBtn(d, p){   // p = repo of the hidden-rule pref, default the
   // stale = scanned commit is not HEAD: same «cut» + ⚠ marking as the diagram stamp (archHeadNote, 84j)
   const old = !!sec.stale, cm = String(sec.commit || '').slice(0, 7), hd = String((d && d.head) || '').slice(0, 7);
   const gap = typeof archChkImgGap === 'function' ? archChkImgGap(sec) : '';
-  // ⚠unknown is not clean: scanned but no scanner ran ok gets its own grey «not checked» badge, never «issues 0»
-  const nr = !!archChkScanAt(d) && !archChkTools(sec).some(t => t.status === 'ok' && t.id !== 'syft');   // ⚠syft lists packages, it checks nothing
+  // ⚠unknown is not clean: never scanned, or scanned with no scanner ok, gets the grey «not checked» badge, never «issues 0»
+  const nr = !archChkRanOk(d);
   const tip = archChkLast(d).txt + '\n' + (gap ? '⚠ ' + gap + '\n' : '') + (old ? T('Scanned commit {n} · HEAD now {m}').replace('{n}', cm).replace('{m}', hd) + '\n' + T('The security results are older than the code — run the security check again.') + '\n' : '')
     + archChkTools(sec).map(t => (typeof archChkTid === 'function' ? archChkTid(t) : String(t.id)) + ' · ' + archChkStat(t)).join('\n') + (hid.length ? '\n' + T('{n} rules hidden').replace('{n}', hid.length) : '');
   return '<button type=button class="strbg strbg-archcki' + (nr ? ' strbg-archckin" style="--bgc:var(--nx-t2,#aab4c3)' : e ? '' : ' strbg-archckiw') + (old ? ' strbg-cut' : '') + '" data-arck aria-haspopup=dialog title="' + esc(tip) + '">'
@@ -194,6 +194,12 @@ function archChkScanAt(d){
   const s = archChkSec(d), n = v => typeof v === 'number' && isFinite(v) ? v : 0;
   return s ? Math.max(n(s.at), n(s.log && s.log.at_scan)) : 0;
 }
+// Pure: true when some scanner ran ok. ⚠syft lists packages, it checks nothing.
+function archChkRanOk(d){ return archChkTools(archChkSec(d)).some(t => t.status === 'ok' && t.id !== 'syft'); }
+// Pure: never scanned = no scan time and no scanner result (older results may lack `at` but still carry tools).
+function archChkNever(d){ return !archChkScanAt(d) && !archChkRanOk(d); }
+// Pure: window headline and title. ⚠Never scanned reads «Never checked», not «Top issues 0» — unknown is not clean.
+function archChkHead(d, n){ return archChkNever(d) ? T('Never checked') : T('Top issues {n}').replace('{n}', n); }
 // Pure: «Last check MM-DD HH:MM · 3d ago» | «Never checked»; old = past 30 days (security-checks runs monthly). now = unix s, default the clock.
 function archChkLast(d, now){
   const at = archChkScanAt(d);
@@ -246,9 +252,10 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
   const nr = !!sec && !!archChkScanAt(d) && !archChkTools(sec).some(t => t.status === 'ok' && t.id !== 'syft');   // same «not checked» rule as archChkTopBtn
   const tids = archChkTools(sec).map(t => String(t.id)).concat(archChkTop(d).map(x => String(x.tool || ''))).filter((t, i, a) => t && a.indexOf(t) === i);
   const why = !cands.length ? T('No live session') : !n ? T('Select at least one issue') : '';
-  let h = '<div class=ckwh><b>' + esc(T('Top issues {n}').replace('{n}', top.length)) + '</b><span>' + esc(cnt)
+  const nv = archChkNever(d);   // never scanned: no zero counts and no second «Never checked» next to the headline
+  let h = '<div class=ckwh><b>' + esc(archChkHead(d, top.length)) + '</b>' + (nv ? '' : '<span>' + esc(cnt)
     + (flt ? ' · ' + esc(T('shown {n} of {m}').replace('{n}', top.length).replace('{m}', all.length)) : '')
-    + '</span>' + (typeof archChkOsvHint === 'function' ? archChkOsvHint(sec) : '') + archChkLastHtml(d) + '<span class=ckwp title="' + esc(p) + '">' + esc(archBase(p) + (cm ? ' · ' + cm : '')) + '</span>'
+    + '</span>') + (typeof archChkOsvHint === 'function' ? archChkOsvHint(sec) : '') + (nv ? '' : archChkLastHtml(d)) + '<span class=ckwp title="' + esc(p) + '">' + esc(archBase(p) + (cm ? ' · ' + cm : '')) + '</span>'
     + '<label class=ckwa><input type=checkbox data-ckall' + (top.length && top.every(x => S.sel && S.sel[archChkKey(x)]) ? ' checked' : '') + '>' + esc(T('Select all')) + '</label>'
     // ⚠ no inline reason span here: it pushed «Run security check» alone onto a second line; the reason is the button title
     + '<span class=ckwbtn><button type=button class="archgo' + (S.req ? ' on' : '') + '" data-ckfix' + (why ? ' disabled title="' + esc(why) + '"' : '') + '>' + esc(T('Request fix') + (n ? ' (' + n + ')' : '')) + '</button>'
@@ -445,7 +452,7 @@ function archChkWinOpen(p){
   if(!w){ note(T('Popup blocked — allow popups for this site.')); return; }
   const css = archChkCssText(document), dc = w.document;
   dc.open();
-  dc.write('<!doctype html><meta charset=utf-8><title>' + esc(T('Top issues {n}').replace('{n}', archChkLiveN(ARCH.cache[p], {}, archChkHidden(p)))) + '</title><style>' + css + '</style>'
+  dc.write('<!doctype html><meta charset=utf-8><title>' + esc(archChkHead(ARCH.cache[p], archChkLiveN(ARCH.cache[p], {}, archChkHidden(p)))) + '</title><style>' + css + '</style>'
     + '<body class=ckwin><div id=ckroot></div><script>' + ARCH_CW_JS + '</' + 'script>');
   dc.close();
   strWinTheme(w);
@@ -472,7 +479,7 @@ function archChkWinPaint(){
   root.innerHTML = archChkWinHtml(S.p, ARCH.cache[S.p], S, cands, archChkFixCands(SESS, S.p, true));
   archChkSplitPaint(root);
   const l2 = root.querySelector('.archckl'); if(l2) l2.scrollTop = st;
-  w.document.title = T('Top issues {n}').replace('{n}', archChkLiveN(ARCH.cache[S.p], S, archChkHidden(S.p))) + ' — ' + archBase(S.p);
+  w.document.title = archChkHead(ARCH.cache[S.p], archChkLiveN(ARCH.cache[S.p], S, archChkHidden(S.p))) + ' — ' + archBase(S.p);
   return true;
 }
 // Events from the issues window (forwarded by ARCH_CW_JS). Esc closes the preview first, then the window.
