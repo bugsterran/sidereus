@@ -36,6 +36,17 @@ console.log(JSON.stringify({h: M.hidden, f: MPF_PEND, w: MW_PEND, d: MPDRAFT, e:
         self.assertEqual((out["d"], out["e"]), ({}, {}))
         self.assertEqual((out["fn"], out["wn"], out["done"]), ({"ok": 1}, {"ok": 1}, {"lang": 1}))
 
+    def test_close_keeps_post_save_outcome(self):
+        # A saved value reverted by a running Claude Code: MPERR set after the save, no draft, MPDONE 2.
+        out = run(PRE + js_fn("cfgDropDrafts") + js_fn("cfgClose") + """
+MPERR.cc_compact_window = 'Not applied'; delete MPDRAFT.cc_compact_window; MPDONE.cc_compact_window = 2;
+MPERR.cc_acct0 = 'bad window';
+cfgClose();
+console.log(JSON.stringify({e: MPERR, d: MPDRAFT, done: MPDONE}));""")
+        self.assertEqual(out["d"], {})
+        self.assertEqual(out["e"], {"cc_compact_window": "Not applied", "cc_acct0": "bad window"})
+        self.assertEqual(out["done"]["cc_compact_window"], 2)
+
     def test_already_closed_touches_nothing(self):
         out = run(PRE + js_fn("cfgDropDrafts") + js_fn("cfgClose") + """
 M.hidden = true; cfgClose();

@@ -389,8 +389,12 @@ function cfgOpen(){
 function cfgDropDrafts(){
   if(typeof MPF_PEND !== 'undefined') MPF_PEND = null;
   if(typeof MW_PEND !== 'undefined') MW_PEND = null;
-  if(typeof MPDRAFT !== 'undefined') for(const k of Object.keys(MPDRAFT)) delete MPDRAFT[k];
-  if(typeof MPERR !== 'undefined') for(const k of Object.keys(MPERR)) delete MPERR[k];
+  // ⚠Only errors paired with an unsaved draft go: MPERR also carries post-save outcomes (re-read revert,
+  // OTEL, per-account notes) whose MPDONE stays set, so dropping them leaves the row on "Checking…".
+  if(typeof MPDRAFT !== 'undefined') for(const k of Object.keys(MPDRAFT)){
+    if(typeof MPERR !== 'undefined') delete MPERR[k];
+    delete MPDRAFT[k];
+  }
 }
 function cfgClose(){
   const m = document.getElementById('cfgm'), g = document.getElementById('gear');
