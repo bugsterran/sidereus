@@ -374,6 +374,8 @@ def _raw_ext():
             continue
     out, seen = [], set()
     for it in _listable(items):
+        if not toolinv.encodes(it):
+            continue
         it["id"] = toolinv.make_id(it["kind"], it["file"], ["@" + it["plat"]] + list(it["key"]))
         if it["id"] not in seen:
             seen.add(it["id"])

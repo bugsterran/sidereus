@@ -57,6 +57,16 @@ def make_id(kind, path, key=None):
     return kind + ":" + hashlib.sha1(src.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
 
 
+def encodes(it):
+    """False when an item's name or key holds a lone surrogate (json.loads accepts "\\ud800").
+    ⚠Such an item is skipped like a TOML key with a bad escape: make_id and the utf-8 reply both raise on it."""
+    try:
+        (str(it.get("name") or "") + json.dumps(list(it.get("key") or []), ensure_ascii=False)).encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def mask_mcp(entry):
     """Deep copy of one MCP entry: `env`/`headers` values -> MASK, secret-flag args masked, args/url redacted."""
     out = copy.deepcopy(entry) if isinstance(entry, dict) else {}
@@ -299,6 +309,8 @@ def _raw_items():
         items += _hook_items(hj, _read_json(hj).get("hooks"), "plugin", "", ro=True, on=on)
     out, seen = [], set()
     for it in items:
+        if not encodes(it):
+            continue
         it["id"] = make_id(it["kind"], it["file"], it["key"])
         if it["id"] not in seen:
             seen.add(it["id"])
@@ -318,7 +330,9 @@ def item_by_id(item_id):
 
 def _item_bytes(it):
     if it["kind"] in ("mcp", "hook"):
-        return len(json.dumps(it.get("entry"), ensure_ascii=False).encode("utf-8"))
+        # ⚠surrogatepass: json.loads accepts a lone "\ud800" in any JSON config; a strict encode raised here,
+        # outside every per-platform guard, and dropped all Claude Code (scan_items) or extra-CLI (scan_all) rows.
+        return len(json.dumps(it.get("entry"), ensure_ascii=False).encode("utf-8", "surrogatepass"))
     return _size(it["path"])
 
 

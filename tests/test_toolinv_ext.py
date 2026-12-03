@@ -248,6 +248,21 @@ class ToolInvExtTest(unittest.TestCase):
             self.assertIn("cx", set(r.get("plat") for r in allr[len(cc):]))   # the Codex rows survive
             self.assertEqual(te.tool_file_all(self._id("cx", "mcp", "x"))[0], 200)
 
+    def test_r5_json_lone_surrogate_keeps_rows(self):
+        # ⚠json.loads accepts "\ud800": a strict utf-8 encode in _item_bytes / make_id dropped every extra-CLI row
+        cfg = os.path.join(self.pi, "mcp.json")
+        cc = tv.scan_items(30)
+        for body, srv in (('{"mcpServers": {"srv": {"command": "\\ud800"}}}', True),    # value: row kept
+                          ('{"mcpServers": {"\\udc00": {"command": "c"}}}', False)):    # name: that item skipped
+            self._w(cfg, body)
+            allr = te.scan_all(30)
+            self.assertEqual(allr[:len(cc)], cc)
+            self.assertEqual(set(r.get("plat") for r in allr[len(cc):]), {"pi", "cx", "gm"})
+            self.assertEqual(any(r.get("plat") == "pi" and r["kind"] == "mcp" and r["name"] == "srv" for r in allr), srv)
+            json.dumps(allr, ensure_ascii=False).encode("utf-8")   # the /api/tools reply still encodes
+        self.assertFalse(tv.encodes({"name": "ok", "key": ["mcpServers", "\udc00"]}))
+        self.assertTrue(tv.encodes({"name": "café", "key": ["mcpServers", "x"]}))
+
     def test_r5_escaped_quoted_key_matches_entry(self):
         # ⚠toml_mcp kept `"caf\u00e9"` undecoded while the entry reader decoded it: raw name on screen, empty detail
         cfg = os.path.join(self.cx, "config.toml")
