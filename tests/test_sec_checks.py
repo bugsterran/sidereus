@@ -405,6 +405,7 @@ FNS = ["strHdBadge", "hhmm", "archBase", "archNoHome", "archChkLv", "archChkLvLb
        "archChkRk", "archChkHidSet", "archChkHidPref", "archChkHidden", "archChkView"]   # hidden-rule view helpers (archChkTopBtn / archChkWinHtml call them)
 FNS += ["ago", "archRunOf", "archRunEl", "archRunHtml", "archChkProgHtml"]   # run progress line (archChkRunHtml calls it)
 FNS += ["archChkScanAt", "archChkLast", "archChkLastHtml", "archChkFixRecHtml"]   # last-check line (badge tooltip, window header)
+FNS += ["archChkRanOk", "archChkNever", "archChkHead"]   # not-checked badge and window headline
 
 
 def run_js(body):
@@ -442,7 +443,8 @@ class Ui(unittest.TestCase):
         self.assertIn("<div class=archckst>점검한 적 없음", win)   # window ends with the (empty) history section
         self.assertNotIn("a.py", plain)                        # no security results -> nothing listed
         self.assertNotIn("<div class=archckst>점검한 적 없음", plain)   # no history section
-        self.assertIn('<span class="ckwlast">점검한 적 없음</span>', plain)   # header last-check line
+        self.assertIn('<b>점검한 적 없음</b>', plain)   # never scanned: the headline says so, no zero counts
+        self.assertNotIn('ckwlast', plain)              # and no second «Never checked» line beside it
         r2 = run_js("console.log(JSON.stringify([archChkRule({rule: 'GHSA-1', cve: ['CVE-2020-8203', '<b>'], pkg: 'lodash'}), archChkRule({rule: 'B105'})]));")
         self.assertEqual(r2, ["GHSA-1 · CVE-2020-8203 · lodash", "B105"])
         self.assertTrue(only.startswith("<button") and only.endswith("</button>") and "보안 문제 1" in only)
