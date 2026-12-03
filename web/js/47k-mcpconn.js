@@ -95,10 +95,11 @@ function mcpcSplit(servers){
 }
 function mcpcClamp(v, lo, hi){ return hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)); }
 // ⚠Positions are clamped inside the stage: an outer-ring label past the edge widened the page at 900px.
-// Rings while every label fits; otherwise a staggered grid of label-sized cells around the core, nearest cells first
-// (local servers nearest, connectors outside them), assigned clockwise. Cells cannot collide; mcpcGrowH grows the
-// stage until there are enough of them. fit = no label overlaps.
-function mcpcGeo(W, H, nIn, nOut, wide){
+// Rings while every label fits and no edge runs through another label: today's ring, then stage-sized rings (single, then
+// alternating radii); otherwise a staggered grid of label-sized cells around the core, nearest cells first (local servers
+// nearest, connectors outside them), assigned clockwise. Cells cannot collide; mcpcGrowH grows the stage until there are
+// enough of them. fit = no label overlaps; ring = a ring was accepted (mcpcGrowH grows for one); fitOnly (mcpcGrowH) skips the grid pick, whose result it never reads.
+function mcpcGeo(W, H, nIn, nOut, wide, fitOnly){
   // ⚠hw is the 136px node (41c): the 120px narrow rule follows the .mcpc container, not this stage width, so never assume it.
   const cx = W / 2, cy = H / 2, hw = wide ? 84 : 68;   // wide = the 168px kind node (41c .mcpcn.kind)
   // Radii follow the stage (its height fits the feed) with the ellipse capped at 1.5:1, so a tall stage is not a ring in a corner.
@@ -107,10 +108,36 @@ function mcpcGeo(W, H, nIn, nOut, wide){
     const a = -Math.PI / 2 + (i + off) * 2 * Math.PI / Math.max(1, n);
     return {a, x: mcpcClamp(cx + Math.cos(a) * rx, w + 4, W - w - 4), y: mcpcClamp(cy + Math.sin(a) * ry, 22, H - 44)};
   };
-  const inner = Array.from({length: nIn}, (_, i) => at(i, nIn, R, RY, 0, hw));
-  const outer = Array.from({length: nOut}, (_, i) => at(i, nOut, R2, R2Y, 0.5, 50));
-  if(!mcpcHits(inner, hw * 2) && !mcpcHits(outer, 100) && !mcpcHits(inner.concat(outer), hw * 2)) return {cx, cy, inner, outer, fit: true};
-  const cw = hw * 2 + 8, ch = 88, cells = [];
+  // ⚠Without the stage-sized rings a crowded ring fell to the grid, whose size depends only on its cells: ~700px across on any width.
+  const MY = Math.max(RY, H / 2 - 70), MX = Math.max(R, W / 2 - hw - 4), M2Y = Math.max(R2Y, H / 2 - 70), M2 = Math.max(R2, W / 2 - 54);
+  const s = nOut ? 0.62 : 1, ws = Array.from({length: nIn + nOut}, (_, i) => i < nIn ? hw : 50);
+  const pt = (t, rx, ry) => ({a: t, x: mcpcClamp(cx + Math.cos(t) * rx, hw + 4, W - hw - 4), y: mcpcClamp(cy + Math.sin(t) * ry, 22, H - 44)});
+  // Stage-sized rings at label-box steps (mcpcBoxT): one ring, then alternating radii (even nodes outside, odd ones a
+  // half step later on a ring scaled by k) — ★22 wide labels at 1402x789: one ring holds 21.2 steps, so only two fit.
+  const ringIn = k => {
+    const no = k === 1 ? nIn : Math.ceil(nIn / 2), ni = nIn - no;
+    const op = mcpcBoxT(Array.from({length: no}, (_, i) => i / Math.max(1, no)), MX * s, MY * s, hw).map(t => pt(t, MX * s, MY * s));
+    // ⚠An inner label's box hangs 70px below its point: centre the box (point + 28) on the ray halfway between the two outer
+    // edges around it; a half step on the ellipse put it across the outer edge beside it.
+    const ip = Array.from({length: ni}, (_, j) => {
+      const p = op[j], q = op[(j + 1) % no], f1 = Math.atan2(p.y - cy, p.x - cx);
+      let f2 = Math.atan2(q.y - cy, q.x - cx);
+      if(f2 < f1) f2 += 2 * Math.PI;
+      const f = (f1 + f2) / 2, t = Math.atan2(MX * Math.sin(f), MY * Math.cos(f));
+      const x = mcpcClamp(cx + Math.cos(t) * MX * s * k, hw + 4, W - hw - 4), y = mcpcClamp(cy + Math.sin(t) * MY * s * k - 28, 22, H - 44);
+      return {a: Math.atan2(y - cy, x - cx), x, y};
+    });
+    return k === 1 ? op : Array.from({length: nIn}, (_, i) => i & 1 ? ip[i >> 1] : op[i >> 1]);
+  };
+  const outerAt = (r2, r2y) => Array.from({length: nOut}, (_, i) => at(i, nOut, r2, r2y, 0.5, 50));
+  const rings = [() => [Array.from({length: nIn}, (_, i) => at(i, nIn, R, RY, 0, hw)), outerAt(R2, R2Y)]]
+    .concat([1, 0.72, 0.66, 0.6, 0.55].map(k => () => [ringIn(k), outerAt(M2, M2Y)]));
+  for(const mk of rings){
+    const [inner, outer] = mk(), all = inner.concat(outer);
+    if(!mcpcHits(inner, hw * 2) && !mcpcHits(outer, 100) && !mcpcHits(all, hw * 2) && !mcpcCross(all, cx, cy, ws)) return {cx, cy, inner, outer, fit: true, ring: true};
+  }
+  const cw = hw * 2 + 8, ch = 88;
+  let cells = [];
   for(let j = -Math.floor((cy - 22) / ch); cy + j * ch <= H - 70; j++){   // 70 = node drawn 14 above its point, up to 82 tall
     const y = cy + j * ch, sx = (j & 1) * cw / 2;
     for(let i = -Math.floor((cx - hw - 4 + sx) / cw); cx + sx + i * cw <= W - hw - 4; i++){
@@ -120,9 +147,25 @@ function mcpcGeo(W, H, nIn, nOut, wide){
     }
   }
   cells.sort((p, q) => p.d - q.d);
+  // Each pick = the nearest cell adding the fewest edges through labels (its edge through picked labels + picked edges through it);
+  // ⚠nearest-only packing put outer nodes behind inner ones, so edges ran through labels. Skipped when there is no choice (or no fit).
+  const need = nIn + nOut, box = (p, q) => mcpcCurveBox(p, cx, cy, q.x - hw, q.y - 14, q.x + hw, q.y + 70);
+  if(cells.length > need && !fitOnly){
+    const got = [];
+    while(got.length < need){
+      let bi = 0, bc = Infinity;
+      for(let i = 0; i < cells.length && bc > 0; i++){
+        let k = 0;
+        for(const p of got){ k += box(cells[i], p) + box(p, cells[i]); if(k >= bc) break; }
+        if(k < bc){ bc = k; bi = i; }
+      }
+      got.push(cells.splice(bi, 1)[0]);
+    }
+    cells = got.sort((p, q) => p.d - q.d);
+  }
   const turn = p => (p.a + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);   // clockwise from 12 o'clock, as the rings
   const pick = cs => cs.sort((p, q) => turn(p) - turn(q)).map(p => ({a: p.a, x: p.x, y: p.y}));
-  return {cx, cy, inner: pick(cells.slice(0, nIn)), outer: pick(cells.slice(nIn, nIn + nOut)), fit: cells.length >= nIn + nOut};
+  return {cx, cy, inner: pick(cells.slice(0, nIn)), outer: pick(cells.slice(nIn, nIn + nOut)), fit: cells.length >= need};
 }
 // Overlapping label boxes among placed nodes (box = w wide, 84 tall: the measured 72..82 px of icon + name + status line).
 // Node name: long names step the font down (41c .mcpct.l1..l3) before any ellipsis; the title keeps the full name.
@@ -136,14 +179,75 @@ function mcpcHits(ps, w){
     if(Math.abs(ps[i].x - ps[j].x) < w && Math.abs(ps[i].y - ps[j].y) < 84) n++;
   return n;
 }
-// Taller stage (60px steps, cap 8000: 150 wide kind nodes at 900px need ~4200) until every label fits; the feed scrolls instead of names piling up.
-function mcpcGrowH(W, H, nIn, nOut, wide){
-  for(let h = H; h < 8000; h += 60) if(mcpcGeo(W, h, nIn, nOut, wide).fit) return h;
-  return 8000;
+// Segment (x0,y0)-(x1,y1) passes through the open box [bx0,bx1]x[by0,by1] (Liang-Barsky clip; touching an edge does not count).
+function mcpcSegBox(x0, y0, x1, y1, bx0, by0, bx1, by1){
+  if(Math.max(x0, x1) <= bx0 || Math.min(x0, x1) >= bx1 || Math.max(y0, y1) <= by0 || Math.min(y0, y1) >= by1) return false;
+  const dx = x1 - x0, dy = y1 - y0;
+  let t0 = 0, t1 = 1;
+  for(let e = 0; e < 4; e++){   // no per-call arrays: the grid pick runs this ~10^6 times for 150 nodes
+    const p = e === 0 ? -dx : e === 1 ? dx : e === 2 ? -dy : dy, q = e === 0 ? x0 - bx0 : e === 1 ? bx1 - x0 : e === 2 ? y0 - by0 : by1 - y0;
+    if(p === 0){ if(q <= 0) return false; continue; }
+    const r = q / p;
+    if(p < 0){ if(r > t1) return false; if(r > t0) t0 = r; }
+    else { if(r < t0) return false; if(r < t1) t1 = r; }
+  }
+  return t1 - t0 > 1e-9;
 }
+// The drawn edge (mcpcPath, node p to the core, bowed 26px) runs through the box; sampled in 8 straight pieces.
+// ⚠Test this curve, not the straight line: an accepted layout must not cross a label on screen.
+function mcpcCurveBox(p, cx, cy, bx0, by0, bx1, by1){
+  const [qx, qy] = mcpcCtl(p.x, p.y, cx, cy, p.a);
+  if(Math.max(p.x, qx, cx) <= bx0 || Math.min(p.x, qx, cx) >= bx1 || Math.max(p.y, qy, cy) <= by0 || Math.min(p.y, qy, cy) >= by1) return false;
+  let x0 = p.x, y0 = p.y;
+  for(let i = 1; i <= 8; i++){
+    const t = i / 8, u = 1 - t, x1 = u * u * p.x + 2 * u * t * qx + t * t * cx, y1 = u * u * p.y + 2 * u * t * qy + t * t * cy;
+    if(mcpcSegBox(x0, y0, x1, y1, bx0, by0, bx1, by1)) return true;
+    x0 = x1; y0 = y1;
+  }
+  return false;
+}
+// Drawn core-to-node edges that run through another node's label box (x±w[j], 14 above to 70 below its point).
+function mcpcCross(ps, cx, cy, ws){
+  let n = 0;
+  for(let i = 0; i < ps.length; i++) for(let j = 0; j < ps.length; j++)
+    if(i !== j && mcpcCurveBox(ps[i], cx, cy, ps[j].x - ws[j], ps[j].y - 14, ps[j].x + ws[j], ps[j].y + 70)) n++;
+  return n;
+}
+// Ellipse angles (clockwise from 12 o'clock) at the given fractions of its length in label-box steps: a step advances
+// max(|dx|/2w, |dy|/84), so flat-top neighbours sit 2w apart and side neighbours one label height apart.
+// ⚠Equal angles wasted the sides: 22 wide labels never fitted on a 612x325 ring that holds 21.
+function mcpcBoxT(fs, rx, ry, w){
+  const M = 720, step = 2 * Math.PI / M, cum = [0];
+  let px = 0, py = -ry;
+  for(let i = 1; i <= M; i++){
+    const t = -Math.PI / 2 + i * step, x = Math.cos(t) * rx, y = Math.sin(t) * ry;
+    cum.push(cum[i - 1] + Math.max(Math.abs(x - px) / (2 * w), Math.abs(y - py) / 84)); px = x; py = y;
+  }
+  let j = 1;
+  return fs.map(f => {
+    const s = f * cum[M];
+    while(j < M && cum[j] < s) j++;   // fs ascend: one pass
+    const d = cum[j] - cum[j - 1];
+    return -Math.PI / 2 + (j - 1 + (d > 0 ? Math.max(0, Math.min(1, (s - cum[j - 1]) / d)) : 0)) * step;
+  });
+}
+// Taller stage (60px steps, cap 8000: 150 wide kind nodes at 900px need ~4200) until every label fits; the feed scrolls instead of names piling up.
+// A grid layout (its edges may cross labels) keeps growing up to 1.25x for room for a ring, else takes the first height that fit.
+function mcpcGrowH(W, H, nIn, nOut, wide){
+  let first = 0;
+  for(let h = H; h < 8000; h += 60){
+    if(first && h > H * 1.25) return first;
+    const g = mcpcGeo(W, h, nIn, nOut, wide, true);
+    if(g.ring) return h;
+    if(g.fit && !first) first = h;
+  }
+  return first || 8000;
+}
+// Bend point of an edge; shared by mcpcPath and mcpcCurveBox so the tested curve is the drawn one.
+function mcpcCtl(x, y, cx, cy, a){ return [(x + cx) / 2 + Math.sin(a) * 26, (y + cy) / 2 - Math.cos(a) * 26]; }
 function mcpcPath(x, y, cx, cy, a){
-  const r = v => Math.round(v * 10) / 10;
-  return 'M' + r(x) + ' ' + r(y) + ' Q ' + r((x + cx) / 2 + Math.sin(a) * 26) + ' ' + r((y + cy) / 2 - Math.cos(a) * 26) + ' ' + r(cx) + ' ' + r(cy);
+  const r = v => Math.round(v * 10) / 10, [qx, qy] = mcpcCtl(x, y, cx, cy, a);
+  return 'M' + r(x) + ' ' + r(y) + ' Q ' + r(qx) + ' ' + r(qy) + ' ' + r(cx) + ' ' + r(cy);
 }
 // One edge; a live one gets a dotted overlay animated in CSS (41c .mcpcfl), so prefers-reduced-motion can stop it.
 function mcpcEdge(s, p, g, now, dim, outer){

@@ -428,3 +428,11 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - Cause: the Harness map honoured both flags, but «Session tools» drew the call legend for Gemini/pi (no per-server calls) and drew an off server (Gemini `mcp.allowed`/excluded, Codex `enabled=false`) like a loadable one with a «Task» action.
 - ⇒ `counts:false` drops the «called», flowing-dots and edge-width legend entries; `on:false` mutes node and edge (`.off`), shows «off» and offers no «Task» (`tests/test_mcpconn_js.py` `test_legend_no_call_entries_without_counts` · `test_off_server_muted_and_no_task`).
 - ⚠A new view of the same servers reads both flags as the Harness map does; never offer a task to a server the CLI will not load.
+
+## «Session tools» graph stayed ~700px wide and ran edges through labels (`web/js/47k-mcpconn.js` `mcpcGeo`)
+- Cause: once the 0.34·H ring overlapped (★22 wide nodes, live 1402×789), the grid fallback kept the cells nearest the core, so the graph was 704–880px across on any width, and packed rows put outer nodes behind inner ones (5–16 drawn edges through other labels).
+- ⇒ Before the grid: stage-sized rings (RY to H/2−70, R to W/2−hw−4) spaced by label-box steps (`mcpcBoxT`), one ring then alternating radii with each inner box centred between the outer edges around it. A ring counts only with no overlap and no drawn curve (`mcpcCtl`, sampled) through a label (`mcpcCross`). `mcpcGrowH` grows a grid stage up to 1.25× to make room for a ring. ★22 nodes: 1402×789 → h 909, 1218px · 1570×960 → 1384px · 2400×960 → 2198px, 0 crossings (`tests/test_mcpconn_kinds_js.py` `test_R5_crowded_ring_uses_stage_and_edges_clear_labels`).
+- ⚠Equal angles waste the ellipse sides: a 612×325 ring holds only 21.2 wide-label steps, so 22 never fit on one ring.
+- ⚠Test the drawn curve, not the straight line: the 26px bow put edges through neighbouring labels.
+- ⚠Narrow stages (≤1100) still fall back to the grid and can keep crossings. Never trade crossings for overlapping labels.
+- ⚠`mcpcGrowH` passes `fitOnly`: the grid pick is O(n²·cells) and must not run on every 60px step.

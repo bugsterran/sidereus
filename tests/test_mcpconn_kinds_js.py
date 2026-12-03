@@ -148,6 +148,30 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertEqual(out["nodes"], 60)
         self.assertFalse(out["undef"])
 
+    def test_R5_crowded_ring_uses_stage_and_edges_clear_labels(self):
+        # 22 wide nodes on the measured stages (1920/1440/1100/900 windows + 1570x960): the grid fallback stayed ~704px
+        # across on any width and its drawn edges ran through other labels. The curve is the mcpcPath one, sampled 40x here.
+        seg = ("const seg = (x0, y0, x1, y1, a, b, c, d) => { let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;"
+               " for(const [p, q] of [[-dx, x0 - a], [dx, c - x0], [-dy, y0 - b], [dy, d - y0]]){ if(p === 0){ if(q <= 0) return false; continue; }"
+               " const r = q / p; if(p < 0){ if(r > t1) return false; t0 = Math.max(t0, r); } else { if(r < t0) return false; t1 = Math.min(t1, r); } }"
+               " return t1 - t0 > 1e-9; };"
+               " const curve = (p, cx, cy, b) => { const m = /Q ([-\\d.]+) ([-\\d.]+)/.exec(mcpcPath(p.x, p.y, cx, cy, p.a)), qx = +m[1], qy = +m[2];"
+               " let x0 = p.x, y0 = p.y; for(let k = 1; k <= 40; k++){ const t = k / 40, u = 1 - t, x1 = u * u * p.x + 2 * u * t * qx + t * t * cx,"
+               " y1 = u * u * p.y + 2 * u * t * qy + t * t * cy; if(seg(x0, y0, x1, y1, ...b)) return true; x0 = x1; y0 = y1; } return false; };")
+        out = _js(seg + " const R = {}; for(const [W, H] of [[1402, 789], [1570, 960], [2400, 960], [982, 609], [1008, 620], [808, 760], [818, 520]]){"
+                  " const w = 84, h = mcpcGrowH(W, H, 22, 0, true), g = mcpcGeo(W, h, 22, 0, true), ps = g.inner, xs = ps.map(p => p.x); let cross = 0;"
+                  " ps.forEach((p, i) => ps.forEach((q, j) => { if(i !== j && curve(p, g.cx, g.cy, [q.x - w, q.y - 14, q.x + w, q.y + 70])) cross++; }));"
+                  " R[W] = {h, H, span: Math.max(...xs) - Math.min(...xs), cross, hits: mcpcHits(ps, w * 2), n: ps.length,"
+                  " out: ps.filter(p => p.x - w < 0 || p.x + w > W || p.y - 14 < 0 || p.y + 68 > h).length}; }"
+                  " console.log(JSON.stringify(R))")
+        for W, r in out.items():
+            self.assertEqual((r["n"], r["hits"], r["out"]), (22, 0, 0), (W, r))   # narrow widths still never overlap
+        for W in ("1402", "1570"):
+            self.assertGreater(out[W]["span"], 1000, (W, out[W]))
+            self.assertEqual(out[W]["cross"], 0, (W, out[W]))                     # no drawn edge runs through another label
+            self.assertLessEqual(out[W]["h"], out[W]["H"] * 1.25, (W, out[W]))   # grown for a ring only within 1.25x
+        self.assertGreater(out["2400"]["span"], out["1570"]["span"])           # a wider stage draws a wider graph
+
     def test_R2_label_full_without_plugin_prefix(self):
         out = _js("console.log(JSON.stringify([mcpcKindLabel('skill', {name: 'plugx:ask', plug: 'plugx'}),"
                   " mcpcKindLabel('skill', {name: 'plugx:deep', plug: 'plugx', kind: 'cmd'}),"
