@@ -55,6 +55,48 @@ class NoBinary(unittest.TestCase):
         self.assertNotIn("claude", ident._BIN_CACHE)
 
 
+
+class Recovers(unittest.TestCase):
+    """A CLI auto-update swaps the binary for a moment: once `claude agents` answers again the
+    «install Claude Code» strip entry goes at once, not after WARN_TTL_S (30 min)."""
+
+    def setUp(self):
+        g = la.agent_view.__globals__
+        self.saved = {k: g[k] for k in ("subprocess",)}
+        self.av = list(la._av_cache), list(la._av_fail)
+        self.wsaved = list(warn._WARN_LOG), set(warn._warned)
+        warn._WARN_LOG[:] = [{"at": la.time.time(), "key": "agents-nobin", "msg": "m", "msgEn": "m", "tv": []},
+                             {"at": la.time.time(), "key": "other", "msg": "o", "msgEn": "o", "tv": []}]
+        warn._warned.update({"agents-nobin", "other"})
+
+        class _R:
+            returncode, stdout = 0, '[{"pid": 7}]'
+
+        class _Sub:
+            TimeoutExpired = la.subprocess.TimeoutExpired
+
+            @staticmethod
+            def run(*a, **kw):
+                return _R()
+        g["subprocess"] = _Sub
+        la._av_fail[0] = 0.0
+        la._av_cache[:] = [0.0, None]
+
+    def tearDown(self):
+        la.agent_view.__globals__.update(self.saved)
+        la._av_cache[:], la._av_fail[:] = self.av
+        warn._WARN_LOG[:], = (self.wsaved[0],)
+        warn._warned.clear()
+        warn._warned.update(self.wsaved[1])
+        lp._stale_clear("agents")
+
+    def test_success_drops_nobin_only(self):
+        self.assertEqual(set(la.agent_view(ttl=0) or {}), {"7"})
+        self.assertEqual([w["key"] for w in warn._WARN_LOG], ["other"])
+        self.assertNotIn("agents-nobin", warn._warned)   # a later miss shows the strip entry again
+        self.assertIn("other", warn._warned)
+
+
 class LiveLogUntouched(unittest.TestCase):
     def test_warn_once_does_not_reach_viewer_err(self):
         live = os.path.join(ROOT, "viewer.err")

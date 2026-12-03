@@ -8,7 +8,7 @@ import time
 from sidereus.memo import Refresher, on_request_path
 from sidereus import claude_roots
 from sidereus.claude_roots import registry_sig as _av_registry_sig
-from sidereus.warn import warn_once
+from sidereus.warn import warn_once, warn_resolved
 from sidereus.ident import bin_path, bin_forget, rich_env
 from sidereus.live_probe import _slow_why, _stale_clear, _stale_mark
 
@@ -203,6 +203,7 @@ def _av_fetch(env, cache, fail, skey, sig, sig_key, fresh):
             cache[0], cache[1] = time.time(), out
             _av_sigs[sig_key] = sig      # taken before the spawn, so a change during it refreshes again
             fail[0] = 0.0                # recovered — lift the negative cache
+            warn_resolved("agents-nobin")   # the binary answered: «install Claude Code» is no longer true
             _av_held[sig_key or ""] = out
             if skey:
                 _stale_clear(skey)

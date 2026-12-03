@@ -185,6 +185,16 @@ def warn_once(key: str, msg: str, soft: bool = False, en: str = None, log: bool 
             del _WARN_LOG[:len(_WARN_LOG) - _WARN_MAX]
 
 
+def warn_resolved(key: str) -> None:
+    """Drop a hard warning the moment its caller sees the condition gone (not muted: it can return at once).
+    ⚠For warnings whose text tells the person to act: waiting out WARN_TTL_S kept «install Claude Code»
+    on the strip for 30 min after a CLI auto-update had already put the binary back."""
+    with _warn_lock:
+        if any(w.get("key") == key for w in _WARN_LOG):
+            _WARN_LOG[:] = [w for w in _WARN_LOG if w.get("key") != key]
+    _warned.discard(key)
+
+
 # ── Catch-all net for silently dead threads ───────────────────
 #   ★Why try inside loops is not enough: threads also start in places we don't track
 #     (e.g. `wkuse_refresh`'s ad-hoc thread). The moment an exception escapes the loop

@@ -119,6 +119,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     ③`POST /api/health/dismiss` — also removes from `_warned`, so it is **not permanent silence.** (✕ rows removed 09-26 — strip click = dismiss all; see «Warning strip split into two layers» below.)
   ⚠A short TTL hides **live** problems of slow loops (`WK_RETRY_S=600` · `QUOTA_SLOW_S=300`).
   ⚠A stopped thread (`dead`) cannot be dismissed — it is not a past event but a current dead state.
+- **«Install Claude Code or add it to PATH» stayed 30 min after a CLI auto-update** (`sidereus/live_agents.py` `agent_view`, `warn.warn_resolved`).
+  The update swaps the binary for a moment, `agents-nobin` fires, and nothing cleared it when `claude agents` answered again.
+  ⇒ the success path calls `warn_resolved("agents-nobin")`: drops the strip entry and `_warned`, no mute (a real miss shows at once). `tests/test_bin_nobin_log.py` `Recovers`.
+  ⚠Use it only where the caller itself proves the condition is gone; TTL-only expiry stays the rule for slow loops.
 - ★★**The failure scan never looked at subagent logs** (measured 2026-09-07~08; a failure alert without the agent and task
   was not actionable). The failure scan used `_recent_transcripts`, which walks
   **only one level**, `<project>/<session>.jsonl`. Subagent logs are
