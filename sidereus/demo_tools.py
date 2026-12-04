@@ -321,13 +321,14 @@ def _demo_catalog(demo_proj):
     return {"groups": d.get("groups") or [], "items": items}
 
 
-def _demo_pipelines(proj, demo_proj, empty_proj=None):
+def _demo_pipelines(proj, demo_proj, empty_proj=None, unlisted=()):
     """GET /api/pipelines in the pipeline.pipelines shape: the demo project plus `empty_proj` (no pipelines, so the empty-project
-    start row is reachable in the demo); the only disk read is the bundled stage catalog."""
+    start row is reachable in the demo); the only disk read is the bundled stage catalog.
+    `unlisted` folders answer as empty projects but stay out of `projects` (the project chips do not change)."""
     if not proj:
         projects = [{"path": demo_proj, "n": 2}] + ([{"path": empty_proj, "n": 0}] if empty_proj else [])
         return 200, {"ok": True, "projects": projects, "added": []}
-    if proj != demo_proj and not (empty_proj and proj == empty_proj):
+    if proj != demo_proj and not (empty_proj and proj == empty_proj) and proj not in unlisted:
         return 400, {"ok": False, "msg": "unknown project"}   # ⚠not 404: the page reads 404 as «feature off»
     agents = [{"name": n, "scope": "project", "desc": d} for n, d in (
         ("code-reviewer", "Reviews a diff for bugs, regressions and rule violations."),

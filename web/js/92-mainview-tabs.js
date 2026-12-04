@@ -198,9 +198,21 @@ function mvHashSync(){
   if(!h || location.hash === '#' + h) return;
   try{ history.replaceState(history.state, '', location.pathname + location.search + '#' + h); }catch(e){ softErr('hash', e); }
 }
-// ⚠A real view change closes UIPOPS + Remove-hook (no outside click on programmatic switches); runs before the new view's work so hnVdGo's popover stays.
+// One page overlay at a time: UIPOPS popovers, the alarm list and saved views, except `keep` (a UIPOPS id, 'alarm' or 'vw').
+// ⚠#bell / #vwb / #gear stop propagation, so the others' outside-click closers never see them — openers call this instead.
+//   The alarm stays while a control inside it has focus (its card actions switch views). ⚠Not #alarm itself:
+//   openAlarm focuses the panel, so counting it kept the alarm under «?» help and across every view switch.
+function ovCloseAll(keep){
+  try{ for(const q of UIPOPS) if(q.id !== keep && popIsOpen(q.id)) q.close(false); }catch(e){ softErr('ovPops', e); }
+  const a = document.activeElement, inAlarm = !!(a && a.id !== 'alarm' && a.closest && a.closest('#alarm'));
+  if(keep !== 'alarm' && !inAlarm && typeof alarmOpen !== 'undefined' && alarmOpen) openAlarm(false);
+  if(keep !== 'vw' && typeof vwClose === 'function') vwClose();
+}
+// ⚠A real view change closes page overlays + Remove-hook (no outside click on programmatic switches, and a mouse tab click
+//   re-renders its own button, so the outside-click guards skip it); runs before the new view's work so hnVdGo's popover stays.
 function mvCloseOverlays(){
-  try{ for(const q of UIPOPS) if(popIsOpen(q.id)) q.close(false); }catch(e){ softErr('mvPops', e); }
+  ovCloseAll();
+  if(typeof ARCH !== 'undefined' && ARCH && ARCH.xm) ARCH.xm = '';   // Structure export menu: redrawn closed on return
   if(typeof HNRM === 'undefined' || !HNRM || typeof hnRmClose !== 'function') return;
   // ⚠hnRmClose focuses its opener; keep focus where it was (the tab button on keyboard switches) unless it was inside the dialog.
   const a = document.activeElement;

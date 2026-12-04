@@ -225,5 +225,6 @@ if(!ISPOP && !ISWP && !ISBP){
     if(i){ const it = VISIT.pop && VISIT.pop[+i.dataset.plvi]; visitPopClose(); visitGo(it); }
   });
   document.addEventListener('pointerdown', e => { if(VISIT.pop && !(e.target.closest && e.target.closest('#plvsm,[data-plvs]'))) visitPopClose(); }, true);
+  popReg('plvsm', '#plvsm,[data-plvs]', visitPopClose);   // like 48b #plrvm: keyboard clicks elsewhere, Esc, a view switch
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && VISIT.pop) visitPopClose(); });
 }

@@ -4,6 +4,8 @@
 // ⚠Metadata only on the list (names · states · paths); the diff is shown only after a click, like the other config-write previews.
 let HC = null, HC_LD = false, HC_AT = 0, HC_AGAIN = false;   // last GET reply · in flight · fetch time (ms) · forced while in flight
 const HCS = {};                             // per plat: {st: 'prev'|'busy'|'done'|'err', diff, base, msg}
+// One unconfirmed preview at a time: several stacked diffs each with «Apply». Outcomes (done/err) stay.
+function hcDropPrev(keep){ for(const k of Object.keys(HCS)) if(k !== keep && HCS[k] && HCS[k].st === 'prev') delete HCS[k]; }
 const HC_TTL = 300000;                      // refetch at most every 5 min from repaints; «Refresh» and «Apply» force it
 const HC_LOGO = { cursor: 'cu', codex: 'cx', gemini: 'gm', copilot: 'cp', pi: 'pi' };
 const hcOn = () => !(typeof FEATS === 'object' && FEATS && FEATS.diag === false);   // ⚠the route 404s with the feature off
@@ -86,7 +88,7 @@ async function hcAct(a, p){
   }
   const s = HCS[p] || {};
   if(a === 'go'){
-    HCS[p] = { st: 'busy' }; hcPaint();
+    hcDropPrev(p); HCS[p] = { st: 'busy' }; hcPaint();
     try{
       const r = await postJSON('/api/hooks/connect', { plat: p, dry: true });
       HCS[p] = r && r.changed === false || !(r && r.diff) ? { st: 'done', msg: T('Already connected') } : { st: 'prev', diff: String(r.diff), base: String(r.base || '') };

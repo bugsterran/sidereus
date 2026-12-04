@@ -503,7 +503,7 @@ async function plSave(write){
   if(!p || !plDirty(p.name) || PLS.saving || p.from) return;   // borrowed: saved only in its own project
   const E = plEnt(p), chk = plgCheck(E.G);
   if(chk.errs.length) return;
-  PLS.saving = true; PLS.msg = ''; plPaint();
+  PLS.saving = true; PLS.msg = ''; PLS.del = null; plRunDrop(); plPaint();   // one write preview at a time: Save replaces a Delete preview and the run request
   let r;
   try{ r = await postJSON('/api/pipelines/save', { proj: PLS.proj, name: p.name, base: p.sha, dry: !write, defaults: E.G.defaults, use: E.G.use || '', rules: E.G.rules, guards: plgGuards(E.G, (PLS.data[PLS.proj]||{}).gate_modes), stages: plSaveStages(E, p, chk.order) }); }
   catch(x){ r = x.body || { ok: false, err: String((x && x.message) || x) }; }
@@ -518,7 +518,7 @@ async function plSave(write){
 async function plDelete(write){
   const p = plCur();
   if(!p || PLS.saving || p.std || (!p.sha && p.ok) || p.from) return;   // ⚠unsaved drafts (std/suggest) have no file (no sha); borrowed rows are deleted only in their own project; an unreadable file (!ok, no sha) is still force-deletable
-  PLS.saving = true; PLS.msg = ''; PLS.diff = null; plPaint();
+  PLS.saving = true; PLS.msg = ''; PLS.diff = null; plRunDrop(); plPaint();
   let r;
   try{ r = await postJSON('/api/pipelines/delete', { proj: PLS.proj, name: p.name, dry: !write }); }
   catch(x){ r = x.body || { ok: false, err: String((x && x.message) || x) }; }

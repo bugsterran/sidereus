@@ -175,6 +175,7 @@ class PipelineEmptyTpl(unittest.TestCase):
             h = s[s.index("document.addEventListener('click', e => {\n  if(!e.target.closest || !e.target.closest('.plw')) return;\n" + head):]
             hs.append(h[:h.index("\n});\n") + 5])
         r = run("let PLS = {proj: '/p', std: '', data: {}};\n"
+                "let PLST_PV = null; function plAgSet(on){ PLAG = !!on; }\n" + js_fn("plStartOnly") + "\n"
                 "let L = []; const document = { addEventListener(t, f){ L.push(f); } };\n" + "\n".join(hs) +
                 "\nconst ev = a => ({ preventDefault(){}, target: { closest: s => s === '.plw' ? {} : (s === a ? {} : null) } });"
                 "\nconst st = () => [!!PLDRAFT, PLSTD, !!PLNEW, PLS.std];"

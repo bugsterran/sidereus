@@ -200,7 +200,7 @@ function pollDown(bad, t0){
   try{ buildSbar(); }catch(e2){}
 }
 document.getElementById('sreload').onclick=()=>location.reload();
-document.getElementById('bell').onclick=(e)=>{ e.stopPropagation(); openAlarm(); };
+document.getElementById('bell').onclick=(e)=>{ e.stopPropagation(); if(!alarmOpen) ovCloseAll('alarm'); openAlarm(); };
 document.getElementById('aclose').onclick=()=>openAlarm(false);
 document.getElementById('aread').onclick=async()=>{
   // Clear only the badge — cards remain as history (empty object = mark all).

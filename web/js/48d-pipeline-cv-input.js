@@ -1,5 +1,5 @@
 function plCvPt(E, cv, e){ const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - E.view.x) / E.view.z, y: (e.clientY - r.top - E.view.y) / E.view.z }; }
-function plTouch(){ PLS.diff = null; PLS.msg = ''; }
+function plTouch(){ PLS.diff = null; PLS.msg = ''; plRunDrop(); }   // an edit disables «Run»: its open request panel would be stale
 // The person laid the cards out (drag, «Arrange»): plSaveStages then saves the shown layout. A fresh entry (load/save/Undo) starts unset.
 function plPlaced(E){ if(E) E.placed = true; }
 function plView(E){ return E.view || (E.view = { x: 0, y: 0, z: 1 }); }

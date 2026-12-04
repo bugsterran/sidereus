@@ -17,7 +17,7 @@ function plCur(){ return CUR; }
 function plLiveProjs(){ return {}; } function plMem(){ return {}; } function plKnown(){ return []; }
 function plDirty(){ return false; } function plPickHtml(){ return ''; } function plBorrowChips(){ return ''; } function plHeadRow(hd, h){ return h; } function plBorrowOf(){ return null; }
 function wfBtns(){ return ''; } function plNewBtn(){ return ''; } function plNewForm(){ return ''; }
-function plPaint(){} function plRefocus(){} function lsSet(){} function plEntKey(n){ return n; }
+function plPaint(){} function plRefocus(){} function lsSet(){} function plEntKey(n){ return n; } function plRunDrop(){}
 async function plLoadProjs(){} async function plLoad(){}
 async function postJSON(u, b){ POSTS.push([u, b]); return b.dry ? { ok: true, path: '/p/.claude/pipelines/bad.json', to: '/bak/x--bad.json' } : { ok: true, backup: '/bak/x--bad.json' }; }
 """

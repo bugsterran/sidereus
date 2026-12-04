@@ -168,7 +168,8 @@ document.addEventListener('click', e => {
   const md = t.closest('#tbbr [data-bmd]');
   if(md){ const on = md.dataset.bmd === 'board'; if(on !== brBoardOn) brBoard(on); return; }
   if(!t.closest('#feed .bdtab')){ if(brBdMenu && !t.closest('.bdmenu')){ brBdMenu = ''; brBoardPaint(); } return; }
-  if(t.closest('.bdck, .bdsbar, [data-bdsel]')) return;   // «Select» mode — 88f's own listeners
+  // «Select» mode — 88f's own listeners. ⚠Close the card menu first: an early return left it open beside the bar's «Relay ▾».
+  if(t.closest('.bdck, .bdsbar, [data-bdsel]')){ if(brBdMenu){ brBdMenu = ''; brBoardPaint(); } return; }
   const mb = t.closest('[data-bdm]');
   if(mb){ brBdMenu = brBdMenu === mb.dataset.bdm ? '' : mb.dataset.bdm; brBoardPaint();
     const n = document.querySelector('#feed .bdmenu button'); if(n) n.focus({ preventScroll: true }); return; }

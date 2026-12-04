@@ -368,3 +368,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the 3 s re-read set MPERR («Not applied» / «Could not re-read») but left MPDONE at 2; typing, an unchanged Apply or `cfgDropDrafts` deleted the note and the row read «Checking…» for good.
 - ⇒ Setting a re-read note deletes MPDONE[key] (`tests/test_mypref_js.py` ReRead).
 - ⚠Every MPERR note is a thunk built at paint (`mpBadF` · `mpAppliedF` · `() => mpSrvErr(r)`); a pre-translated string stays in the old language after a switch. Read it through `mpErrTxt`; user data and server text stay outside T().
+
+## Page overlays stacked or outlived a view switch (`92` `ovCloseAll`)
+- Cause: #bell, #vwb and #gear stop propagation, so the alarm, saved views and UIPOPS popovers never saw each other's opener as an outside click; a mouse tab click re-renders its own button, so the `!document.contains(e.target)` guards skipped it too.
+- ⇒ `ovCloseAll(keep)` closes UIPOPS, the alarm and saved views; every opener (bell, vwb, «?» help, timeline popovers, Settings) and `mvCloseOverlays` call it. Body menus in Pipelines are registered with `popReg`. Shortcuts stay off while the Quota modal is open; ⌘K does nothing over Settings. Test `tests/test_overlay_solo_js.py`.
+- ⚠The alarm stays only while a control inside it has focus: `openAlarm` focuses `#alarm` itself, and counting that kept the alarm under help and across every view switch.

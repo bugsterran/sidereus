@@ -24,6 +24,7 @@ function plCur(){ return PLS.file; }
 function lsGet(){ return 0; }
 function plMeasure(){ return false; }
 function plPaintEdgesNodes(){}
+function plRunDrop(){}
 function plFitPills(){}
 function getComputedStyle(){ return { paddingBottom: '0' }; }
 const ST = () => ({ setProperty(){}, removeProperty(){}, height: '' });

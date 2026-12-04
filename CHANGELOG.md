@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Pipelines: only one panel opens at a time. «Ask AI for a draft», «Start from a template», «+ New pipeline», import, a Workflow pick, the arch-map chip and «Start with recommended setup» close each other; Save, Delete and Run previews no longer show two «Confirm» buttons at once; menus opened from the keyboard close like mouse-opened ones.
+- Alarms, saved views, the shortcut help and the timeline popovers no longer stack, and they close when you switch views; shortcuts no longer act behind the Quota details window, and ⌘K does nothing while Settings is open.
+- Settings: only one hook «Connect» preview at a time, and closing Settings drops unconfirmed previews and unsaved «Per account» values.
+- Board: opening the selection bar's «Relay ▾» closes a card's «Relay ▾» menu.
+- Demo: the «Working now» Workflow row opens its project instead of an error.
 - Pipelines: the template gallery no longer stays above the canvas after you open it in Edit and close Edit, or after a pipeline is created from it.
 - Pipelines: closing Edit also closes the new-pipeline and AI-draft forms; switching project no longer carries the run panel over; leaving the Harness report closes the hook-remove dialog.
 - Switching the main view (tab, keyboard or back button) closes any open popover and the hook-remove dialog instead of leaving them over the new view.

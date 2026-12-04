@@ -75,7 +75,7 @@ async function plStartFetch(write){
   const V = PLST_PV;
   if(!V || V.busy) return;
   const seq = V.seq = (V.seq || 0) + 1, proj = V.proj;
-  V.busy = true; V.err = ''; if(!write) V.diff = null;
+  V.busy = true; V.wr = !!write; V.err = ''; if(!write) V.diff = null;   // wr: 48e plStartOnly keeps a preview whose write is in flight
   plPaint();
   let r;
   const q = { proj: proj, policy: !!V.policy, dry: !write };
@@ -98,7 +98,7 @@ document.addEventListener('click', e => {
   if(t.closest('[data-plstopen]')){ PLST_OPEN = !PLST_OPEN; plPaint(); return; }
   if(t.closest('[data-plsthide]')){ lsSet(PLST_KEY, '1'); PLST_PV = null; plPaint(); return; }
   if(t.closest('[data-plstgo]')){ if(PLST_PV && PLST_PV.proj === PLS.proj){ if(!PLST_PV.busy){ PLST_PV = null; plPaint(); } return; }   // second press closes the preview
-    PLST_PV = { proj: PLS.proj, policy: false, busy: false, diff: null, files: [], cmd: null, det: '', err: '' }; plStartFetch(false); return; }
+    plStartOnly('st'); PLST_PV = { proj: PLS.proj, policy: false, busy: false, diff: null, files: [], cmd: null, det: '', err: '' }; plStartFetch(false); return; }
   if(t.closest('[data-plstok]')) return plStartFetch(true);
   if(t.closest('[data-plstno]')){ if(PLST_PV && !PLST_PV.busy) PLST_PV = null; plPaint(); }
 });

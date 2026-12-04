@@ -134,6 +134,7 @@ function tlPlHeadFill(p){
 }
 function tlPlHeadToggle(b){
   if(popIsOpen('tlplhp')) return tlPlHeadClose(false);
+  ovCloseAll('tlplhp');   // keyboard open: no outside click closed «?»
   const p = popGet('tlplhp', 'thpop tlplhp');
   p.setAttribute('role', 'dialog');
   p.setAttribute('aria-label', T('Pipeline runs'));

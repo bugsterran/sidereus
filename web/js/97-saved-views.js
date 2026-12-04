@@ -71,7 +71,8 @@ function vwPaint(){
   });
 }
 const vwb = document.getElementById('vwb');
-if(vwb) vwb.onclick = (e) => { e.stopPropagation(); vwOpen = !vwOpen; vwPaint(); };
+if(vwb) vwb.onclick = (e) => { e.stopPropagation(); vwOpen = !vwOpen; if(vwOpen) ovCloseAll('vw'); vwPaint(); };
+function vwClose(){ if(vwOpen){ vwOpen = false; vwPaint(); } }   // 92 ovCloseAll: view switch, Settings, other overlays
 // Name asked through the shared dialog (08c uiPrompt); null (Cancel/Esc) or blank saves nothing.
 async function vwSaveRun(){
   const name = ((await uiPrompt(T('Name for the current filter combination?'), {ok: T('Save'), maxlength: VW_NAME_MAX})) || '').trim().slice(0, VW_NAME_MAX);

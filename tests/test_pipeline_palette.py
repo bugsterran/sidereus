@@ -139,7 +139,7 @@ class Palette(unittest.TestCase):
 
     def test_focus_restored_after_repaint(self):
         src = js_all()
-        self.assertRegex(src, r"\[data-plstd\]'\)\)\{ PLSTD = !PLSTD; plPaint\(\); plRefocus\(")
+        self.assertRegex(src, r"\[data-plstd\]'\)\)\{ PLSTD = !PLSTD;[^\n]*plPaint\(\); plRefocus\(")
         self.assertRegex(src, r"PLS\.std = so\.dataset\.plstdopen;[^\n]*plPaint\(\); plRefocus\(")
         self.assertRegex(src, r"\[data-plnew\]'\)\)\{[^\n]*plPaint\(\); plRefocus\('\[data-plnf=name\]'\)")
         for fn in ("plSave", "plDelete", "plNewSend"):          # async repaints end on a control, not BODY

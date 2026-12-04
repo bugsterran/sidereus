@@ -79,7 +79,7 @@ function wfBody(sid, id){
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
   const b = e.target.closest('[data-wfi]');
-  if(b){ PLS.wf = { sid: b.dataset.wfs, id: b.dataset.wfi }; PLNEW = null; PLS.std = ''; PLS.diff = null; PLS.del = null; PLS.msg = ''; plPaint(); return; }
+  if(b){ plStartOnly('wf'); PLS.wf = { sid: b.dataset.wfs, id: b.dataset.wfi }; PLS.diff = null; PLS.del = null; PLS.msg = ''; plPaint(); return; }
   const tr = e.target.closest('tr[data-wfw]');
   if(tr) plOpenWork(tr.dataset.wfw, tr.dataset.tid || '');   // workflow agents have no toolUseId: the agent id opens its own log
 });

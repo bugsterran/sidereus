@@ -86,7 +86,8 @@ def respond(world, path, u):
     if path == "/api/mcp-conn":   # rows of the demo screen itself, so pi and unsupported CLIs answer as live does
         return _demo_mcp_conn(w.now(), _q(u, "sid"), w.state(0, 1).get("sessions") or [])
     if path == "/api/pipelines":
-        return _demo_pipelines(_q(u, "proj"), w.by["web"]["cwd"], w.by["bill"]["cwd"])
+        # ⚠the search session owns the demo Workflow run: a 400 there hid the run body opened from «Working now»
+        return _demo_pipelines(_q(u, "proj"), w.by["web"]["cwd"], w.by["bill"]["cwd"], (w.by["search"]["cwd"],))
     if path == "/api/pipelines/eval":
         return _demo_eval(_q(u, "proj"), w.by["web"]["cwd"], _q(u, "name"))
     if path == "/api/verdict-guide":   # static repo docs (docs/verdicts), no user data

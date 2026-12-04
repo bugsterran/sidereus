@@ -309,6 +309,7 @@ function tlqClose(back){ popHide('tlqp', document.getElementById('tlq'), back); 
 popReg('tlqp', '#tlqp, #tlq', tlqClose);
 function tlqToggle(q){
   if(popIsOpen('tlqp')) return tlqClose(false);
+  ovCloseAll('tlqp');   // keyboard open: no outside click closed «Runs»
   const p = popGet('tlqp', 'thpop tlqp');
   p.setAttribute('role', 'dialog');
   p.setAttribute('aria-label', T('help'));

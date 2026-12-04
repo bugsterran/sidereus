@@ -29,7 +29,7 @@ function plPaint(){ if(PL_OPEN_ON_PAINT) OPEN.rvq = true; }
 
 
 def run(body):
-    code = PRE + js_fn("mvCloseOverlays") + "\n" + js_fn("setMainView") + "\n" + body + "\nprocess.stdout.write(JSON.stringify(R));"
+    code = PRE + js_fn("ovCloseAll") + "\n" + js_fn("mvCloseOverlays") + "\n" + js_fn("setMainView") + "\n" + body + "\nprocess.stdout.write(JSON.stringify(R));"
     r = subprocess.run(node_e(code), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:
         raise AssertionError(r.stderr)

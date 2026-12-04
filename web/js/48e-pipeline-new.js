@@ -117,6 +117,16 @@ function plTplList(){
 // «Standard templates»: GET std[] cards;
 // «Open draft» = PLS.std -> unsaved canvas (plStdBody), saved only through the normal create preview + «Confirm» (tpl 'std:<key>').
 let PLSTD = false;           // card panel open
+// One start panel at a time: closes every one except keep ('new' form · 'draft' AI draft · 'gal' gallery + its draft · 'wf' · 'ag' arch-map chip · 'st' 48l preview).
+// ⚠A 48l preview whose «Confirm» write is in flight stays: dropping it loses the write's reply. [data-plstdsave] keeps the gallery on purpose and does not call this.
+function plStartOnly(keep){
+  if(keep !== 'new') PLNEW = null;
+  if(keep !== 'draft') PLDRAFT = null;
+  if(keep !== 'gal'){ PLSTD = false; PLS.std = ''; }
+  if(keep !== 'wf') PLS.wf = null;
+  if(keep !== 'ag') plAgSet(false);
+  if(keep !== 'st' && PLST_PV && !(PLST_PV.busy && PLST_PV.wr)) PLST_PV = null;
+}
 function plStdList(){
   if(!PLSTD) return '';
   const st = (PLS.data[PLS.proj] || {}).std || [];
@@ -174,10 +184,10 @@ async function plNewSend(write){
 }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
-  if(e.target.closest('[data-plnew]')){ PLNEW = { name: '', title: '', tpl: 'empty', diff: '', busy: false, err: '' }; PLDRAFT = null; PLSTD = false; PLS.std = ''; plPaint(); plRefocus('[data-plnf=name]'); return; }
+  if(e.target.closest('[data-plnew]')){ plStartOnly('new'); PLNEW = { name: '', title: '', tpl: 'empty', diff: '', busy: false, err: '' }; plPaint(); plRefocus('[data-plnf=name]'); return; }
   if(e.target.closest('[data-pltplo]')){ PLTPLO = !PLTPLO; plPaint(); plRefocus('[data-pltplo]'); return; }
-  // ⚠The four «+ New ▾» starts are one panel at a time: opening the gallery closes an open AI draft / new form (48e [data-pldnew] closes the gallery).
-  if(e.target.closest('[data-plstd]')){ PLSTD = !PLSTD; if(PLSTD){ PLDRAFT = null; PLNEW = null; } plPaint(); plRefocus(PLSTD ? '.plstd [data-plstdopen]' : '', '[data-plnewm]'); return; }
+  // ⚠The «+ New ▾» starts, a Workflow pick, the arch-map chip and the 48l preview are one panel at a time (plStartOnly).
+  if(e.target.closest('[data-plstd]')){ PLSTD = !PLSTD; if(PLSTD) plStartOnly('gal'); plPaint(); plRefocus(PLSTD ? '.plstd [data-plstdopen]' : '', '[data-plnewm]'); return; }
   const so = e.target.closest('[data-plstdopen]');
   if(so){ PLS.std = so.dataset.plstdopen; PLS.diff = null; PLS.msg = ''; plPaint(); plRefocus('[data-plstdsave]:not([disabled])', '[data-plnewm]'); return; }   // list stays open: nothing is saved yet, the card shows .on for the opened draft
   if(e.target.closest('[data-plstdx]')){ PLS.std = ''; PLS.msg = ''; plPaint(); return; }   // close the unsaved draft; nothing was written
@@ -185,7 +195,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('[data-plsugsave]')){ const p = plCur(); if(p && p.suggest){ PLNEW = { name: p.name, title: '', tpl: 'suggest:' + p.name, diff: '', busy: false, err: '' }; PLDRAFT = null; plPaint(); } return; }
   const tp = e.target.closest('[data-pltpl]');
   if(tp){ if(PLNEW || PLDRAFT) return; const k = tp.dataset.pltpl; PLNEW = { name: k === 'empty' ? 'main' : k, title: '', tpl: k, diff: '', busy: false, err: '' }; return plNewSend(false); }
-  if(e.target.closest('[data-plimp]')){ PLNEW = { src: 'other', fproj: '', fname: '', name: '', title: '', diff: '', busy: false, err: '' }; PLDRAFT = null; PLSTD = false; PLS.std = ''; plPaint(); return; }
+  if(e.target.closest('[data-plimp]')){ plStartOnly('new'); PLNEW = { src: 'other', fproj: '', fname: '', name: '', title: '', diff: '', busy: false, err: '' }; plPaint(); return; }
   if(e.target.closest('[data-plnx]')){ PLNEW = null; plPaint(); return; }
   if(e.target.closest('[data-plnprev]')) return plNewSend(false);
   if(e.target.closest('[data-plnok]')) return plNewSend(true);
@@ -328,7 +338,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
-  if(e.target.closest('[data-pldnew]')){ PLDRAFT = { desc: '', name: '', sid: '', wf: '', busy: false, err: '' }; PLNEW = null; PLSTD = false; PLS.std = ''; plPaint(); return; }   // one start panel at a time (see [data-plstd])
+  if(e.target.closest('[data-pldnew]')){ plStartOnly('draft'); PLDRAFT = { desc: '', name: '', sid: '', wf: '', busy: false, err: '' }; plPaint(); return; }   // one start panel at a time (plStartOnly)
   if(e.target.closest('[data-pldx]')){ PLDRAFT = null; plPaint(); return; }
   if(e.target.closest('[data-pldgo]')) plDraftSend();
 });

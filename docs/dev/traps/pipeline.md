@@ -587,5 +587,10 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## «+ New ▾» start panels shown together (`48e` `[data-pldnew]` · `[data-plstd]`)
 - Cause: «Ask AI for a draft» cleared only `PLNEW`, and «Start from a template» only toggled `PLSTD`; alternating them left the AI draft form and the template gallery open at once.
-- ⇒ Opening any start panel closes the others: `[data-pldnew]`/`[data-plnew]`/`[data-plimp]` set `PLSTD = false; PLS.std = ''`, opening `[data-plstd]` nulls `PLDRAFT`/`PLNEW`. Test `tests/test_pipeline_empty_tpl_js.py` `test_start_panels_close_each_other`.
+- ⇒ Every start opener goes through `plStartOnly(keep)` (48e): New/Import, AI draft, gallery, Workflow pick, arch-map chip, «Start with recommended setup». Write previews are one at a time too: Save/Delete/Run/edit close each other (`plRunDrop`, 48b). Tests `tests/test_pipeline_empty_tpl_js.py` `test_start_panels_close_each_other` · `tests/test_pipeline_panels_solo_js.py`.
 - ⚠`[data-plstdsave]` opens `PLNEW` with the gallery still open on purpose (the saved card stays marked); only the four menu starts are exclusive.
+
+## Demo Workflow run behind a 400 project (`sidereus/demo_http.py` → `demo_tools._demo_pipelines`)
+- Cause: the demo Workflow run belongs to the «search» session (docs-site folder), but demo `/api/pipelines` accepted only the web and bill folders; «Working now» opened that folder, got 400 "unknown project", and `plBody` stopped at `!d.ok` before the Workflow body.
+- ⇒ `_demo_pipelines(..., unlisted=(search cwd,))` answers it 200 with no pipelines, kept out of `projects`. Test `tests/test_demo_pipelines_wf.py`.
+- ⚠Any demo folder a session row can open in Pipelines must answer 200; adding it to `projects` instead changes the demo project chips.

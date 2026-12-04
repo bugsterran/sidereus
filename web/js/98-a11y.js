@@ -101,6 +101,7 @@ function kbHelpOpen(){
   p.querySelector('.kbhx').onclick = () => kbHelpClose(true);
   p.querySelector('.kbhtour').onclick = () => { kbHelpClose(true); tourOpen(0); };   // ⚠ focus back to the opener first: tourOpen saves activeElement as its Esc return target (98b-tour.js)
   kbHelpFrom = document.activeElement;
+  ovCloseAll('kbhelp');   // alarm / saved views / popovers: two overlays never stack
   p.hidden = false; p.focus();
 }
 popReg('kbhelp', '#kbhelp', kbHelpClose);
@@ -120,6 +121,7 @@ document.addEventListener('keydown', e => {
   if(e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || kbTyping(e.target)) return;
   if(ISPOP || ISWP || ISBP || wkOn || tourIsOpen()) return;   // popup windows / work-log modal / tour (98b) own the keyboard
   const cm = document.getElementById('cfgm'); if(cm && !cm.hidden) return;
+  if(typeof SDRW_OPEN !== 'undefined' && SDRW_OPEN) return;   // Quota details modal: keys must not switch the view behind it
   const k = kbKey(e);
   if(k === '?'){ e.preventDefault(); if(popIsOpen('kbhelp')) kbHelpClose(true); else kbHelpOpen(); return; }
   if(e.repeat) return;

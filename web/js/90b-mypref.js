@@ -214,6 +214,7 @@ function mpCcPane(){
 // «Per account» mode: one auto/window pair per settings.json. MPACON null = derived from the values (not persisted);
 //   MPACD = per-path drafts {auto, win (typed text)} so a seg click repaint keeps typed windows.
 let MPACON = null, MPACD = {}, MPANOTE = '';
+function mpAcctDrop(){ MPACON = null; MPACD = {}; }   // unsaved «Per account» mode and typed values (cfgDropDrafts)
 // Primary first; label/path are user data (esc'd at render, never through T()).
 function mpAcctRows(){
   const K = MPSRV.keys, ex = Array.isArray(MPSRV.cc_accts) ? MPSRV.cc_accts : [];

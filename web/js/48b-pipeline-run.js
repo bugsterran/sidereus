@@ -161,6 +161,7 @@ function plRvPick(v){
   plRvClose(); plPaint();
 }
 document.addEventListener('pointerdown', e => { if(PLRV && !(e.target.closest && e.target.closest('#plrvm,[data-plrv]'))) plRvClose(); }, true);
+popReg('plrvm', '#plrvm,[data-plrv]', plRvClose);   // keyboard clicks, Esc, a view switch and Settings close it too (pointerdown alone missed them)
 document.addEventListener('click', e => {
   const t = e.target.closest ? e.target : null;
   if(!t) return;
@@ -460,6 +461,7 @@ document.addEventListener('pointerdown', e => {
   if(t && t.closest('[data-plpass]')){ e.stopPropagation(); return; }   // capture: the canvas drag handler never sees it
   if(PLPSK && !(t && t.closest('#plpsk'))) plPskClose();
 }, true);
+popReg('plpsk', '#plpsk,[data-plpass]', plPskClose);   // like #plrvm: closes on keyboard clicks elsewhere, Esc, a view switch
 document.addEventListener('click', e => {
   const t = e.target.closest ? e.target : null, b = t && t.closest('[data-plpass]');
   if(b){ const id = b.dataset.plpass; if(PLPSK && PLPSK.id === id) plPskClose(); else plPskOpen(id, b.getBoundingClientRect()); return; }
@@ -606,9 +608,11 @@ function plRunFocusIn(){ const el = document.querySelector('.plrun select, .plru
 // A repaint replaces the layer's nodes; refocus the same control by its data attribute (else focus drops to <body>).
 function plRunRefocus(attr, val){ const el = Array.from(document.querySelectorAll('.plrun [' + attr + ']')).find(x => val == null || x.getAttribute(attr) === val); if(el) el.focus(); }
 function plRunClose(){ PLRUN = null; plPaint(); const b = document.querySelector('.plw [data-plrun]'); if(b) b.focus(); }
+// One write panel at a time: Save/Delete previews and edits close the run request. ⚠A send in flight stays (plRunSend's catch writes PLRUN.busy).
+function plRunDrop(){ if(PLRUN && !PLRUN.busy) PLRUN = null; }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
-  if(e.target.closest('[data-plrun]')){ const p = plCur(); if(p && !p.from){ if(PLRUN && PLRUN.name === p.name){ plRunClose(); return; } PLRUN = { name: p.name, sid: '', req: '', models: {}, busy: false, mode: plModeOf(p.name) }; PLS.msg = ''; plPaint(); plRunFocusIn(); } return; }
+  if(e.target.closest('[data-plrun]')){ const p = plCur(); if(p && !p.from){ if(PLRUN && PLRUN.name === p.name){ plRunClose(); return; } PLRUN = { name: p.name, sid: '', req: '', models: {}, busy: false, mode: plModeOf(p.name) }; PLS.msg = ''; PLS.diff = null; PLS.del = null; plPaint(); plRunFocusIn(); } return; }   // Run replaces an open Save/Delete preview
   if(e.target.closest('[data-plrx]')){ plRunClose(); return; }
   if(PLRUN && e.target.closest('[data-plrmo]')){ PLRUN.mOpen = !PLRUN.mOpen; plPaint(); plRunRefocus('data-plrmo'); return; }
   if(e.target.closest('[data-plgo]')) plRunSend();

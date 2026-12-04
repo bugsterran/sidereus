@@ -47,6 +47,7 @@ document.addEventListener('click', e => {
   if(!b || b.matches('[data-ppk], [data-plprojrm], [data-plnewm], [data-plmode]')) return;
   const on = b.hasAttribute('data-plag');
   if(on === PLAG) return;
+  if(on) plStartOnly('ag');   // the chip replaces the body: no start panel or Workflow view stays open over it
   PLAG = on; plPaint();
 });
 // Borrowed pipelines (GET /api/pipelines `borrowed`): run on this project but defined in another (`from`); read-only here.

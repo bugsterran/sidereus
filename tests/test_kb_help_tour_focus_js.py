@@ -39,7 +39,7 @@ const kbKeyLab = k => k;
 
 class KbHelpTourFocus(unittest.TestCase):
     def run_js(self, body):
-        js = (STUB + "\n".join(js_fn(n) for n in ("kbHelpClose", "kbHelpOpen", "tourOpen", "tourEnd"))
+        js = (STUB + "\n".join(js_fn(n) for n in ("ovCloseAll", "kbHelpClose", "kbHelpOpen", "tourOpen", "tourEnd"))
               + "\nlet kbHelpFrom = null;\nconst opener = mk('button'); opener.id = 'opener';\n"
               + "function openHelp(){ opener.focus(); kbHelpOpen(); OPEN.kbhelp = true; }\n"
               + body)

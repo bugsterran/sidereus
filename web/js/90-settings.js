@@ -376,8 +376,8 @@ function cfgOpen(){
   const m = document.getElementById('cfgm'), g = document.getElementById('gear');
   if(!m) return;
   // ⚠#gear's click stops propagation, so the alarm's bubbling outside-click never closes it — close it here (★ 2026-09-27 interaction audit).
-  if(alarmOpen) openAlarm(false);
-  for(const q of UIPOPS) if(popIsOpen(q.id)) q.close(false);   // UIPOPS popovers opened without a click (keyboard paths)
+  if(typeof ovCloseAll === 'function') ovCloseAll();   // alarm, saved views, UIPOPS popovers, export menu (92)
+  else { if(alarmOpen) openAlarm(false); for(const q of UIPOPS) if(popIsOpen(q.id)) q.close(false); }
   m.hidden = false;
   if(g){ g.classList.add('on'); g.setAttribute('aria-expanded', 'true'); }
   paintCfg();
@@ -395,6 +395,8 @@ function cfgDropDrafts(){
     if(typeof MPERR !== 'undefined') delete MPERR[k];
     delete MPDRAFT[k];
   }
+  if(typeof mpAcctDrop === 'function') mpAcctDrop();
+  if(typeof hcDropPrev === 'function') hcDropPrev();   // unconfirmed «Connect» previews; results stay
 }
 function cfgClose(){
   const m = document.getElementById('cfgm'), g = document.getElementById('gear');
