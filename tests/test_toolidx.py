@@ -346,6 +346,47 @@ class ToolIdxTest(unittest.TestCase):
             rg.scan_items, rg.tools_scanning = saved
         self.assertEqual((got["code"], got["out"]["scanning"], got["out"]["items"]), (200, True, []))
 
+    def test_session_mcp_cold_index_kicks_not_loads(self):
+        """Not loaded + TI_BG: no cold load on the caller thread, one scan kicked, partial answer with scanning=True."""
+        import threading
+        ti.TI_BG = True
+        caller, refreshed, kicked = threading.current_thread(), [], []
+        saved = (ti._refresh, ti._kick)
+        real = ti._refresh
+        ti._refresh = lambda *a: refreshed.append(threading.current_thread()) or real(*a)
+        ti._kick = lambda: kicked.append(1)
+        try:
+            got = ti.session_mcp("s1", NOW - 30 * 86400, NOW)
+        finally:
+            ti._refresh, ti._kick = saved
+        self.assertEqual((got["scanning"], got["uses"], refreshed, kicked), (True, {}, [], [1]))
+        self.assertNotIn(caller, refreshed)
+        ti._bg_warm(NOW)                                  # the kicked scan, run here instead of a thread
+        full = ti.session_mcp("s1", NOW - 30 * 86400, NOW)
+        self.assertEqual((full["scanning"], full["uses"]["mcp:docs"]["n"]), (False, 3))
+
+    def test_session_mcp_busy_scan_does_not_wait(self):
+        """Loaded with a scan thread alive: tool_uses is not called (it would wait on the scan's lock)."""
+        import threading
+        ti.tool_uses(30, now=NOW)
+        ti.TI_BG = True
+        stop = threading.Event()
+        t = threading.Thread(target=stop.wait, args=(5,), daemon=True)
+        t.start()
+        saved = (ti.tool_uses, ti._TI_STATE.get("bg"))
+        ti._TI_STATE["bg"] = t
+
+        def boom(*a, **k):
+            raise AssertionError("tool_uses called while a scan runs")
+        ti.tool_uses = boom
+        try:
+            got = ti.session_mcp("s1", NOW - 30 * 86400, NOW)
+        finally:
+            ti.tool_uses, ti._TI_STATE["bg"] = saved
+            stop.set()
+            t.join()
+        self.assertEqual(got["uses"]["mcp:docs"]["n"], 3)
+
     def test_route_registered(self):
         cs = load()
         self.assertEqual(cs.Handler._GET_ROUTES["/api/tools"].__name__, "_g_tools")

@@ -569,8 +569,14 @@ def _mcp_compute(cut):
 def session_mcp(sid, cut, now=None):
     """One session's own evidence (transcript + subagent files, deduped by id, at/after `cut`): {"uses": {mcp key: {n, last}},
     "kinds": {skill:/agent:/cmd:/hook: key: {n, last}}, "st": {key: {status, err, fail_at, ok_at}}, "auth": {key: ts}, "scanning"}."""
-    tool_uses(30, now)                       # advance the index first (bounded by TI_BUDGET)
-    if not _TI_LOCK.acquire(timeout=TI_SESS_WAIT):
+    # ⚠The cold load (disk + reindex, ★2.3 s) never runs on the request thread, and neither `_kick` nor `tool_uses` is
+    #   called while a scan thread runs: both wait on `_TI_LOCK`, held through the whole cold load (traps/server.md).
+    cold, busy = TI_BG and not _TI_STATE["loaded"], TI_BG and getattr(_TI_STATE.get("bg"), "is_alive", bool)()
+    if cold and not busy:
+        _kick()
+    elif not busy:
+        tool_uses(30, now)                   # advance the index first (bounded by TI_BUDGET)
+    if cold or not _TI_LOCK.acquire(timeout=TI_SESS_WAIT):
         return dict(_TI_SESS.get(sid) or {"uses": {}, "kinds": {}, "st": {}, "auth": {}}, scanning=True)
     try:
         sub, seen, uses, kinds, mc, conn, auth, fail = os.sep + sid + os.sep + "subagents" + os.sep, set(), {}, {}, {}, {}, {}, {}
@@ -606,13 +612,7 @@ def reset():
     """Drop every cache (tests)."""
     global _TI_SEEN
     with _TI_LOCK:
-        _TI_FILES.clear()
-        _TI_KEYS[:] = []
-        _TI_KIDX.clear()
-        _TI_SEEN = array("q")
-        _TI_NEW.clear()
-        _TI_DUP.clear()
-        _TI_RES.clear()
-        _TI_MCP.clear()
-        _TI_SESS.clear()
+        for c in (_TI_FILES, _TI_KIDX, _TI_NEW, _TI_DUP, _TI_RES, _TI_MCP, _TI_SESS):
+            c.clear()
+        _TI_KEYS[:], _TI_SEEN = [], array("q")
         _TI_STATE.update(pending=False, loaded=False, dirty=False, saved=0.0, rv=False)
