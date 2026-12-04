@@ -5,6 +5,8 @@ const MCPC_ICONS = {
   plug: '<path d="M6 1.5v3M10 1.5v3M4 4.5h8v2.5a4 4 0 0 1-8 0zM8 11v3.5"/>',
   spark: '<path d="M8 1.5l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/>',
   slash: '<path d="M10.5 2l-5 12"/>',
+  // Commands: a prompt glyph, because the name already starts with «/» (a slash glyph read as «/ /push»).
+  prompt: '<path d="M2.5 4l4 4-4 4M8 12.5h5.5"/>',
   bot: '<rect x="2.5" y="5" width="11" height="8.5" rx="2"/><path d="M8 2v3M6 9.25h.01M10 9.25h.01"/>',
   bolt: '<path d="M9.5 1.5L3.5 9H8l-1.5 5.5L12.5 7H8z"/>',
   folder: '<path d="M1.5 4.5a1.5 1.5 0 0 1 1.5-1.5h3.25l1.5 1.5H13a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 13 13.5H3A1.5 1.5 0 0 1 1.5 12z"/>',

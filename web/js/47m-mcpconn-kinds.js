@@ -50,7 +50,7 @@ function mcpcKindList(k, items, ctx){
     const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, c.nc), use = mcpcKindUse(k, it, c.now);
     return '<button type=button class="mcpcvi ' + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
       + ' title="' + esc(mcpcKindName(k, it) + ' — ' + mcpcScopeLbl(it.scope) + ' · ' + use) + '"><span class=mcpcti>'
-      + mcpcIcon(k === 'skill' && it.kind === 'cmd' ? 'slash' : MCPC_KIND_ICON[k]) + '</span><span class=mcpcvn>' + esc(mcpcKindText(k, it)) + '</span>'
+      + mcpcIcon(k === 'skill' && it.kind === 'cmd' ? 'prompt' : MCPC_KIND_ICON[k]) + '</span><span class=mcpcvn>' + esc(mcpcKindText(k, it)) + '</span>'
       + '<span class=mcpcvm>' + esc(use) + '</span></button>';
   };
   return '<div class="mcpcv k-' + k + '" role=group aria-label="' + esc(mcpcKindLbl(k)) + '"><div class=mcpcvl>' + items.map(btn).join('') + '</div></div>';

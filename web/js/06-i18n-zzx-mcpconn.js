@@ -10,7 +10,7 @@ Object.assign(I18N.ko, {
   'A session cannot reconnect an MCP server by itself — a person does it in that terminal. Sidereus never touches the terminal.':
     '세션은 MCP 서버를 스스로 다시 붙일 수 없습니다 — 사람이 그 터미널에서 합니다. Sidereus 는 터미널을 건드리지 않습니다.',
   'Actions': '조치',
-  'Called by this session (larger · thicker edge)': '이 세션이 호출함 (크게 · 굵은 선)',
+  'Called by this session (larger · thicker edge)': '이 세션이 호출함 (배지 크게 · 선 진하게)',
   'calls · last': '호출 수 · 마지막',
   'calls since {t} · last': '{t}부터 호출 수 · 마지막',
   'Checked {t}': '{t} 확인',
@@ -24,6 +24,7 @@ Object.assign(I18N.ko, {
   'Diagnose': '진단',
   'Drop a node here to draft a task': '노드를 여기 놓으면 작업 요청 초안',
   'Edge width = calls by this session': '선 굵기 = 이 세션 호출 수',
+  'This session is not live right now, so nothing was sent': '이 세션이 지금 목록에 없어 보내지 않았습니다',
   'Flowing dots = a call in the last 15 min': '흐르는 점 = 15분 안에 호출',
   'Live sessions': '지금 떠 있는 세션',
   'Login steps': '로그인 방법',

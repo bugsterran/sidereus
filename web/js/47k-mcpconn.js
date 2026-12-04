@@ -87,7 +87,7 @@ function mcpcRepaint(){
 function mcpcPick(sid){
   if(!sid || sid === MCPC.sid) return;
   MCPC.sid = sid; MCPC.sel = ''; MCPC.filt = ''; MCPC.cloudOpen = false; MCPC.msg = ''; MCPC.err = '';
-  MCPC.last = mcpcRow(sid); MCPC.miss = 0;
+  MCPC.last = mcpcRow(sid); MCPC.lastAt = mcpcRows().findIndex(x => x.sid === sid); MCPC.miss = 0;
   if(!mcpcSidOk(MCPC.data, sid)) MCPC.data = null;
   lsSet('sidereus.mcpcsid', sid);
 }
@@ -98,10 +98,11 @@ const MCPC_GONE_MS = 30000;
 // Re-picks the top row only with no usable pick, or after MCPC_GONE_MS without the row. now = Date.now() from the caller (tests pass it).
 function mcpcKeep(rows, now){
   const cur = rows.find(x => x.sid === MCPC.sid);
-  if(cur){ MCPC.last = cur; MCPC.miss = 0; return rows; }
+  if(cur){ MCPC.last = cur; MCPC.lastAt = rows.indexOf(cur); MCPC.miss = 0; return rows; }
   if(MCPC.sid && MCPC.last && MCPC.last.sid === MCPC.sid){
     if(!MCPC.miss) MCPC.miss = now;
-    if(now - MCPC.miss < MCPC_GONE_MS) return rows.concat([MCPC.last]);
+    // ⚠Drawn in its last slot: appending it moved the picked chip to the end of the strip and back.
+    if(now - MCPC.miss < MCPC_GONE_MS){ const r = rows.slice(); r.splice(Math.min(+MCPC.lastAt || 0, r.length), 0, MCPC.last); return r; }
   }
   mcpcPick(rows[0].sid);
   return rows;

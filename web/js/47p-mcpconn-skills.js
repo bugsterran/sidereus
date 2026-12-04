@@ -18,7 +18,7 @@ function mcpcSkillCard(k, it, mx, ctx){
   const bar = st === 'st-unknown' ? '' : '<span class=mcpcskr aria-hidden=true><i style="width:' + (st === 'st-used' ? Math.max(4, +it.n / mx * 100) : 0).toFixed(1) + '%"></i></span>';
   return '<button type=button class="mcpcskc ' + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
     + ' title="' + esc(mcpcKindName(k, it) + ' — ' + (cmd ? T('Slash command') : T('Skill', 'skill')) + ' · ' + scope + ' · ' + use) + '">'
-    + '<span class=mcpcski>' + mcpcSkillIco(cmd ? 'slash' : 'spark') + '</span>'
+    + '<span class=mcpcski>' + mcpcSkillIco(cmd ? 'prompt' : 'spark') + '</span>'
     + '<span class=mcpcskb><b class=mcpcskn>' + esc(mcpcKindText(k, it)) + '</b>'
     + '<span class=mcpcskt>' + mcpcSkillIco(mcpcSkillScopeIco(it.scope)) + '<span>' + esc(scope) + '</span></span></span>'
     + '<span class=mcpcsku>' + bar + '<span class=mcpcskv>' + esc(use) + '</span></span></button>';
@@ -36,7 +36,7 @@ function mcpcSkillChip(k, it, ctx){
   const sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), cmd = it.kind === 'cmd', plug = it.plug ? String(it.plug) : '';
   return '<button type=button class="mcpcskp ' + mcpcKindSt(it) + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
     + ' title="' + esc(mcpcKindName(k, it) + ' — ' + (cmd ? T('Slash command') : T('Skill', 'skill')) + ' · ' + mcpcScopeLbl(it.scope) + (plug ? ' · ' + plug : '')
-    + ' · ' + mcpcKindUse(k, it, ctx.now)) + '">' + mcpcSkillIco(cmd ? 'slash' : 'spark') + '<span>' + esc(mcpcKindText(k, it)) + '</span></button>';
+    + ' · ' + mcpcKindUse(k, it, ctx.now)) + '">' + mcpcSkillIco(cmd ? 'prompt' : 'spark') + '<span>' + esc(mcpcKindText(k, it)) + '</span></button>';
 }
 function mcpcSkillFold(k, rows, used, ctx){
   if(!rows.length) return '';

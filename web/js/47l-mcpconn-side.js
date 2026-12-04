@@ -164,6 +164,8 @@ async function mcpcSend(){
   const d = MCPC.data, name = MCPC.sel, row = mcpcRow(MCPC.sid), kd = mcpcKindOf(d), mine = !!(d && d.ok && d.sid === MCPC.sid);
   const it = mine && kd !== 'mcp' ? mcpcKindFind(d, kd, name) : null;
   const srv = mine && kd === 'mcp' ? (d.servers || []).find(s => s && s.name === name) : null;
+  // ⚠While mcpcKeep draws a kept row the session is not in the live rows: say so instead of a silent no-op.
+  if(!row && (srv || it) && !MCPC.sending){ MCPC.msg = T('This session is not live right now, so nothing was sent'); mcpcRepaint(); return false; }
   if(MCPC.sending || !(srv || it) || !row || !(typeof mboxIn === 'function' && mboxIn(row))) return false;
   const act = it ? 'task' : mcpcActOf(srv), n = mcpcNote(MCPC.note[it ? kd + ':' + name : name]);
   if(!MCPC_SENDS.includes(act) || (act === 'task' && !n)) return false;

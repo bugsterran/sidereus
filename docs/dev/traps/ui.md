@@ -379,3 +379,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `mcpcKindStage` = header + the per-kind view (47o/47p/47q, looked up with `typeof`, else `mcpcKindList`); `mcpcSize` returns the fit height for kinds; orbit, `mcpcGrowH` and drag-onto-core stay MCP-only (`tests/test_mcpconn_kinds_js.py` `test_R5_*`).
 - ⚠Every kind item is a `<button data-mcpcn aria-pressed>` with one `st-*` class: the 47k click handler, the morph focus key and the side cards all key on `data-mcpcn`. No `draggable`, no inline position.
 - ⚠Kind colours `--nx-k-*` (41c) are set for dark and light; ★lowest non-text contrast 12-04 dark 5.55 · light 4.89. A new kind needs both themes measured.
+
+## «Session tools» session pick survives a poll without its row (`47k` mcpcKeep · `47l` mcpcSend)
+- Cause: one `/api/state` answer without the picked session (or with it flickering to done) re-picked the top row, so the view jumped to another session with no input.
+- ⇒ `mcpcKeep` draws the last-seen row in its last slot (`MCPC.lastAt`) for `MCPC_GONE_MS` (30 s); `mcpcSend` on such a kept row shows «This session is not live right now, so nothing was sent».
+- ⚠Do not append the kept row (`rows.concat`): the picked chip moved to the end of the strip and back on every flicker.

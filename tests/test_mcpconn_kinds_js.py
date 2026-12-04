@@ -347,8 +347,9 @@ class McpConnKindsJs(unittest.TestCase):
                     self.assertNotIn(bad, tag)
             self.assertNotIn("SECRET", html)
         self.assertIn('aria-pressed="true"', b["ship"][1])
-        self.assertIn(">/ship<", s)                                            # slash icon + /name for a command
-        self.assertIn(_js("console.log(JSON.stringify(mcpcIcon('slash')))"), s)
+        self.assertIn(">/ship<", s)                                            # prompt icon + /name for a command
+        self.assertIn(_js("console.log(JSON.stringify(mcpcIcon('prompt')))"), s)
+        self.assertNotIn(_js("console.log(JSON.stringify(mcpcIcon('slash')))"), s)   # never «/ /ship»
         self.assertIn(">lint<", s)                                             # plugin prefix dropped; the title keeps the full name
 
     def test_R5_every_present_view_keeps_the_contract(self):

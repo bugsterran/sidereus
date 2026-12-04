@@ -86,7 +86,7 @@ class McpConnSkillsJs(unittest.TestCase):
         self.assertTrue(h.startswith('<div class="mcpcv k-skill mcpcsk" role=group aria-label="스킬">'), h[:80])
         cards = _cards(h)
         self.assertEqual([c[1] for c in cards], ["tools:lint", "docs", "alpha", "ship", "odd"])   # unused folded away
-        spark, slash, puzzle, folder, user, eye = _icons("spark", "slash", "puzzle", "folder", "user", "eye")
+        spark, slash, puzzle, folder, user, eye = _icons("spark", "prompt", "puzzle", "folder", "user", "eye")
         self.assertTrue(all((spark, slash, puzzle, folder, user, eye)))
         self.assertEqual(h.count("class=mcpcski>" + spark + "</span>"), 4)
         self.assertEqual(h.count("class=mcpcski>" + slash + "</span>"), 1)

@@ -447,6 +447,17 @@ class McpConnJs(unittest.TestCase):
         self.assertEqual(out[4], [["a"], "a"])
         self.assertNotIn("mcpcPick(rows[0].sid);\n  const row = mcpcRow(", _read(_FS[0]))   # the one-poll repick is gone
 
+    def test_kept_pick_holds_its_strip_slot(self):
+        # A kept row is drawn where it was, not appended: the picked chip must not jump to the end of the strip and back.
+        out = _js("const A = {sid: 'a', plat: 'cc', state: 'wait', project: 'pa'}, B = {sid: 'b', plat: 'cc', state: 'wait', project: 'pb'},"
+                  " C = {sid: 'c', plat: 'cc', state: 'wait', project: 'pc'}; SESS = [A, B, C]; mcpcPick('b'); mcpcKeep(mcpcRows(), 1);"
+                  " SESS = [A, C]; console.log(JSON.stringify(mcpcKeep(mcpcRows(), 2).map(x => x.sid)))")
+        self.assertEqual(out, ["a", "b", "c"])
+
+    def test_task_on_a_kept_row_says_why(self):
+        src = js_fn("mcpcSend")
+        self.assertIn("if(!row && (srv || it) && !MCPC.sending){ MCPC.msg = T('This session is not live right now, so nothing was sent');", src)
+
 
 if __name__ == "__main__":
     unittest.main()
