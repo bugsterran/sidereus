@@ -45,7 +45,10 @@ html[data-ui=next] .mcpce.dim{opacity:.15}
 /* Live edge: round zero-length dashes on a pathLength=100 path, 6 dots, one pass per 4.5 s. ⚠Pale tint: ok-green dots vanished on the ok-green edge. */
 html[data-ui=next] .mcpcfl{fill:none;stroke:color-mix(in srgb,var(--nx-ok) 40%,#fff);stroke-width:7;stroke-linecap:round;stroke-dasharray:0 16.667;animation:mcpcflow 4.5s linear infinite}
 @keyframes mcpcflow{to{stroke-dashoffset:-100}}
+/* 41d hook «Live» dot pulse; kept here because 41d holds scoped rules only. */
+@keyframes mcpchpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--nx-ok) 60%,transparent)}100%{box-shadow:0 0 0 6px transparent}}
 @media (prefers-reduced-motion:reduce){html[data-ui=next] .mcpcfl{animation:none}}
+@media (prefers-reduced-motion:reduce){html[data-ui=next] .mcpchst.live::before{animation:none}}
 html[data-ui=next] .mcpccore{position:absolute;z-index:1;width:150px;height:150px;box-sizing:border-box;padding:10px;border-radius:50%;transform:translate(-50%,-50%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;background:var(--nx-panel);
   border:2px solid var(--nx-active);box-shadow:0 0 0 8px color-mix(in srgb,var(--nx-active) 12%,transparent)}

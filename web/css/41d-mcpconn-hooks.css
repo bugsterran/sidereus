@@ -67,3 +67,14 @@ html[data-ui=next] .mcpchos{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
   html[data-ui=next] .mcpchmn .mcpchev{max-width:360px}
   html[data-ui=next] .mcpchb{grid-column:2;grid-row:2;margin-left:0}
 }
+/* Status mark: «Active» = set up and loaded (kind-colour dot); «Live» = ran within 15 min (green pulsing dot); no hook = dashed ring.
+   Green for Live, not the hook amber, so the two read apart at a glance; the word is always next to the dot except on branch chips (title). */
+html[data-ui=next] .mcpchst{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;font-weight:600;line-height:16px;white-space:nowrap;color:var(--nx-t2)}
+html[data-ui=next] .mcpchst::before{content:"";box-sizing:border-box;width:8px;height:8px;border-radius:50%;flex:none;background:var(--mcpc-kc,var(--nx-warn))}
+html[data-ui=next] .mcpchl .mcpchst{margin-left:auto;padding-left:6px}
+html[data-ui=next] .mcpchev.br .mcpchl .mcpchst{margin-left:2px;padding-left:0}
+html[data-ui=next] .mcpchst.live{color:var(--nx-ok)}
+html[data-ui=next] .mcpchst.live::before{background:var(--nx-ok);animation:mcpchpulse 1.6s ease-out infinite}
+html[data-ui=next] .mcpchst.none::before{background:none;border:1.5px dashed var(--nx-t3)}
+html[data-ui=next] .mcpchs.live .mcpchd{box-shadow:0 0 0 3px color-mix(in srgb,var(--nx-ok) 40%,transparent)}
+html[data-ui=next] .mcpcleg .mcpchst{margin-right:6px;vertical-align:middle}

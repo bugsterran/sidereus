@@ -123,7 +123,7 @@ class McpConnHooksJs(unittest.TestCase):
             self.assertIn('type=button', x)
             self.assertNotIn("draggable", x)
             self.assertNotIn("style=", x)
-        self.assertIn('class="mcpchev st-used"', b["PreToolUse"])
+        self.assertIn('class="mcpchev st-used', b["PreToolUse"])          # (+ live: it ran 50 s ago)
         self.assertIn("<span class=mcpchc>실행 7회</span>", b["PreToolUse"])
         self.assertIn("<span class=mcpcha>", b["PreToolUse"])
         self.assertIn("<span class=mcpchn>Pre<wbr>Tool<wbr>Use</span>", b["PreToolUse"])  # narrow stations wrap at camelCase joins
@@ -131,7 +131,7 @@ class McpConnHooksJs(unittest.TestCase):
         self.assertIn("<span class=mcpchc>안 씀</span>", b["Stop"])
         self.assertIn('class="mcpchev br st-used"', b["PreCompact"])        # branch chip: bare count in mono
         self.assertIn("<span class=mcpchc>2</span>", b["PreCompact"])
-        self.assertIn('<li class="mcpchs used">', h)                          # station knot fills when its event ran
+        self.assertIn('<li class="mcpchs used', h)                          # station knot fills when its event ran
         self.assertIn("<span class=mcpchd>3</span>", h)
 
     def test_R1_selection_and_filter_dim(self):
@@ -197,3 +197,36 @@ class McpConnHooksCss(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class HookActiveLive(unittest.TestCase):
+    """Every listed hook is marked Active; one that ran within MCPC_LIVE_S (server clock) is marked Live instead."""
+
+    def setUp(self):
+        self.h = _flow(_HK)
+        self.b = {re.search(r'data-mcpcn="([^"]*)"', x).group(1): x for x in _buttons(self.h)}
+
+    def test_live_vs_active_marks(self):
+        self.assertIn('class="mcpchst live"', self.b["PreToolUse"])       # 50 s ago
+        self.assertIn('class="mcpchst live"', self.b["SessionStart"])     # 10 s ago
+        self.assertIn('class="mcpchst on"', self.b["PreCompact"])         # 1000 s ago: set up, not live
+        self.assertIn('class="mcpchst on"', self.b["Stop"])               # never ran: still active
+        self.assertIn(" live", re.search(r'class="([^"]*)"', self.b["PreToolUse"]).group(1))
+        self.assertNotIn(" live", re.search(r'class="([^"]*)"', self.b["Stop"]).group(1))
+
+    def test_ghost_has_no_mark_and_live_station_ring(self):
+        st = _stations(self.h)
+        self.assertNotIn("mcpchst", st[5])                                # SessionEnd: no hook, no mark
+        self.assertIn('class="mcpchs used live"', st[2])                  # PreToolUse station
+        self.assertNotIn(" live", st[4][:40])                             # Stop station never ran
+
+    def test_branch_chip_is_dot_only_with_title(self):
+        m = re.search(r'<span class="mcpchst on" title="([^"]*)"></span>', self.b["PreCompact"])
+        self.assertIsNotNone(m)
+        self.assertTrue("Active" in m.group(1) or "\ud65c\uc131" in m.group(1), m.group(1))   # English source or its ko entry
+
+    def test_legend_lists_active_live_none(self):
+        leg = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', kinds: {hook: {items: []}}})))")
+        for s in ('mcpchst on', 'mcpchst live', 'mcpchst none'):
+            self.assertIn(s, leg)
