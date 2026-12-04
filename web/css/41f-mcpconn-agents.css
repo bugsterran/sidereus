@@ -1,0 +1,31 @@
+/* «Session tools» Agents roster (47q-mcpconn-agents.js, R3): scope groups as columns, one button row per agent.
+   Kind colour --mcpc-kc is set on the view root by 41c (.mcpcv.k-agent); the fallback keeps it readable before that lands.
+   ⚠Scoped html[data-ui=next], sizes >= 12px. ★Group columns 4/3/3/2 at view widths 1406/986/1020/820 px (minmax 280 + 12 gap). */
+html[data-ui=next] .mcpcv.k-agent{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start;min-width:0}
+html[data-ui=next] .mcpcag{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px;border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-panel)}
+html[data-ui=next] .mcpcagh{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 6px 8px;margin-bottom:2px;border-bottom:1px solid var(--nx-rule);color:var(--nx-t2)}
+html[data-ui=next] .mcpcagh svg{flex:none;width:14px;height:14px}
+html[data-ui=next] .mcpcagh span{min-width:0;font-size:13px;font-weight:700;color:var(--nx-t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-ui=next] .mcpcagh b{flex:none;padding:0 6px;border-radius:9px;background:var(--nx-hover);font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;font-weight:700;color:var(--nx-t2)}
+html[data-ui=next] .mcpcagh em{flex:none;margin-left:auto;font-style:normal;font-size:12px;font-weight:700;color:var(--mcpc-kc,var(--nx-info))}
+html[data-ui=next] .mcpcagl{display:flex;flex-direction:column;gap:2px;min-width:0}
+/* One-line row, fixed 32px (<= 36px) so a group shows many agents: tile · name + plugin suffix · one mono count cell. */
+html[data-ui=next] .mcpcagr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-width:0;box-sizing:border-box;
+  height:32px;padding:0 6px;border:0;border-radius:8px;background:transparent;color:var(--nx-t1);font:inherit;text-align:left;cursor:pointer}
+html[data-ui=next] .mcpcagr:hover{background:var(--nx-hover)}
+html[data-ui=next] .mcpcagr:focus-visible{outline:2px solid var(--nx-info);outline-offset:-2px}
+html[data-ui=next] .mcpcagr.sel{outline:2px solid var(--nx-info);outline-offset:-2px;background:color-mix(in srgb,var(--nx-info) 8%,var(--nx-panel))}
+html[data-ui=next] .mcpcagi{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:var(--mcpc-kc,var(--nx-info));
+  background:color-mix(in srgb,var(--mcpc-kc,var(--nx-info)) 14%,var(--nx-panel))}
+html[data-ui=next] .mcpcagi svg{width:14px;height:14px}
+html[data-ui=next] .mcpcagn{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden}
+html[data-ui=next] .mcpcagn b,html[data-ui=next] .mcpcagn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-ui=next] .mcpcagn b{flex:0 1 auto;font-size:13px;font-weight:700;color:var(--nx-t1)}
+html[data-ui=next] .mcpcagn span{flex:0 1000 auto;font-size:12px;color:var(--nx-t3)}   /* the plugin suffix gives way before the name */
+html[data-ui=next] .mcpcagc{white-space:nowrap;font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;font-weight:700;color:var(--mcpc-kc,var(--nx-info))}
+/* Unused = dimmed until hover/selection; unknown (counts:false) is never dimmed, only its count reads «—» in t3. */
+html[data-ui=next] .mcpcagr.st-unused{opacity:.45}
+html[data-ui=next] .mcpcagr.st-unused .mcpcagi{color:var(--nx-t3);background:var(--nx-hover)}
+html[data-ui=next] .mcpcagr.st-unused .mcpcagc,html[data-ui=next] .mcpcagr.st-unknown .mcpcagc{color:var(--nx-t3);font-weight:400}
+html[data-ui=next] .mcpcagr.dim{opacity:.2}
+html[data-ui=next] .mcpcagr.st-unused:hover,html[data-ui=next] .mcpcagr.dim:hover,html[data-ui=next] .mcpcagr.sel,html[data-ui=next] .mcpcagr:focus-visible{opacity:1}

@@ -1,6 +1,6 @@
-"""«Connections» kind chips (web/js/47k chips · 47m nodes and cards · 47l send): R1 chips + persisted pick · R2 used/unused
-nodes and bars · R3 hook card, no command text · R4 Task-only detail, confirm-only send · R5 many items never overlap ·
-Non-goal: unsupported CLI says so. Pure functions under node, stubs only."""
+"""«Connections» kind chips (web/js/47k chips · 47m dispatcher, fallback list and cards · 47l send): R1 chips + persisted pick ·
+R2 used/unused items and bars · R3 hook card, no command text · R4 Task-only detail, confirm-only send · R5 view contract, chip and
+legend icons, orbit geometry (MCP) never overlaps · Non-goal: unsupported CLI says so. Pure functions under node, stubs only."""
 import json
 import re
 import shutil
@@ -42,7 +42,13 @@ _SEG = ("const seg = (x0, y0, x1, y1, a, b, c, d) => { let t0 = 0, t1 = 1; const
         " y1 = u * u * p.y + 2 * u * t * qy + t * t * cy; if(seg(x0, y0, x1, y1, ...b)) return true; x0 = x1; y0 = y1; } return false; };"
         " const crossOf = (ps, g, ws) => { let n = 0; ps.forEach((p, i) => ps.forEach((q, j) => {"
         " if(i !== j && curve(p, g.cx, g.cy, [q.x - ws[j], q.y - 14, q.x + ws[j], q.y + 70])) n++; })); return n; };"
-        " const outOf = (ps, ws, W, h) => ps.filter((p, i) => p.x - ws[i] < 0 || p.x + ws[i] > W || p.y - 14 < 0 || p.y + 68 > h).length;")
+        " const outOf = (ps, ws, W, h) => ps.filter((p, i) => p.x - ws[i] < 0 || p.x + ws[i] > W || p.y - 14 < 0 || p.y + 68 > h).length;"
+        # Per-label half-widths for the array form of mcpcGeo (time part at its widest, as the kind orbit sized them).
+        " const wsOf = (k, items, now) => { const ag = ['s', 'm', 'h', 'd'].map(u => AGO(U(99, u))).reduce((a, b) => mcpcTextW(b, 12, false) > mcpcTextW(a, 12, false) ? b : a);"
+        " return items.map(it => { let u = mcpcKindUse(k, it, now); if(+it.n > 0){ const i = u.lastIndexOf(' · '); if(i >= 0) u = u.slice(0, i + 3) + ag; }"
+        " return mcpcLabelHalf(mcpcKindText(k, it), u, 1); }); };")
+# Per-kind renderers off: the 47m fallback list is drawn (47o/47p/47q test their own views).
+_FB = "mcpcHookFlow = undefined; mcpcSkillShelf = undefined; mcpcAgentRoster = undefined;"
 
 
 def _js(body, pre=""):
@@ -59,6 +65,17 @@ def _set(kind, data=_DATA, row=_ROW):
     return "SESS = [%s]; const D = %s; MCPC.sid = D.sid; MCPC.data = D; MCPC.kind = '%s';" % (json.dumps(row), json.dumps(data), kind)
 
 
+# name -> (classes, tag) for every item button (data-mcpcn) in a rendered view.
+def _btns(html):
+    out = {}
+    for tag in re.findall(r"<button\b[^>]*>", html):
+        m = re.search(r'data-mcpcn="([^"]*)"', tag)
+        if m:
+            c = re.search(r'class="([^"]*)"', tag)
+            out[m.group(1)] = (set(c.group(1).split()) if c else set(), tag)
+    return out
+
+
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class McpConnKindsJs(unittest.TestCase):
     def test_R1_four_chips_and_persisted_pick(self):
@@ -70,6 +87,8 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertIn('data-mcpck="mcp" aria-pressed="true"', out["a"])
         self.assertIn('data-mcpck="skill" aria-pressed="true"', out["b"])
         self.assertIn("<span>스킬</span><b>4</b>", out["b"])
+        for k, ic in (("mcp", "plug"), ("skill", "spark"), ("agent", "bot"), ("hook", "bolt")):   # R5: kind icon + colour class on the chip
+            self.assertRegex(out["b"], r'class="mcpck k-%s( on)?" data-mcpck="%s"[^>]*><svg class="mcpci"[^>]*>.*?</svg><span>' % (k, k))
         self.assertEqual((out["kind"], out["store"]), ("skill", "skill"))       # a bad chip value changes nothing
         self.assertIn('data-mcpck="mcp" aria-pressed="true"', out["old"])     # older server: MCP only
         self.assertIn('data-mcpck="skill" aria-pressed="false" disabled', out["old"])
@@ -83,10 +102,11 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertEqual(out, "hook")
 
     def test_R2_used_unused_nodes_and_sorted_bars(self):
-        out = _js(_set("skill") + " console.log(JSON.stringify([mcpcStage(SESS[0], D, 1000, 620), mcpcKindCalls(D, 'skill'), mcpcCoreSum(D)]))")
+        out = _js(_set("skill") + _FB + " console.log(JSON.stringify([mcpcStage(SESS[0], D, 1000, 620), mcpcKindCalls(D, 'skill'), mcpcCoreSum(D)]))")
         st, bars, core = out
-        self.assertRegex(st, r'class="mcpcn kind st-used used"[^>]*data-mcpcn="docs"')
-        self.assertRegex(st, r'class="mcpcn kind st-unused"[^>]*data-mcpcn="&lt;b&gt;x"')
+        b = _btns(st)
+        self.assertEqual(b["docs"][0], {"mcpcvi", "st-used"})
+        self.assertEqual(b["&lt;b&gt;x"][0], {"mcpcvi", "st-unused"})
         self.assertIn("호출 5", st)
         self.assertIn("안 씀", st)
         self.assertIn(">/ship<", st)                                          # slash command under the Skills chip
@@ -95,7 +115,7 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertEqual(core, "씀 3 · 안 씀 1")
 
     def test_R3_hook_card_names_runs_no_command(self):
-        out = _js(_set("hook") + " MCPC.sel = 'PreToolUse'; console.log(JSON.stringify([mcpcStage(SESS[0], D, 1000, 620), mcpcSideHtml(D, SESS[0])]))")
+        out = _js(_set("hook") + _FB + " MCPC.sel = 'PreToolUse'; console.log(JSON.stringify([mcpcStage(SESS[0], D, 1000, 620), mcpcSideHtml(D, SESS[0])]))")
         st, side = out
         self.assertIn("실행 7", st)
         for s in ("PreToolUse:Bash", "PreToolUse:Edit", "~/.claude/settings.json", ">Bash<", "매처"):
@@ -151,14 +171,14 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertIn("메일박스에 로그인하지 않았습니다", out["h"])
 
     def test_R5_many_items_never_overlap(self):
-        # Overlaps and bounds use the same per-label box (mcpcKindWs) the layout spaces by; `true` keeps the 168px box.
-        out = _js(_SEG + " const mk = n => Array.from({length: n}, (_, i) => ({name: 'toolkit:task-' + i, kind: 'skill', scope: 'plugin', plug: 'toolkit', path: '', n: i % 3, last: 9000}));"
+        # Orbit geometry (array form of mcpcGeo): overlaps and bounds use the same per-label box the layout spaces by; `true` keeps the 168px box.
+        out = _js(_SEG + _FB + " const mk = n => Array.from({length: n}, (_, i) => ({name: 'toolkit:task-' + i, kind: 'skill', scope: 'plugin', plug: 'toolkit', path: '', n: i % 3, last: 9000}));"
                   " const R = []; for(const [W, H, n] of [[1406, 834, 60], [986, 834, 60], [1018, 620, 60], [818, 520, 60], [818, 520, 150]]){"
-                  " const ws = mcpcKindWs('skill', mk(n), 10000), h = mcpcGrowH(W, H, n, 0, ws), g = mcpcGeo(W, h, n, 0, ws), ps = g.inner;"
+                  " const ws = wsOf('skill', mk(n), 10000), h = mcpcGrowH(W, H, n, 0, ws), g = mcpcGeo(W, h, n, 0, ws), ps = g.inner;"
                   " const w8 = Array(n).fill(84), h8 = mcpcGrowH(W, H, n, 0, true), g8 = mcpcGeo(W, h8, n, 0, true);"
                   " R.push([W, H, n, h, ps.filter(Boolean).length, mcpcHits(ps, ws), outOf(ps, ws, W, h), h8, mcpcHits(g8.inner, w8), outOf(g8.inner, w8, W, h8)]); }"
                   " const items = mk(60), D = {ok: true, now: 10000, sid: 's', kinds: {skill: {supported: true, items, more: 0}}}; MCPC.kind = 'skill';"
-                  " const st = mcpcStage({sid: 's', plat: 'cc', project: 'p'}, D, 818, mcpcGrowH(818, 520, 60, 0, mcpcKindWs('skill', items, 10000)));"
+                  " const st = mcpcStage({sid: 's', plat: 'cc', project: 'p'}, D, 818, 520);"
                   " console.log(JSON.stringify({R, nodes: (st.match(/<button[^>]*data-mcpcn=/g) || []).length, undef: st.indexOf('undefined') >= 0 || st.indexOf('NaN') >= 0}))")
         for W, H, n, h, placed, hits, outside, h8, hits8, out8 in out["R"]:
             self.assertEqual((placed, hits, outside, hits8, out8), (n, 0, 0, 0, 0), (W, H, n, h))
@@ -169,7 +189,7 @@ class McpConnKindsJs(unittest.TestCase):
     def test_R5_crowded_ring_uses_stage_and_edges_clear_labels(self):
         # 22 hook labels on the measured stages (1920 / 1440 / 1100 / 900 windows + 1570x960 and 2400x960). Spacing every node by the
         # 168px box rang only at 1920; per-label boxes ring at 1440 (972x570 fit, 972x628) and 1100 (1006x618) as well.
-        out = _js(_SEG + " const IT = %s, ws = mcpcKindWs('hook', IT, 10000), R = {};"
+        out = _js(_SEG + " const IT = %s, ws = wsOf('hook', IT, 10000), R = {};"
                   " for(const [W, H] of [[1392, 868], [1402, 789], [1570, 960], [2400, 960], [972, 570], [972, 628], [1006, 618], [806, 520]]){"
                   " const h = mcpcGrowH(W, H, 22, 0, ws), g = mcpcGeo(W, h, 22, 0, ws), ps = g.inner, xs = ps.map(p => p.x);"
                   " R[W + 'x' + H] = {h, H, ring: !!g.ring, span: Math.max(...xs) - Math.min(...xs), cross: crossOf(ps, g, ws), own: mcpcCross(ps, g.cx, g.cy, ws),"
@@ -193,7 +213,7 @@ class McpConnKindsJs(unittest.TestCase):
     def test_R5_grow_tries_the_cap_height(self):
         # 1440x900 live stage 980x607, 22 heavily run hooks: a ring first fits at ~997, 60px steps go 967 -> 1027 past the cap (1001).
         its = [dict(it, n=120) for it in _HK22]
-        out = _js(_SEG + " const IT = %s, ws = mcpcKindWs('hook', IT, 10000), h = mcpcGrowH(980, 607, 22, 0, ws), g = mcpcGeo(980, h, 22, 0, ws), ps = g.inner;"
+        out = _js(_SEG + " const IT = %s, ws = wsOf('hook', IT, 10000), h = mcpcGrowH(980, 607, 22, 0, ws), g = mcpcGeo(980, h, 22, 0, ws), ps = g.inner;"
                   " console.log(JSON.stringify({h, cap: Math.floor(607 * MCPC_GROW), ring: !!g.ring, at967: !!mcpcGeo(980, 967, 22, 0, ws, true).ring,"
                   " hits: mcpcHits(ps, ws), cross: crossOf(ps, g, ws), own: mcpcCross(ps, g.cx, g.cy, ws), out: outOf(ps, ws, 980, h)}))" % json.dumps(its))
         self.assertFalse(out["at967"], out)                                       # the case: no ring on the last 60px step
@@ -201,34 +221,25 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertLessEqual(out["h"], out["cap"], out)
         self.assertEqual((out["hits"], out["cross"], out["own"], out["out"]), (0, 0, 0, 0), out)
 
-    def test_R5_label_width_estimate_and_poll_stability(self):
+    def test_R5_label_width_estimate(self):
         # Estimate vs Chrome canvas widths of the 41c font (bold 13px names, regular 12px status lines): never narrower, at most +10%.
         meas = [["PreToolUse", 13, True, 72.5], ["SubagentStop", 13, True, 92.4], ["Stop", 13, True, 30.3], ["SessionStart", 13, True, 83.2],
                 ["12 runs · 59 min ago", 12, False, 114.6], ["not recorded", 12, False, 72.9], ["기록 없음", 12, False, 44.9]]
-        it = {"name": "PreToolUse", "scope": "user", "plug": "", "path": "", "n": 3}
-        out = _js("const M = %s, it = %s; LANG = 'en';"
-                  " const a = mcpcKindWs('hook', [Object.assign({}, it, {last: 9995})], 10000)[0], b = mcpcKindWs('hook', [Object.assign({}, it, {last: 10000 - 7200})], 10000)[0];"
-                  " const c = mcpcKindWs('hook', [Object.assign({}, it, {last: 10000 - 86400 * 40})], 10000)[0];"
-                  " const items = %s, D = {ok: true, now: 10000, sid: 's', kinds: {hook: {supported: true, items, more: 0}}}; MCPC.kind = 'hook';"
-                  " const ws = mcpcKindWs('hook', items, 10000), h = mcpcGrowH(972, 628, 22, 0, ws), g = mcpcGeo(972, h, 22, 0, ws);"
-                  " const st = mcpcStage({sid: 's', plat: 'cc', project: 'p'}, D, 972, h), drawn = [...st.matchAll(/data-mcpcn=[^>]*left:(-?\\d+)px;top:(-?\\d+)px/g)].map(m => [+m[1], +m[2]]);"
-                  " console.log(JSON.stringify({w: M.map(([s, px, bold]) => mcpcTextW(s, px, bold)), poll: [a, b, c], drawn, geo: g.inner.map(p => [Math.round(p.x), Math.round(p.y)]),"
+        out = _js("const M = %s; LANG = 'en';"
+                  " console.log(JSON.stringify({w: M.map(([s, px, bold]) => mcpcTextW(s, px, bold)),"
                   " big: mcpcLabelHalf('x'.repeat(60), '', 1), fs: mcpcLabelHalf('PreToolUse', '', 1.25) > mcpcLabelHalf('PreToolUse', '', 1)}))"
-                  % (json.dumps(meas), json.dumps(it), json.dumps(_HK22)))
+                  % json.dumps(meas))
         for (s, _, _, m), w in zip(meas, out["w"]):
             self.assertGreaterEqual(w, m, s)
             self.assertLessEqual(w, m * 1.1, s)
-        self.assertEqual(len(set(out["poll"])), 1, out["poll"])                     # seconds, hours, days ago: one width, no ring/grid flip
-        self.assertEqual(out["drawn"], out["geo"])                                  # 47m draws the layout mcpcSize sized (same widths)
-        self.assertEqual(out["big"], 84)                                            # capped at the 168px kind node
+        self.assertEqual(out["big"], 84)                                            # capped at the 168px box
         self.assertTrue(out["fs"])                                                  # a larger --fs widens the box
 
     def test_R2_label_full_without_plugin_prefix(self):
-        out = _js("console.log(JSON.stringify([mcpcKindLabel('skill', {name: 'plugx:ask', plug: 'plugx'}),"
-                  " mcpcKindLabel('skill', {name: 'plugx:deep', plug: 'plugx', kind: 'cmd'}),"
-                  " mcpcKindLabel('hook', {name: 'PostToolUseFailure', plug: ''}), mcpcKindLabel('skill', {name: 'other:x', plug: 'plugx'})]))")
-        self.assertEqual(out, ['<span class="mcpct">ask</span>', '<span class="mcpct">/deep</span>',
-                               '<span class="mcpct l2">PostToolUseFailure</span>', '<span class="mcpct">other:x</span>'])
+        out = _js("console.log(JSON.stringify([mcpcKindText('skill', {name: 'plugx:ask', plug: 'plugx'}),"
+                  " mcpcKindText('skill', {name: 'plugx:deep', plug: 'plugx', kind: 'cmd'}),"
+                  " mcpcKindText('hook', {name: 'PostToolUseFailure', plug: ''}), mcpcKindText('skill', {name: 'other:x', plug: 'plugx'})]))")
+        self.assertEqual(out, ["ask", "/deep", "PostToolUseFailure", "other:x"])
 
     def test_nongoal_unsupported_says_so(self):
         out = _js(_set("skill", data=_UNSUP) + " const a = mcpcStage(SESS[0], D, 1000, 620), s = mcpcSideHtml(D, SESS[0]);"
@@ -252,7 +263,7 @@ class McpConnKindsJs(unittest.TestCase):
         data = dict(_DATA, plat="cx", counts=False, kinds={"skill": {"supported": True, "items": items, "more": 0, "counts": False},
                                                           "agent": {"supported": True, "items": [], "more": 0, "counts": False},
                                                           "hook": {"supported": True, "items": hk, "more": 0, "counts": False}})
-        out = _js(_set("skill", data=data) + " MCPC.filt = 'used'; LANG = 'en';"
+        out = _js(_set("skill", data=data) + _FB + " MCPC.filt = 'used'; LANG = 'en';"
                   " const st = mcpcStage(SESS[0], D, 1000, 620), t = mcpcKindTiles(D, 'skill'), c = mcpcKindCalls(D, 'skill'), s = mcpcKindSum(D, 'skill');"
                   " MCPC.kind = 'hook'; MCPC.sel = 'Stop'; const h = mcpcKindDetail(D, SESS[0], 'hook');"
                   " console.log(JSON.stringify({st, t, c, s, h, filt: MCPC.filt}))")
@@ -262,21 +273,21 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertNotIn(" on\"", out["t"])
         self.assertIn("not recorded", out["c"])
         self.assertNotIn("None yet", out["c"])
-        self.assertEqual(len(re.findall(r'class="mcpcn kind st-unknown"[^>]*title="[^"]*not recorded"', out["st"])), 3)
+        self.assertEqual(len(re.findall(r'class="mcpcvi st-unknown"[^>]*title="[^"]*not recorded"', out["st"])), 3)
         self.assertNotIn(" dim", out["st"])                                  # a stale filter hides nothing
         self.assertEqual(out["filt"], "used")                                # state kept for a counted session
         self.assertIn("not recorded", out["h"])
         self.assertNotIn("None yet", out["h"])
 
     def test_R4_cc_block_without_counts_unchanged(self):
-        out = _js(_set("skill") + " LANG = 'en'; const a = [mcpcKindSum(D, 'skill'), mcpcKindTiles(D, 'skill')]; MCPC.filt = 'used';"
+        out = _js(_set("skill") + _FB + " LANG = 'en'; const a = [mcpcKindSum(D, 'skill'), mcpcKindTiles(D, 'skill')]; MCPC.filt = 'used';"
                   " const st = mcpcStage(SESS[0], D, 1000, 620); MCPC.filt = ''; const D2 = Object.assign({}, D, {kinds: {skill: {supported: true, items: [D.kinds.skill.items[1]], more: 0}}});"
                   " console.log(JSON.stringify(a.concat([st, mcpcKindCalls(D2, 'skill'), mcpcKindNoCount(D.kinds.skill)])))")
         s, t, st, c, nc = out
         self.assertEqual(s, "3 used · 1 unused")
         self.assertEqual(re.findall(r"<b>(\d+)</b>", t), ["3", "1"])
         self.assertNotIn("disabled", t)
-        self.assertRegex(st, r'class="mcpcn kind st-unused dim"')             # filter still applies to a counted block
+        self.assertRegex(st, r'class="mcpcvi st-unused dim"')                 # filter still applies to a counted block
         self.assertIn("None yet", c)
         self.assertFalse(nc)
 
@@ -287,9 +298,93 @@ class McpConnKindsJs(unittest.TestCase):
         cc, pi, old = out
         self.assertEqual(cc, old)                                             # a CC block keeps today's legend
         self.assertIn("Used by this session", cc)
-        self.assertIn('st-unknown"></i>not recorded', pi)
+        self.assertRegex(pi, r'<i class="mcpclk st-unknown"><svg class="mcpci"[^>]*>.*?</svg></i>not recorded')
         for s in ("Used by this session", "Not used", "Edge width", "Flowing dots"):
             self.assertNotIn(s, pi)
+        for s in ("Edge width", "Flowing dots"):                              # kind views draw no edges
+            self.assertNotIn(s, cc)
+        self.assertIn('<div class="mcpcleg k-skill"><span><i class="mcpclk st-used"><svg class="mcpci"', cc)   # R5: kind icon in the legend
+
+    def test_R5_dispatcher_calls_kind_views_with_ctx(self):
+        # 47m mcpcKindStage hands (kind, items, ctx) to the per-kind renderer and adds the header and the cap line around it.
+        nc = dict(_DATA, plat="cx", kinds=dict(_DATA["kinds"], agent={"supported": True, "items": _AG, "more": 4, "counts": False}))
+        stub = ("const CALLS = []; const mk = tag => (k, items, ctx) => { CALLS.push([tag, k, items.map(x => x.name), ctx]); return '<div class=\"mcpcv k-' + k + '\">' + tag + '</div>'; };"
+                " mcpcHookFlow = mk('HF'); mcpcSkillShelf = mk('SS'); mcpcAgentRoster = mk('AR');")
+        out = _js(_set("hook") + stub + " const h = mcpcStage(SESS[0], D, 1000, 620); MCPC.kind = 'skill'; const s = mcpcStage(SESS[0], D, 1000, 620);"
+                  " const N = %s; MCPC.data = N; MCPC.kind = 'agent'; const a = mcpcStage(SESS[0], N, 1000, 620);"
+                  " console.log(JSON.stringify({h, s, a, CALLS}))" % json.dumps(nc))
+        self.assertEqual([c[:3] for c in out["CALLS"]], [["HF", "hook", ["PreToolUse", "Stop"]], ["SS", "skill", ["docs", "<b>x", "ship", "lint"]],
+                                                         ["AR", "agent", ["reviewer", "Explore"]]])
+        self.assertEqual(out["CALLS"][0][3], {"now": 10000, "nc": False, "plat": "cc"})
+        self.assertEqual(out["CALLS"][2][3], {"now": 10000, "nc": True, "plat": "cx"})
+        h = out["h"]
+        self.assertTrue(h.startswith('<div class="mcpcvh k-hook"><span class=mcpcti><svg class="mcpci"'), h)
+        for t in ("<b>proj</b>", "sid-aaaa", "HF"):
+            self.assertIn(t, h)
+        self.assertNotIn("mcpccore", h)                                       # no orbit core, no drop target
+        self.assertNotIn("mcpcst", h)
+        self.assertIn("SS", out["s"])
+        self.assertIn("<em>씀 3 · 안 씀 1</em>", out["s"])                     # header summary = mcpcKindSum
+        self.assertIn("class=mcpcmore", out["a"])                             # «{n} more not drawn» stays under the view
+        self.assertIn("기록 없음 6", out["a"])                                  # counts:false: unknown, never «0 used»
+
+    def test_R5_fallback_list_button_contract(self):
+        out = _js(_set("skill") + _FB + " MCPC.sel = 'ship'; MCPC.filt = 'unused'; const s = mcpcStage(SESS[0], D, 1000, 620);"
+                  " MCPC.filt = ''; MCPC.kind = 'agent'; const a = mcpcStage(SESS[0], D, 1000, 620); MCPC.kind = 'hook'; const h = mcpcStage(SESS[0], D, 1000, 620);"
+                  " console.log(JSON.stringify({s, a, h}))")
+        s = out["s"]
+        self.assertRegex(s, r'<div class="mcpcv k-skill" role=group aria-label="스킬">')
+        b = _btns(s)
+        self.assertEqual(sorted(b), ["&lt;b&gt;x", "docs", "lint", "ship"])
+        self.assertEqual(b["ship"][0], {"mcpcvi", "st-used", "sel", "dim"})
+        self.assertEqual(b["&lt;b&gt;x"][0], {"mcpcvi", "st-unused"})
+        for html in out.values():
+            for _, (cls, tag) in _btns(html).items():
+                self.assertTrue(tag.startswith("<button type=button "), tag)
+                self.assertRegex(tag, r'aria-pressed="(true|false)"')
+                self.assertEqual(len(cls & {"st-used", "st-unused", "st-unknown"}), 1, tag)
+                for bad in ("draggable", "style="):
+                    self.assertNotIn(bad, tag)
+            self.assertNotIn("SECRET", html)
+        self.assertIn('aria-pressed="true"', b["ship"][1])
+        self.assertIn(">/ship<", s)                                            # slash icon + /name for a command
+        self.assertIn(_js("console.log(JSON.stringify(mcpcIcon('slash')))"), s)
+        self.assertIn(">lint<", s)                                             # plugin prefix dropped; the title keeps the full name
+
+    def test_R5_every_present_view_keeps_the_contract(self):
+        # Whatever renderer is loaded (47o/47p/47q or the fallback): item buttons carry data-mcpcn, aria-pressed and one st-*; no drag.
+        out = _js(_set("skill") + " const r = {}; for(const k of ['skill', 'agent', 'hook']){ MCPC.kind = k; r[k] = mcpcStage(SESS[0], D, 1000, 620); }"
+                  " console.log(JSON.stringify(r))")
+        for k, html in out.items():
+            b = _btns(html)
+            self.assertTrue(b, k)
+            self.assertIn('class="mcpcv k-%s' % k, html)
+            for name, (cls, tag) in b.items():
+                self.assertRegex(tag, r'aria-pressed="(true|false)"', (k, tag))
+                self.assertEqual(len(cls & {"st-used", "st-unused", "st-unknown"}), 1, (k, tag))
+                self.assertNotIn("draggable", tag, k)
+            self.assertNotIn("SECRET", html)
+        sk = set(_btns(out["skill"]))                                         # a view may fold unused items; used ones always show
+        self.assertLessEqual({"docs", "ship", "lint"}, sk)
+        self.assertLessEqual(sk, {"docs", "&lt;b&gt;x", "ship", "lint"})
+
+    def test_R5_size_does_not_grow_for_kinds(self):
+        many = [{"name": "s%d" % i, "kind": "skill", "scope": "user", "plug": "", "path": "", "n": i % 2, "last": 9000} for i in range(150)]
+        data = dict(_DATA, kinds=dict(_DATA["kinds"], skill={"supported": True, "items": many, "more": 0}))
+        out = _js(_set("skill", data=data) + " const B = {clientWidth: 1000, clientHeight: 936, scrollTop: 0, querySelector(){ return null; }};"
+                  " const k = mcpcSize(B, D); MCPC.kind = 'mcp'; const S = Object.assign({}, D, {servers: Array.from({length: 60}, (_, i) => ({name: 'm' + i, scope: 'user', state: 'ok'}))});"
+                  " console.log(JSON.stringify({k, m: mcpcSize(B, S), fit: mcpcFitH(B, null)}))")
+        self.assertEqual(out["k"], [998, out["fit"]])                         # kinds: fit height, the view's content sets its height
+        self.assertGreater(out["m"][1], out["fit"])                           # MCP orbit still grows for many servers
+
+    def test_R5_drag_and_drop_mcp_only(self):
+        out = _js(_EV + _set("skill") + " fire('dragstart', {'data-mcpcn': {mcpcn: 'docs'}}); const k = MCPC.drag; MCPC.kind = 'mcp';"
+                  " fire('dragstart', {'data-mcpcn': {mcpcn: 'ctx7'}}); MCPC.kind = 'skill';"
+                  " console.log(JSON.stringify({k, m: MCPC.drag, det: mcpcKindDetail(D, SESS[0], 'skill'), src: mcpcStage(SESS[0], D, 1000, 620)}))")
+        self.assertEqual((out["k"], out["m"]), ("", "ctx7"))
+        self.assertIn("항목을 누르면", out["det"])                               # kinds: click only, no drag hint
+        self.assertNotIn("끌어", out["det"])
+        self.assertNotIn("draggable", out["src"])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Pipeline tab «Connections» view (web/js/47k-mcpconn.js · 47l-mcpconn-side.js): R1 orbit + fold · R2 state/edge/live/motion ·
 R4 composed text and confirm-only send · R5 reconnect steps per CLI, no send. Pure functions under node, stubs only."""
+import glob
 import json
 import os
 import re
@@ -12,7 +13,8 @@ from tests._node import node_e
 from tests._i18n_js import i18n_switch
 
 _JS = os.path.join(ROOT, "web", "js")
-_FS = [os.path.join(_JS, f) for f in ("47k-mcpconn.js", "47l-mcpconn-side.js", "47m-mcpconn-kinds.js")]
+# Every «Session tools» file in page order (47k orbit · 47l side · 47m kinds · 47n icons · 47o.. per-kind views).
+_FS = sorted(glob.glob(os.path.join(_JS, "47[k-z]*-mcpconn*.js")))
 _CSS = os.path.join(ROOT, "web", "css", "41c-mcpconn.css")
 HANGUL = re.compile("[가-힣ㄱ-ㆎ]")
 
@@ -121,17 +123,26 @@ class McpConnJs(unittest.TestCase):
 
     def test_R2_edge_width_and_live_15min(self):
         out = _js("console.log(JSON.stringify({w: [mcpcEdgeW(0), mcpcEdgeW(null), mcpcEdgeW(1), mcpcEdgeW(7), mcpcEdgeW(1e6)],"
+                  " m: [0, 1, 2, 3, 5, 11, 20, 31, 64, 500].map(mcpcEdgeW),"
                   " l: [mcpcLive(10000 - 900, 10000), mcpcLive(10000 - 901, 10000), mcpcLive(0, 10000), mcpcLive(null, 10000), mcpcLive(9990, 0)],"
                   " e: [mcpcEdge({name: 'a', state: 'ok', n: 2, last: 9500}, {x: 1, y: 1, a: 0}, {cx: 5, cy: 5}, 10000, false, false),"
                   "     mcpcEdge({name: 'a', state: 'ok', n: 2, last: 9000}, {x: 1, y: 1, a: 0}, {cx: 5, cy: 5}, 10000, false, false)]}))")
-        self.assertEqual(out["w"][:2], [1, 1])
-        self.assertEqual(out["w"][2], 2.5)
+        self.assertEqual(out["w"][:2], [1.25, 1.25])                     # no count: thin, never 0
+        self.assertEqual(out["w"][2], 1.6)
         self.assertLess(out["w"][2], out["w"][3])
-        self.assertEqual(out["w"][4], 6)
+        self.assertEqual(out["w"][4], 3)                                 # cap: no edge dominates
+        self.assertEqual(out["m"], sorted(out["m"]))                     # monotonic in the call count
+        self.assertEqual((out["m"][0], out["m"][-1]), (1.25, 3))
+        self.assertLess(out["m"][0], out["m"][1])                        # 1 call still reads thicker than none
         self.assertEqual(out["l"], [True, False, False, False, False])
         self.assertIn("mcpcfl", out["e"][0])                             # call 500 s ago: flowing dots
         self.assertNotIn("mcpcfl", out["e"][1])                          # 1000 s ago: static edge
-        self.assertIn('stroke-width="3.08"', out["e"][0])
+        self.assertIn('stroke-width="1.8"', out["e"][0])
+
+    def test_R2_used_edge_soft_stroke(self):
+        css = _read(_CSS)
+        self.assertIn(".mcpce.st-ok.used,html[data-ui=next] .mcpce.st-cl.used{stroke:color-mix(in srgb,var(--nx-ok) 75%,transparent);stroke-linecap:round;opacity:1}", css)
+        self.assertIn("light 3.17", css)                                 # contrast vs panel kept in the comment, >= 3
 
     def test_R2_reduced_motion_rule(self):
         css = _read(_CSS)
@@ -362,7 +373,7 @@ class McpConnJs(unittest.TestCase):
         self.assertRegex(out[0], r'class="mcpcn st-unknown off"[^>]*data-mcpcn="idle"[^>]*title="idle — off · Unknown')
         self.assertRegex(out[0], r'data-mcpcn="idle"[^>]*>.*?<span class=mcpcu>off</span>')
         self.assertRegex(out[0], r'class="mcpcn st-ok used"[^>]*data-mcpcn="ctx7"')                # on server unchanged
-        self.assertIn('<i class="mcpclk off"></i>off', out[1])
+        self.assertRegex(out[1], r'<i class="mcpclk off"><svg class="mcpci"[^>]*>.*?</svg></i>off')
         self.assertNotIn("task", out[2])
         self.assertIn("task", out[3])
         self.assertNotIn("task", out[4])
@@ -371,6 +382,70 @@ class McpConnJs(unittest.TestCase):
         css = _read(_CSS)
         self.assertIn(".mcpcn.off .mcpcb{", css)
         self.assertLess(css.index(".mcpcn.off .mcpcb{"), css.index(".mcpcn.dim{"))    # muted by colour; .dim opacity still applies
+
+    def test_R4_server_badge_plug_icon_keeps_state(self):
+        # R4: each server node is a badge with the plug icon; the state classes and colours (ok · fail · auth · unknown) stay on the node.
+        d = json.loads(json.dumps(_DATA))
+        d["servers"][2]["state"] = "auth"
+        out = _js("const D = %s; MCPC.sid = D.sid; MCPC.cloudOpen = true; console.log(JSON.stringify([mcpcStage(%s, D, 1000, 620), mcpcIcon('plug')]))"
+                  % (json.dumps(d), json.dumps(_ROW)))
+        st, plug = out
+        for cls, name in (("st-ok used", "ctx7"), ("st-fail", "&lt;img src=x&gt;"), ("st-auth", "idle"), ("st-auth small", "claude_ai_Drive")):
+            self.assertRegex(st, r'class="mcpcn %s"[^>]*data-mcpcn="%s"[^>]*><span class=mcpcb>%s</span>' % (cls, re.escape(name), re.escape(plug)))
+        self.assertIn('draggable="true"', st)                                   # drag onto the core stays for MCP
+        css = _read(_CSS)
+        for rule in (".mcpcn.st-ok .mcpcb{color:var(--nx-ok)}", ".mcpcn.st-fail .mcpcb{color:var(--nx-err)}",
+                     ".mcpcn.st-auth .mcpcb{border-style:dashed;color:var(--nx-warn)}"):
+            self.assertIn(rule, css)
+        self.assertRegex(css, r"\.mcpcb\{[^}]*width:28px;height:28px;[^}]*border-radius:8px;[^}]*color:var\(--nx-idle\)")   # grey = unknown
+        self.assertRegex(css, r"\.mcpcn\.used \.mcpcb\{width:34px;height:34px;box-shadow:")
+        self.assertNotIn(".mcpcb i{", css)
+
+    def test_R4_legend_swatches_are_plug_icons(self):
+        out = _js("LANG = 'en'; console.log(JSON.stringify(mcpcLegend(%s)))" % json.dumps(_DATA))
+        self.assertIn('<div class="mcpcleg k-mcp">', out)
+        for c in ("st-ok", "st-ok used", "st-fail", "st-auth", "st-unknown"):
+            self.assertRegex(out, r'<i class="mcpclk %s"><svg class="mcpci"' % c)
+
+    def test_icons_offline_and_unknown_empty(self):
+        src = _read(os.path.join(_JS, "47n-mcpconn-icons.js"))
+        self.assertNotIn("http", src)                                          # no external reference: renders offline
+        self.assertNotIn("xlink", src)
+        out = _js("console.log(JSON.stringify({names: Object.keys(MCPC_ICONS), kind: MCPC_KIND_ICON, a: mcpcIcon('bolt', 'x\"y'), u: mcpcIcon('nope'),"
+                  " p: mcpcIcon('__proto__'), all: Object.keys(MCPC_ICONS).map(n => mcpcIcon(n))}))")
+        for n in ("plug", "spark", "slash", "bot", "bolt", "folder", "user", "puzzle", "eye"):
+            self.assertIn(n, out["names"])
+        self.assertEqual(out["kind"], {"mcp": "plug", "skill": "spark", "agent": "bot", "hook": "bolt"})
+        self.assertTrue(out["a"].startswith('<svg class="mcpci x&quot;y" viewBox="0 0 16 16" aria-hidden="true"'), out["a"])
+        self.assertIn('stroke="currentColor" stroke-width="1.5"', out["a"])
+        self.assertEqual((out["u"], out["p"]), ("", ""))
+        for svg in out["all"]:
+            self.assertRegex(svg, r'^<svg class="mcpci" viewBox="0 0 16 16" aria-hidden="true"[^>]*>(<(path|rect|circle) [^<>]*/>)+</svg>$')
+
+    def test_R5_kind_colours_both_themes(self):
+        css = _read(_CSS)
+        self.assertIn("html[data-ui=next]{--nx-k-mcp:var(--nx-info);--nx-k-skill:oklch(.74 .13 305);--nx-k-agent:oklch(.74 .11 195);--nx-k-hook:oklch(.74 .13 60)}", css)
+        self.assertIn("html[data-ui=next][data-theme=light]{--nx-k-skill:oklch(.52 .14 305);--nx-k-agent:oklch(.50 .09 195);--nx-k-hook:oklch(.52 .14 60)}", css)
+        self.assertIn("dark 5.55/6.07/5.64 (info 4.63), light 5.06/4.89/4.94 (info 4.88)", css)
+        for k in ("mcp", "skill", "agent", "hook"):
+            self.assertIn(".mcpc .k-%s{--mcpc-kc:var(--nx-k-%s)}" % (k, k), css)
+
+    def test_pick_survives_a_poll_without_its_row(self):
+        # A person's pick stays while its row is missing from one answer (or flickers to done); only a long absence repicks.
+        out = _js("const A = {sid: 'a', plat: 'cc', state: 'think', project: 'pa'}, B = {sid: 'b', plat: 'cc', state: 'wait', project: 'pb'};"
+                  " SESS = [A, B]; mcpcPick('b'); const r = [];"
+                  " SESS = [A]; r.push([MCPC.sid, mcpcKeep(mcpcRows(), 1000).map(x => x.sid)]);"           # row missing: kept, last row drawn
+                  " SESS = [A, Object.assign({}, B, {state: 'done'})]; r.push([MCPC.sid, mcpcKeep(mcpcRows(), 20000).map(x => x.sid)]);"
+                  " SESS = [A, B]; r.push([MCPC.sid, mcpcKeep(mcpcRows(), 25000).map(x => x.sid), MCPC.miss]);"   # back: grace resets
+                  " SESS = [A]; mcpcKeep(mcpcRows(), 40000); const k = mcpcKeep(mcpcRows(), 40000 + MCPC_GONE_MS).map(x => x.sid); r.push([MCPC.sid, k]);"   # ended
+                  " MCPC.sid = 'old'; MCPC.last = null; MCPC.miss = 0; r.push([mcpcKeep(mcpcRows(), 1).map(x => x.sid), MCPC.sid]);"   # stale stored pick
+                  " console.log(JSON.stringify(r))")
+        self.assertEqual(out[0], ["b", ["a", "b"]])
+        self.assertEqual(out[1], ["b", ["a", "b"]])
+        self.assertEqual(out[2], ["b", ["a", "b"], 0])
+        self.assertEqual(out[3], ["a", ["a"]])
+        self.assertEqual(out[4], [["a"], "a"])
+        self.assertNotIn("mcpcPick(rows[0].sid);\n  const row = mcpcRow(", _read(_FS[0]))   # the one-poll repick is gone
 
 
 if __name__ == "__main__":

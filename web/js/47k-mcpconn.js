@@ -4,7 +4,7 @@
 // Kind chips: MCP (this file) or skills / agents / hooks from the `kinds` block (47m); the pick persists across sessions.
 const MCPC_KINDS = ['mcp', 'skill', 'agent', 'hook'];
 const MCPC = {sid: lsGet('sidereus.mcpcsid', ''), sel: '', filt: '', cloudOpen: false, act: {}, note: {}, data: null, err: '',
-  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp')};
+  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0};
 if(!MCPC_KINDS.includes(MCPC.kind)) MCPC.kind = 'mcp';
 const MCPC_LIVE_S = 900;   // a call this recent (server clock) draws flowing dots
 const MCPC_BACKOFF_MS = 10000;   // ⚠after a failed load, repaints do not refetch (each paint calls loadMcpConn: a tight loop otherwise)
@@ -13,10 +13,11 @@ function mcpcRows(){
   return (typeof SESS === 'object' && Array.isArray(SESS) ? SESS : []).filter(x => x && x.sid && x.state !== 'done' && x.state !== 'gone');
 }
 function mcpcRow(sid){ return mcpcRows().find(x => x.sid === sid) || null; }
-// Edge width by this session's call count; null/0 (no count, e.g. pi) = hairline.
+// Edge width by this session's call count, log-scaled 1.25 (null/0: no count, e.g. pi) .. 3px (31+ calls).
+// ⚠A narrow range on purpose: 1.5..6px made an 11-call edge a 5px bar beside the 1px ones; emphasis comes from the dots and the badge halo.
 function mcpcEdgeW(n){
   const v = +n;
-  return v > 0 && isFinite(v) ? Math.round(Math.min(6, 1.5 + Math.log2(v + 1)) * 100) / 100 : 1;
+  return v > 0 && isFinite(v) ? Math.round(Math.min(3, 1.25 + 0.35 * Math.log2(v + 1)) * 100) / 100 : 1.25;
 }
 // ⚠Both times are server epoch seconds: the browser clock is not compared with the server's.
 function mcpcLive(last, now){
@@ -50,8 +51,9 @@ function mcpcKindCount(d, k){
 }
 function mcpcKindsHtml(d){
   const cur = mcpcKindOf(d), old = !!(d && d.ok && !(d.kinds && typeof d.kinds === 'object'));
-  return '<div class=mcpckinds role=group aria-label="' + esc(T('Kind')) + '">' + MCPC_KINDS.map(k => '<button type=button class="mcpck' + (k === cur ? ' on' : '')
-    + '" data-mcpck="' + k + '" aria-pressed="' + (k === cur) + '"' + (old && k !== 'mcp' ? ' disabled' : '') + '><span>' + esc(mcpcKindLbl(k)) + '</span><b>' + esc(mcpcKindCount(d, k)) + '</b></button>').join('') + '</div>';
+  // k-<kind> sets the kind colour (41c --mcpc-kc) that tints the chip icon, as in the view and legend below it.
+  return '<div class=mcpckinds role=group aria-label="' + esc(T('Kind')) + '">' + MCPC_KINDS.map(k => '<button type=button class="mcpck k-' + k + (k === cur ? ' on' : '')
+    + '" data-mcpck="' + k + '" aria-pressed="' + (k === cur) + '"' + (old && k !== 'mcp' ? ' disabled' : '') + '>' + mcpcIcon(MCPC_KIND_ICON[k]) + '<span>' + esc(mcpcKindLbl(k)) + '</span><b>' + esc(mcpcKindCount(d, k)) + '</b></button>').join('') + '</div>';
 }
 // Drops a late reply for an old pick; a failed refresh keeps the last good answer for the same session and says so.
 async function loadMcpConn(sid, force){
@@ -85,8 +87,24 @@ function mcpcRepaint(){
 function mcpcPick(sid){
   if(!sid || sid === MCPC.sid) return;
   MCPC.sid = sid; MCPC.sel = ''; MCPC.filt = ''; MCPC.cloudOpen = false; MCPC.msg = ''; MCPC.err = '';
+  MCPC.last = mcpcRow(sid); MCPC.miss = 0;
   if(!mcpcSidOk(MCPC.data, sid)) MCPC.data = null;
   lsSet('sidereus.mcpcsid', sid);
+}
+// A picked session missing from the live rows this long counts as ended; shorter gaps keep the pick and its last row.
+// ⚠Repicking on the first answer without the row moved a picked session to the top row on its own, seconds after the click.
+const MCPC_GONE_MS = 30000;
+// Rows to draw with the pick kept: ⚠one answer without the picked row (or with it flickering to done) is unknown, not ended.
+// Re-picks the top row only with no usable pick, or after MCPC_GONE_MS without the row. now = Date.now() from the caller (tests pass it).
+function mcpcKeep(rows, now){
+  const cur = rows.find(x => x.sid === MCPC.sid);
+  if(cur){ MCPC.last = cur; MCPC.miss = 0; return rows; }
+  if(MCPC.sid && MCPC.last && MCPC.last.sid === MCPC.sid){
+    if(!MCPC.miss) MCPC.miss = now;
+    if(now - MCPC.miss < MCPC_GONE_MS) return rows.concat([MCPC.last]);
+  }
+  mcpcPick(rows[0].sid);
+  return rows;
 }
 // Ring layout: configured servers on the inner ring (+ one claude.ai fold node), connectors on the outer ring when open.
 function mcpcSplit(servers){
@@ -99,7 +117,7 @@ function mcpcClamp(v, lo, hi){ return hi < lo ? (lo + hi) / 2 : Math.max(lo, Mat
 // alternating radii); otherwise a staggered grid of label-sized cells around the core, nearest cells first (local servers
 // nearest, connectors outside them), assigned clockwise. Cells cannot collide; mcpcGrowH grows the stage until there are
 // enough of them. fit = no label overlaps; ring = a ring was accepted (mcpcGrowH grows for one); fitOnly (mcpcGrowH) skips the grid pick, whose result it never reads.
-// wide: true = every inner node takes the 168px kind box, false = the 136px node, an array = per-node label half-widths (mcpcKindWs).
+// wide: true = every inner node takes the 168px kind box, false = the 136px node, an array = per-node label half-widths (mcpcLabelHalf).
 function mcpcGeo(W, H, nIn, nOut, wide, fitOnly){
   // ⚠hw is the 136px node (41c): the 120px narrow rule follows the .mcpc container, not this stage width, so never assume it.
   const lw = Array.isArray(wide) && wide.length >= nIn ? wide : null;
@@ -197,26 +215,11 @@ function mcpcTextW(s, px, bold){
 // Half-width of a node's drawn label box: the widest of the 30px used icon, the name (41c .mcpct size step, 12px floor of
 // 00-core fsApply) and the status line (12px), each with its 4px side padding, capped at the 168px kind node; fs = --fs scale.
 // ⚠The one width source for layout and checks: mcpcGeo spaces, clamps and tests overlaps and crossings with these values.
+// The per-label (array) form of mcpcGeo has no live caller since kinds left the orbit (47m views); the geometry tests keep it honest.
 function mcpcLabelHalf(name, use, fs){
   const f = fs > 0 ? fs : 1, px = {'': 13, l1: 12, l2: 11, l3: 10.5}[mcpcLabelCls(name)];
   const w = Math.max(30, mcpcTextW(name, Math.max(12, px) * f, true) + 8, mcpcTextW(use, 12 * f, false) + 8);
   return Math.min(84, Math.ceil(w / 2) + 2);
-}
-function mcpcFs(){
-  try{
-    const v = typeof getComputedStyle === 'function' && document.documentElement ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs')) : 0;
-    return v > 0 ? v : 1;
-  }catch(e){ return 1; }
-}
-// Per-node label half-widths for a kind stage; mcpcKindStage (47m) and mcpcSize pass the same array to mcpcGeo / mcpcGrowH.
-// ⚠The time part is sized at its widest form («99» + the widest unit): a poll that ages «5m» to «12m» must not flip ring and grid.
-function mcpcKindWs(k, items, now){
-  const fs = mcpcFs(), ag = ['s', 'm', 'h', 'd'].map(u => AGO(U(99, u))).reduce((a, b) => mcpcTextW(b, 12, false) > mcpcTextW(a, 12, false) ? b : a);
-  return items.map(it => {
-    let u = mcpcKindUse(k, it, now);
-    if(+it.n > 0){ const i = u.lastIndexOf(' · '); if(i >= 0) u = u.slice(0, i + 3) + ag; }
-    return mcpcLabelHalf(mcpcKindText(k, it), u, fs);
-  });
 }
 // w = a box width shared by every pair, or an array of per-node half-widths (a pair clears at w[i] + w[j]).
 function mcpcHits(ps, w){
@@ -340,7 +343,7 @@ function mcpcNode(s, p, d, now, small){
     + (d.counts !== false && s.n != null ? ' · ' + mcpcCount(+s.n || 0, T('{n} calls'), 'call') : '');
   return '<button type=button class="mcpcn st-' + st + (used ? ' used' : '') + (sel ? ' sel' : '') + (small ? ' small' : '') + (dim ? ' dim' : '') + (off ? ' off' : '')
     + '" data-mcpcn="' + esc(s.name) + '" draggable="true" aria-pressed="' + sel + '" style="left:' + Math.round(p.x) + 'px;top:' + Math.round(p.y) + 'px"'
-    + ' title="' + esc(tip) + '"><span class=mcpcb><i></i></span>' + mcpcLabelHtml(s.name) + '<span class=mcpcu>'
+    + ' title="' + esc(tip) + '"><span class=mcpcb>' + mcpcIcon('plug') + '</span>' + mcpcLabelHtml(s.name) + '<span class=mcpcu>'
     + mcpcNodeUse(s, d, now) + '</span></button>';
 }
 function mcpcFold(cloud, p){
@@ -395,10 +398,11 @@ function mcpcCoreSum(d){
 function mcpcLegend(d){
   const kd = mcpcKindOf(d);
   if(kd !== 'mcp' && typeof mcpcKindLegend === 'function') return mcpcKindLegend(kd, d);
-  const k = (c, t) => '<span><i class="mcpclk ' + c + '"></i>' + esc(t) + '</span>';
+  // Each swatch is the node's plug icon in its state colour (41c .mcpclk), so the legend reads like the badges it explains.
+  const k = (c, t) => '<span><i class="mcpclk ' + c + '">' + mcpcIcon('plug') + '</i>' + esc(t) + '</span>';
   // ⚠counts:false (Gemini, pi without the extension) records no per-server calls: no «called», dots or edge-width entries.
   const nc = !!d && d.counts === false, off = !!d && (d.servers || []).some(s => s && s.on === false);
-  return '<div class=mcpcleg>' + k('st-ok', T('Connected', 'mcp')) + (nc ? '' : k('st-ok used', T('Called by this session (larger · thicker edge)')))
+  return '<div class="mcpcleg k-mcp">' + k('st-ok', T('Connected', 'mcp')) + (nc ? '' : k('st-ok used', T('Called by this session (larger · thicker edge)')))
     + k('st-fail', T('Failed', 'mcp')) + k('st-auth', T('Login needed')) + k('st-unknown', T('Unknown', 'mcp')) + (off ? k('off', T('off', 'state')) : '')
     + (nc ? '' : '<span class=mcpclf>' + esc(T('Flowing dots = a call in the last 15 min')) + '</span><span>' + esc(T('Edge width = calls by this session')) + '</span>') + '</div>';
 }
@@ -440,22 +444,20 @@ function mcpcFitH(box, st){
 }
 // Stage size: width = the stage drawn last time, else the feed minus the side column; the repaint after layout corrects it once.
 // Height = fit, then grown for the node count (same counts as mcpcStage, so the post-paint check settles).
+// Kinds draw flowing views (47m) whose height is their content: the fit height only, never grown (the orbit grew to ~4200px for 150 items).
 function mcpcSize(box, d){
   const st = box.querySelector && box.querySelector('.mcpc .mcpcst'), w = box.clientWidth || 1200;
   const W = st && st.clientWidth > 0 ? st.clientWidth : Math.max(320, w > 1500 ? w - 434 : w > 1100 ? w - 374 : w - 2);   // same breakpoints as 41c
   const kd = mcpcKindOf(d), sp = kd === 'mcp' && d && d.ok && d.supported !== false ? mcpcSplit(d.servers) : null;
   const H = mcpcFitH(box, st);
-  if(kd !== 'mcp'){
-    const it = d && d.ok ? mcpcKindItems(d, kd) : [];   // ⚠same label widths as mcpcKindStage, or the grown height is for another layout
-    return [W, d && d.ok ? mcpcGrowH(W, H, it.length, 0, mcpcKindWs(kd, it, +d.now || 0)) : H];
-  }
+  if(kd !== 'mcp') return [W, H];
   return [W, sp ? mcpcGrowH(W, H, sp.local.length + (sp.cloud.length ? 1 : 0), MCPC.cloudOpen ? sp.cloud.length : 0) : H];
 }
 function paintMcpConn(box){
-  const rows = mcpcRows();
-  if(!rows.length){ box.innerHTML = '<div class=mcpc><div class=hidnote>' + esc(T('No live session')) + '</div></div>'; return; }
-  if(!rows.some(x => x.sid === MCPC.sid)) mcpcPick(rows[0].sid);
-  const row = mcpcRow(MCPC.sid), d = mcpcSidOk(MCPC.data, MCPC.sid) ? MCPC.data : null;
+  const live = mcpcRows();
+  if(!live.length){ box.innerHTML = '<div class=mcpc><div class=hidnote>' + esc(T('No live session')) + '</div></div>'; return; }
+  const rows = mcpcKeep(live, Date.now());
+  const row = rows.find(x => x.sid === MCPC.sid) || rows[0], d = mcpcSidOk(MCPC.data, MCPC.sid) ? MCPC.data : null;
   const kd = mcpcKindOf(d), has = n => kd === 'mcp' ? (d.servers || []).some(s => s && s.name === n) : mcpcKindItems(d, kd).some(x => x.name === n);
   if(MCPC.sel && !(d && d.ok && has(MCPC.sel))) MCPC.sel = d ? '' : MCPC.sel;
   loadMcpConn(MCPC.sid, false);
@@ -498,9 +500,10 @@ if(typeof document !== 'undefined' && document.addEventListener){
     if(n){ MCPC.sel = MCPC.sel === n.dataset.mcpcn ? '' : n.dataset.mcpcn; MCPC.msg = ''; mcpcRepaint(); return; }
   });
   // Drag a node onto the centre = «Task» draft for that server (keyboard path: click the node, then «Task»).
+  // ⚠MCP orbit only: kind views have no core to drop on, and a side-card bar shares data-mcpcn.
   document.addEventListener('dragstart', e => {
     const n = e.target && e.target.closest && e.target.closest('.mcpc [data-mcpcn]');
-    if(!n) return;
+    if(!n || mcpcKindOf(MCPC.data) !== 'mcp') return;
     MCPC.drag = n.dataset.mcpcn;
     try{ e.dataTransfer.setData('text/plain', MCPC.drag); e.dataTransfer.effectAllowed = 'copy'; }catch(x){ softErr('mcpc-drag', x); }
     const c = document.querySelector('.mcpc .mcpccore'); if(c) c.classList.add('can');

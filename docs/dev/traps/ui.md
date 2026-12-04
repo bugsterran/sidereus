@@ -373,3 +373,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: #bell, #vwb and #gear stop propagation, so the alarm, saved views and UIPOPS popovers never saw each other's opener as an outside click; a mouse tab click re-renders its own button, so the `!document.contains(e.target)` guards skipped it too.
 - ⇒ `ovCloseAll(keep)` closes UIPOPS, the alarm and saved views; every opener (bell, vwb, «?» help, timeline popovers, Settings) and `mvCloseOverlays` call it. Body menus in Pipelines are registered with `popReg`. Shortcuts stay off while the Quota modal is open; ⌘K does nothing over Settings. Test `tests/test_overlay_solo_js.py`.
 - ⚠The alarm stays only while a control inside it has focus: `openAlarm` focuses `#alarm` itself, and counting that kept the alarm under help and across every view switch.
+
+## «Session tools» kinds left the orbit (`47m` mcpcKindStage · `47k` mcpcSize)
+- Cause: skills, agents and hooks drew on the MCP orbit; 150 items grew the stage to ~4200px at 900 and a ring said nothing about order, scope or the hook lifecycle.
+- ⇒ `mcpcKindStage` = header + the per-kind view (47o/47p/47q, looked up with `typeof`, else `mcpcKindList`); `mcpcSize` returns the fit height for kinds; orbit, `mcpcGrowH` and drag-onto-core stay MCP-only (`tests/test_mcpconn_kinds_js.py` `test_R5_*`).
+- ⚠Every kind item is a `<button data-mcpcn aria-pressed>` with one `st-*` class: the 47k click handler, the morph focus key and the side cards all key on `data-mcpcn`. No `draggable`, no inline position.
+- ⚠Kind colours `--nx-k-*` (41c) are set for dark and light; ★lowest non-text contrast 12-04 dark 5.55 · light 4.89. A new kind needs both themes measured.

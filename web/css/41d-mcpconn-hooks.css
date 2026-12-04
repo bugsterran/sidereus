@@ -1,0 +1,69 @@
+/* «Session tools» Hooks chip (47o-mcpconn-hooks.js): lifecycle rail with six stations, branches under their station, «Other» row.
+   ⚠Every rule is scoped html[data-ui=next]; colours are --nx-* roles (light follows); sizes stay >= 12px (fsApply floor).
+   ⚠--nx-k-hook comes from 41c (s1); the fallback keeps the rail coloured if that token is missing. */
+html[data-ui=next] .mcpcv.k-hook{--mcpc-kc:var(--nx-k-hook,var(--nx-warn));display:flex;flex-direction:column;gap:14px;min-width:0;padding:18px 16px 16px;
+  border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-panel)}
+html[data-ui=next] .mcpchr{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 12px;min-width:0}
+html[data-ui=next] .mcpchs{position:relative;display:flex;flex-direction:column;gap:10px;min-width:0}
+/* Knot on the rail; the line runs through every knot (first starts at its knot, last ends at its knot, gaps bridged by -6px). */
+html[data-ui=next] .mcpchk{position:relative;display:flex;align-items:center;height:28px}
+html[data-ui=next] .mcpchk::before{content:"";position:absolute;top:13px;left:-6px;right:-6px;height:2px;border-radius:1px;
+  background:color-mix(in srgb,var(--mcpc-kc) 45%,var(--nx-rule))}
+html[data-ui=next] .mcpchs:first-child .mcpchk::before{left:14px}
+html[data-ui=next] .mcpchs:last-child .mcpchk::before{right:calc(100% - 14px)}
+html[data-ui=next] .mcpchd{position:relative;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;border-radius:50%;
+  border:2px solid var(--mcpc-kc);background:color-mix(in srgb,var(--mcpc-kc) 14%,var(--nx-panel));color:var(--nx-t1);
+  font:700 12px/1 var(--mono,ui-monospace,Menlo,monospace)}
+html[data-ui=next] .mcpchs.used .mcpchd{background:var(--mcpc-kc);color:var(--nx-panel)}
+html[data-ui=next] .mcpchs.ghost .mcpchd{border:2px dashed var(--nx-t3);background:var(--nx-panel);color:var(--nx-t3)}
+html[data-ui=next] .mcpchmn{display:flex;flex-direction:column;gap:6px;min-width:0}
+/* Event card (button) and its ghost twin (span). Used = kind colour; unused = .45 until hovered or picked; unknown never dims. */
+html[data-ui=next] .mcpchev{display:flex;flex-direction:column;align-items:stretch;gap:3px;box-sizing:border-box;width:100%;min-width:0;padding:7px 9px;
+  border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-panel);color:var(--nx-t1);font:inherit;text-align:left;cursor:pointer}
+html[data-ui=next] button.mcpchev:hover{background:var(--nx-hover);opacity:1}
+html[data-ui=next] .mcpchev.st-used{border-color:var(--mcpc-kc);background:color-mix(in srgb,var(--mcpc-kc) 10%,var(--nx-panel))}
+html[data-ui=next] .mcpchev.st-used:hover{background:color-mix(in srgb,var(--mcpc-kc) 18%,var(--nx-panel))}
+html[data-ui=next] .mcpchev.st-unused{opacity:.45}
+html[data-ui=next] .mcpchev.dim{opacity:.3}
+html[data-ui=next] .mcpchev.sel{opacity:1;outline:2px solid var(--nx-info);outline-offset:1px}
+html[data-ui=next] .mcpchev:focus-visible{opacity:1;outline:2px solid var(--nx-info);outline-offset:1px}
+html[data-ui=next] .mcpchev.ghost{border-style:dashed;background:transparent;color:var(--nx-t3);cursor:default}
+html[data-ui=next] .mcpchl{display:flex;align-items:flex-start;gap:6px;min-width:0}
+html[data-ui=next] .mcpchi{flex:none;width:14px;height:14px;margin-top:2px;color:var(--mcpc-kc)}
+html[data-ui=next] .mcpchev.st-unknown .mcpchi,html[data-ui=next] .mcpchev.st-unused .mcpchi{color:var(--nx-t3)}
+html[data-ui=next] .mcpchev.ghost .mcpchi{color:var(--nx-t3);opacity:.7}
+/* Names wrap at the <wbr> camelCase joins (47o mcpcHookNm), never cut; anywhere-break only for a name with no join. */
+html[data-ui=next] .mcpchn{min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:18px;font-weight:700}
+html[data-ui=next] .mcpchev.ghost .mcpchn{font-weight:600}
+html[data-ui=next] .mcpchmt{display:flex;flex-wrap:wrap;gap:2px 8px;padding-left:20px;font-size:12px;color:var(--nx-t3)}
+html[data-ui=next] .mcpchc{font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;color:var(--nx-t2);white-space:nowrap}
+html[data-ui=next] .mcpchev.st-used .mcpchc{color:var(--nx-t1);font-weight:700}
+html[data-ui=next] .mcpcha{white-space:nowrap}
+/* Branches hang under their station on a thin connector from the knot; chips wrap inside the station column. */
+html[data-ui=next] .mcpchb{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin-left:6px;padding:2px 0 2px 8px;
+  border-left:2px solid color-mix(in srgb,var(--mcpc-kc) 30%,var(--nx-rule))}
+html[data-ui=next] .mcpchev.br{flex-direction:row;align-items:flex-start;gap:6px;width:auto;max-width:100%;padding:4px 8px}
+html[data-ui=next] .mcpchev.br .mcpchc{line-height:18px}
+html[data-ui=next] .mcpchev.br .mcpchn{font-size:12px;font-weight:600}
+html[data-ui=next] .mcpchev.br .mcpchi{margin-top:2px}
+/* «Other» (unknown event names) and pi «Extensions»: one wrapping chip row under the rail. */
+html[data-ui=next] .mcpcho{display:flex;flex-direction:column;gap:8px;min-width:0;padding-top:12px;border-top:1px dashed var(--nx-rule)}
+html[data-ui=next] .mcpch.pi .mcpcho{padding-top:0;border-top:0}
+html[data-ui=next] .mcpchoh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--nx-t2)}
+html[data-ui=next] .mcpchoh b{font:700 12px/1 var(--mono,ui-monospace,Menlo,monospace);color:var(--nx-t3)}
+html[data-ui=next] .mcpchos{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+/* ★View area 1406 / 986 / 1020 / 820 px at 1920 / 1440 / 1100 / 900: the rail stays horizontal down to a 901px container,
+   then turns vertical (knots in a 28px column, the line drawn down the column) so names are never squeezed below ~120px. */
+@container (max-width:900px){
+  html[data-ui=next] .mcpchr{grid-template-columns:minmax(0,1fr);gap:0}
+  html[data-ui=next] .mcpchs{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:12px;row-gap:8px;padding-bottom:14px}
+  html[data-ui=next] .mcpchs:last-child{padding-bottom:0}
+  html[data-ui=next] .mcpchk{grid-column:1;grid-row:1 / span 2;align-self:stretch;align-items:flex-start;height:auto}
+  html[data-ui=next] .mcpchk::before,html[data-ui=next] .mcpchs:first-child .mcpchk::before,html[data-ui=next] .mcpchs:last-child .mcpchk::before{
+    top:0;bottom:-14px;left:13px;right:auto;width:2px;height:auto}
+  html[data-ui=next] .mcpchs:first-child .mcpchk::before{top:14px}
+  html[data-ui=next] .mcpchs:last-child .mcpchk::before{bottom:auto;height:14px}
+  html[data-ui=next] .mcpchmn{grid-column:2;grid-row:1}
+  html[data-ui=next] .mcpchmn .mcpchev{max-width:360px}
+  html[data-ui=next] .mcpchb{grid-column:2;grid-row:2;margin-left:0}
+}

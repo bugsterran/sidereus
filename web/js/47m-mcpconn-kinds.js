@@ -1,5 +1,8 @@
-// «Session tools» kind chips Skills / Agents / Hooks (47k chip row): the same orbit engine (mcpcGeo + mcpcGrowH) draws one node
-// per item this session can load, from the `kinds` block of GET /api/mcp-conn (sidereus/mcp_conn.py). Side cards, «Task» only.
+// «Session tools» kind chips Skills / Agents / Hooks (47k chip row): one item per thing this session can load, from the `kinds`
+// block of GET /api/mcp-conn (sidereus/mcp_conn.py), drawn by a per-kind view (47o hook flow · 47p skill shelf · 47q agent roster;
+// plain list when one is missing). Not the orbit: 150 items grew it to ~4200px and a ring said nothing about order or scope. Side cards, «Task» only.
+// View contract: one <div class="mcpcv k-<kind>" role=group>; each item a <button type=button data-mcpcn aria-pressed> with st-used|st-unused|st-unknown
+// (+ sel, dim) — the 47k click handler, the morph focus key and the side cards all key on data-mcpcn. No draggable, no inline position.
 // ⚠Rule 1: names, scope, abbreviated path, matcher, hook names, counts and times only — never a hook command, its output or file text.
 // ⚠Rule 7: the only action is «Task»; text leaves through 47l mcpcSend after «Confirm — send». No Reconnect/Restart/Diagnose here.
 function mcpcKindBlock(d, k){
@@ -21,49 +24,49 @@ function mcpcKindUse(k, it, now){
   if(!(+it.n > 0)) return T('Not used');
   return (k === 'hook' ? mcpcCount(+it.n, T('{n} runs'), 'run') : mcpcCount(+it.n, T('{n} calls'), 'call')) + ' · ' + mcpcAgo(it.last, now);
 }
-// Node label: a plugin item drops its «plugin:» prefix (every node of one plugin read the same once cut; the title and
-// the detail card keep the full name), and long labels step the font down (41c .mcpct.l1..l3) instead of being cut.
-// mcpcKindText = the drawn label text, shared with the layout's width estimate (47k mcpcKindWs).
+// Item label: a plugin item drops its «plugin:» prefix (every item of one plugin read the same once cut; the title and
+// the detail card keep the full name).
 function mcpcKindText(k, it){
   let s = mcpcKindName(k, it);
   const pre = it.plug ? String(it.plug) + ':' : '';
   if(pre && s.replace(/^\//, '').indexOf(pre) === 0) s = (s[0] === '/' ? '/' : '') + s.replace(/^\//, '').slice(pre.length);
   return s;
 }
-function mcpcKindLabel(k, it){ return mcpcLabelHtml(mcpcKindText(k, it)); }
-// ⚠nc: a used/unused filter left over from a counted session would dim every unknown node, so it is ignored.
+// ⚠nc: a used/unused filter left over from a counted session would dim every unknown item, so it is ignored.
 function mcpcKindDim(it, nc){ return !nc && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
-function mcpcKindNode(k, it, p, now, nc){
-  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, nc), use = mcpcKindUse(k, it, now);
-  return '<button type=button class="mcpcn kind ' + st + (st === 'st-used' ? ' used' : '') + (sel ? ' sel' : '') + (dim ? ' dim' : '')
-    + '" data-mcpcn="' + esc(it.name) + '" draggable="true" aria-pressed="' + sel + '" style="left:' + Math.round(p.x) + 'px;top:' + Math.round(p.y) + 'px"'
-    + ' title="' + esc(mcpcKindName(k, it) + ' — ' + mcpcScopeLbl(it.scope) + ' · ' + use) + '"><span class=mcpcb><i></i></span>' + mcpcKindLabel(k, it) + '<span class=mcpcu>' + esc(use) + '</span></button>';
-}
-function mcpcKindEdge(it, p, g, now, nc){
-  const st = mcpcKindSt(it), n = +it.n > 0 ? +it.n : 0, dim = mcpcKindDim(it, nc), d = mcpcPath(p.x, p.y, g.cx, g.cy, p.a);
-  return '<path class="mcpce ' + st + (n ? ' used' : '') + (dim ? ' dim' : '') + '" d="' + d + '" stroke-width="' + mcpcEdgeW(n) + '"/>'
-    + (mcpcLive(it.last, now) && !dim ? '<path class=mcpcfl d="' + d + '" pathLength="100"/>' : '');
-}
 function mcpcKindEmpty(k){
   return k === 'skill' ? T('No skill or slash command this session can load') : k === 'agent' ? T('No agent this session can load')
     : T('No hook is configured for this session');
 }
-// Stage for a non-MCP kind; d is a loaded answer (47k mcpcStage handles loading and errors). Display order is the server's
-// (scope, plugin, name), so nodes do not jump when counts change on a poll.
+// View header: kind icon · project · CLI · sid8 · used/unused summary (the orbit's core card, as a line).
+function mcpcKindHead(row, d, k){
+  const r = row || {}, pl = typeof platName === 'function' ? platName(r.plat) : String(r.plat || ''), sum = mcpcKindSum(d, k);
+  return '<div class="mcpcvh k-' + k + '"><span class=mcpcti>' + mcpcIcon(MCPC_KIND_ICON[k]) + '</span><b>' + esc(r.project || sid8(r.sid)) + '</b>'
+    + '<span>' + esc(pl) + ' · ' + esc(sid8(r.sid)) + '</span>' + (sum ? '<em>' + esc(sum) + '</em>' : '') + '</div>';
+}
+// Fallback view (a per-kind renderer is missing): one button per item, in the server's order.
+function mcpcKindList(k, items, ctx){
+  const c = ctx || {}, btn = it => {
+    const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, c.nc), use = mcpcKindUse(k, it, c.now);
+    return '<button type=button class="mcpcvi ' + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
+      + ' title="' + esc(mcpcKindName(k, it) + ' — ' + mcpcScopeLbl(it.scope) + ' · ' + use) + '"><span class=mcpcti>'
+      + mcpcIcon(k === 'skill' && it.kind === 'cmd' ? 'slash' : MCPC_KIND_ICON[k]) + '</span><span class=mcpcvn>' + esc(mcpcKindText(k, it)) + '</span>'
+      + '<span class=mcpcvm>' + esc(use) + '</span></button>';
+  };
+  return '<div class="mcpcv k-' + k + '" role=group aria-label="' + esc(mcpcKindLbl(k)) + '"><div class=mcpcvl>' + items.map(btn).join('') + '</div></div>';
+}
+// View for a non-MCP kind; d is a loaded answer (47k mcpcStage handles loading and errors). W and H are unused: the view's
+// height is its content. ⚠Renderers are looked up with typeof (they live in 47o/47p/47q), so a missing file draws the list, never throws.
 function mcpcKindStage(row, d, W, H, k){
-  const hs = ' style="height:' + Math.round(H) + 'px"', b = mcpcKindBlock(d, k), items = mcpcKindItems(d, k);
-  const sky = '<svg class=mcpcsky viewBox="0 0 ' + W + ' ' + H + '" aria-hidden=true>';
-  if(!b || !items.length) return '<div class=mcpcst' + hs + '>' + sky + '</svg>' + mcpcCore(row, d, {cx: W / 2, cy: H / 2})
-    + '<div class=mcpcmsg>' + esc(b ? mcpcKindEmpty(k) : T('Not read for this CLI yet')) + '</div></div>';
-  const now = +d.now || 0, g = mcpcGeo(W, H, items.length, 0, mcpcKindWs(k, items, now)), nc = mcpcKindNoCount(b);
-  let edges = '', nodes = '';
-  items.forEach((it, i) => {
-    const p = g.inner[i];
-    if(!p) return;   // ⚠mcpcGrowH caps the height: a node without a cell is skipped, never drawn at undefined
-    edges += mcpcKindEdge(it, p, g, now, nc); nodes += mcpcKindNode(k, it, p, now, nc);
-  });
+  const b = mcpcKindBlock(d, k), items = mcpcKindItems(d, k), head = mcpcKindHead(row, d, k);
+  if(!b || !items.length) return head + '<div class="mcpcv k-' + k + ' empty" role=group aria-label="' + esc(mcpcKindLbl(k)) + '"><div class=mcpcmsg>'
+    + esc(b ? mcpcKindEmpty(k) : T('Not read for this CLI yet')) + '</div></div>';
+  const ctx = {now: +d.now || 0, nc: mcpcKindNoCount(b), plat: d.plat};
+  const fn = k === 'hook' ? (typeof mcpcHookFlow === 'function' ? mcpcHookFlow : null)
+    : k === 'skill' ? (typeof mcpcSkillShelf === 'function' ? mcpcSkillShelf : null)
+    : k === 'agent' ? (typeof mcpcAgentRoster === 'function' ? mcpcAgentRoster : null) : null;
   const more = +b.more > 0 ? '<div class=mcpcmore>' + esc(T('{n} more not drawn (the {m} most used are shown)').replace('{n}', String(+b.more)).replace('{m}', String(items.length))) + '</div>' : '';
-  return '<div class=mcpcst' + hs + ' role=group aria-label="' + esc(mcpcKindLbl(k)) + '">' + sky + edges + '</svg>' + mcpcCore(row, d, g) + nodes + '</div>' + more;
+  return head + (fn ? fn(k, items, ctx) : mcpcKindList(k, items, ctx)) + more;
 }
 // Core subtitle; ⚠unsupported = no line, never «0 used».
 function mcpcKindSum(d, k){
@@ -73,13 +76,12 @@ function mcpcKindSum(d, k){
   if(mcpcKindNoCount(b)) return it.length ? T('{n} unknown').replace('{n}', String(it.length + (+b.more > 0 ? +b.more : 0))) : '';
   return it.length ? T('{a} used · {b} unused').replace('{a}', String(u)).replace('{b}', String(it.filter(x => x.n != null && !(+x.n > 0)).length)) : '';
 }
-// counts:false = no used/unused/edge-width meaning to explain; only the unknown marker is shown.
+// counts:false = no used/unused meaning to explain; only the unknown marker is shown. Swatch = the kind icon in the item's colour.
+// No edge or flowing-dot entries: kind views draw neither.
 function mcpcKindLegend(k, d){
-  const c = (cls, t) => '<span><i class="mcpclk ' + cls + '"></i>' + esc(t) + '</span>';
-  if(mcpcKindNoCount(mcpcKindBlock(d, k))) return '<div class=mcpcleg>' + c('st-unknown', T('not recorded')) + '</div>';
-  return '<div class=mcpcleg>' + c('st-used used', T('Used by this session')) + c('st-unused', T('Not used by this session (dimmed)'))
-    + '<span class=mcpclf>' + esc(T('Flowing dots = used in the last 15 min')) + '</span><span>'
-    + esc(T(k === 'hook' ? 'Edge width = runs by this session' : 'Edge width = calls by this session')) + '</span></div>';
+  const c = (cls, t) => '<span><i class="mcpclk ' + cls + '">' + mcpcIcon(MCPC_KIND_ICON[k]) + '</i>' + esc(t) + '</span>', o = '<div class="mcpcleg k-' + k + '">';
+  if(mcpcKindNoCount(mcpcKindBlock(d, k))) return o + c('st-unknown', T('not recorded')) + '</div>';
+  return o + c('st-used', T('Used by this session')) + c('st-unused', T('Not used by this session (dimmed)')) + '</div>';
 }
 // English wire text: fixed template + item name + the person's note. ⚠No counts, scope or path. Pure — preview and send both call it.
 function mcpcKindBody(k, it, note){
@@ -132,7 +134,7 @@ function mcpcKindHookRows(it, now, nc){
 }
 function mcpcKindDetail(d, row, k){
   const it = MCPC.sel ? mcpcKindFind(d, k, MCPC.sel) : null;
-  if(!it) return mcpcCard(mcpcKindLbl(k), '', '<div class=mcpcempty>' + esc(T('Click a node for its scope, file and counts; drag it onto the session to draft a task.')) + '</div>', 'mcpcdet');
+  if(!it) return mcpcCard(mcpcKindLbl(k), '', '<div class=mcpcempty>' + esc(T('Click an item for its scope, file and counts, and to draft a task.')) + '</div>', 'mcpcdet');   // ⚠no drag: kinds have no core to drop on
   const now = +d.now || 0, r = (l, v) => '<div class=mcpcr><span>' + esc(l) + '</span><span>' + v + '</span></div>';
   const scope = esc(mcpcScopeLbl(it.scope)) + (it.plug ? ' · ' + esc(String(it.plug)) : '');
   let body = r(T('Scope'), scope);
