@@ -36,7 +36,9 @@ ARCH_GIT_TIMEOUT = 10
 EST_KINDS = ("config", "di", "event")   # config/DI/event (v2) wiring cannot be proven by one symbol: always estimated
 STYLES = ("layered", "modular", "apps", "routes", "feature-pkgs", "feature-folders", "crates", "mvvm", "hexagonal",
           "library", "other")
-FW_MAX, UNITS_MAX = 80, 120  # framework holds a BE and an FE stack joined by " + "; 40 cut the FE part
+# framework holds a BE and an FE stack joined by " + "; 40 cut the FE part, 80 cut an 82-char stack list mid-word.
+# ⚠Still a cap: plan.arch is model output, this bounds it before it reaches verify.json and the page.
+FW_MAX, UNITS_MAX = 200, 120
 # Allowed role -> role edges per style; every style also allows same-role and x -> shared. Styles without a table judge none.
 STYLE_FLOW = {
     "layered": frozenset([("web", "service"), ("web", "domain"), ("service", "data"), ("service", "domain"),

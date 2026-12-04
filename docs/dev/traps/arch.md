@@ -561,3 +561,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: «Ask the session to draw» moved the Structure slot to `brief-ask` records only; an `arch-brief` pipeline-file request (Pipelines «Run», or one sent from Structure before) had no row, so no «Stop».
 - ⇒ The slot shows whichever record is live (then the newer); a live `arch-brief` record also blocks a new ask (`archBriefBusy`), and `archXSig` watches both.
 - ★`tests/test_struct_arch_brief_js.py` `test_arch_brief_pipeline_record_keeps_row_and_stop`.
+
+## Framework chips cut at 80 chars and split inside parentheses (`sidereus/arch_verify.py` `FW_MAX`, `web/js/84j-structure-arch.js` `archFwParts`)
+- Cause: plan.arch `framework` was cut to 79 chars + «…» before verify.json, so the last chip read «J…» at any width; the splitter also split on commas inside «Head (a, b)».
+- ⇒ `FW_MAX` is 200 (still a cap on model output); `archFwParts` splits only at paren depth 0 and turns «Head (a, b)» into Head, a, b. A store verified under the old cap shows plan.json's full string (`arch_map._full_fw`) only when it extends the stored prefix.
+- ⚠Nested or unbalanced parentheses stay one chip, never dropped. ★`test_framework_parts_respect_parentheses`, `test_style_framework_cut_by_old_cap_reads_plan`.

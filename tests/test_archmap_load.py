@@ -161,14 +161,14 @@ class LoadTest(unittest.TestCase):
         out = AM.load(self.repo)
         self.assertEqual((out["style"], out["dev"]), (None, []))          # old store
         self.assertEqual(AM.load(os.path.join(self.tmp, "nope")).get("style"), None)
-        st = {"style": "layered", "framework": "F" * 199, "units": "u" * 300, "ok": True, "x": "never shown",
+        st = {"style": "layered", "framework": "F" * 299, "units": "u" * 300, "ok": True, "x": "never shown",
               "evidence": [{"file": "a/%d.py" % k, "ok": True} for k in range(9)] + [{"file": 3}]}
         dev = [{"i": 0, "a": "web", "b": "data"}, {"i": 1, "a": "web", "b": "data"},      # edge 1 failed verification
                {"i": 9, "a": "web", "b": "data"}, {"i": True, "a": "web", "b": "data"}, {"i": 0, "a": "boss", "b": "data"}, 3]
         self.put(C1, 1000, vx={"style": st, "dev": dev})
         out = AM.load(self.repo)
         self.assertEqual(len(out["style"]["evidence"]), 5)
-        self.assertEqual((len(out["style"]["framework"]), len(out["style"]["units"])), (80, 120))
+        self.assertEqual((len(out["style"]["framework"]), len(out["style"]["units"])), (200, 120))
         self.assertEqual(set(out["style"]), {"style", "framework", "units", "evidence", "ok"})
         self.assertEqual(out["dev"], [{"i": 0, "a": "web", "b": "data"}])
         self.put(C1, 1000, vx={"style": dict(st, style="bogus"), "dev": "x"})
@@ -177,6 +177,28 @@ class LoadTest(unittest.TestCase):
         self.put(C1, 1000, modules=[{"id": "a", "name": "A", "path": "a", "kind": "module", "role": "web"},
                                     {"id": "db", "name": "DB", "path": "", "kind": "external", "ext": "db"}])
         self.assertEqual(AM.load(self.repo)["modules"][0]["role"], "web")
+
+    def test_style_framework_cut_by_old_cap_reads_plan(self):
+        full = "Spring Boot 2.7.1 (Spring MVC, JSP/JSTL, APMS web client, RestTemplate), WAR, Java"
+        cut = full[:79] + "\u2026"                                       # what the old 80 cap stored in verify.json
+        st = {"style": "layered", "framework": cut, "units": "u", "ok": True, "evidence": [{"file": "pom.xml", "ok": True}]}
+        self.put(C1, 1000, vx={"style": st})
+        d = os.path.join(self.store, AV.repo_key(self.repo), C1)
+        self.assertEqual(AM.load(self.repo)["style"]["framework"], cut)        # no plan.json: kept as stored
+
+        def plan(fw):
+            with open(os.path.join(d, "plan.json"), "w", encoding="utf-8") as f:
+                json.dump({"arch": {"style": "layered", "framework": fw, "units": "u", "evidence": ["pom.xml"]}}, f)
+        plan(full)
+        self.assertEqual(AM.load(self.repo)["style"]["framework"], full)
+        plan("Django + React")                                                 # plan edited after verify: not trusted
+        self.assertEqual(AM.load(self.repo)["style"]["framework"], cut)
+        with open(os.path.join(d, "plan.json"), "w", encoding="utf-8") as f:
+            f.write("{bad")
+        self.assertEqual(AM.load(self.repo)["style"]["framework"], cut)
+        self.put(C1, 1000, vx={"style": dict(st, framework="Plain")})
+        plan(full)
+        self.assertEqual(AM.load(self.repo)["style"]["framework"], "Plain")    # not cut: plan.json never consulted
 
     def put_flows(self, commit, f, v=None):
         d = os.path.join(self.store, AV.repo_key(self.repo), commit)

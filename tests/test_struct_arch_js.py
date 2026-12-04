@@ -196,6 +196,20 @@ class StructArch(unittest.TestCase):
         order(stale, ["strbg-asty", "strbg-dat", "strbg-n", ">Evidence 1 files<", ">0 modules<", "Drawn by", "strbg-cy", "strbg-cut"])
         order(est, ["strbg-dat", "strbg-n", ">Evidence 1 files<", "Drawn by", "strbg-cut strbg-asty", "strbg-cy", "⚠ Generated"])
 
+    def test_framework_parts_respect_parentheses(self):
+        cases = ["Spring Boot 2.7.1 (Spring MVC, JSP/JSTL, APMS web client, RestTemplate), WAR, Java",
+                 "Spring Boot (MVC) + React", "X (a (b), c), Y", "A (b, c + D", ") A, B", "A, B + C", ""]
+        got = run("console.log(JSON.stringify(" + json.dumps(cases) + ".map(archFwParts)));", "en")
+        self.assertEqual(got, [["Spring Boot 2.7.1", "Spring MVC", "JSP/JSTL", "APMS web client", "RestTemplate", "WAR", "Java"],
+                               ["Spring Boot (MVC)", "React"],          # no comma inside: one chip
+                               ["X (a (b), c)", "Y"],                   # nested: kept whole, never dropped
+                               ["A (b, c + D"],                         # unbalanced: no throw, no lost text
+                               [") A", "B"], ["A", "B", "C"], []])
+        fw = cases[0]
+        d = {"edges": [], "modules": [], "dev": [], "style": {"style": "layered", "framework": fw, "ok": True, "evidence": []}}
+        note = run("console.log(JSON.stringify([archStyleNote(" + json.dumps(d) + ")]));", "en")[0]
+        self.assertEqual(note.count('title="' + fw + '"'), 7)               # every chip keeps the full string as tooltip
+
     def test_framework_split_badges(self):
         def note(fw):
             d = {"edges": [], "modules": [], "dev": [], "style": {"style": "layered", "framework": fw, "ok": True, "evidence": []}}

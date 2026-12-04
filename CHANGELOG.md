@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Structure: the architecture overview's stack chips no longer cut the last item («J…») or split inside parentheses («RestTemplate)»); each item in «Head (a, b)» gets its own chip, and maps saved with the old 80-character limit show the full list.
 - Pipelines: only one panel opens at a time. «Ask AI for a draft», «Start from a template», «+ New pipeline», import, a Workflow pick, the arch-map chip and «Start with recommended setup» close each other; Save, Delete and Run previews no longer show two «Confirm» buttons at once; menus opened from the keyboard close like mouse-opened ones.
 - Alarms, saved views, the shortcut help and the timeline popovers no longer stack, and they close when you switch views; shortcuts no longer act behind the Quota details window, and ⌘K does nothing while Settings is open.
 - Settings: only one hook «Connect» preview at a time, and closing Settings drops unconfirmed previews and unsaved «Per account» values.

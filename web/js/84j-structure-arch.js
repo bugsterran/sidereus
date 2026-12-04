@@ -31,7 +31,24 @@ const ARCH_ROLE_LBL = { web: 'Web', service: 'Service', data: 'Data', domain: 'D
 function archStyleName(st){ const k = String((st && st.style) || ''); return T(Object.prototype.hasOwnProperty.call(ARCH_STYLE_LBL, k) ? ARCH_STYLE_LBL[k] : 'Other', 'arch style'); }
 function archRoleName(r){ r = String(r || ''); return Object.prototype.hasOwnProperty.call(ARCH_ROLE_LBL, r) ? T(ARCH_ROLE_LBL[r], 'arch role') : r; }
 // Pure: framework string -> parts split on « + » / «, »; one badge per part wraps onto the next line instead of an ellipsis.
-function archFwParts(fw){ return String(fw || '').split(/\s+\+\s+|,\s+/).map(x => x.trim()).filter(Boolean); }
+// ⚠Splits only at paren depth 0; «Head (a, b)» becomes Head, a, b, while «Head (a)» or unbalanced text stays one part.
+function archFwParts(fw){
+  const s = String(fw || ''), top = [], sep = /\s+\+\s+|,\s+/y;
+  let dep = 0, st = 0;
+  for(let i = 0; i < s.length; i++){
+    const c = s[i];
+    if(c === '(') dep++;
+    else if(c === ')') dep = Math.max(0, dep - 1);
+    else if(!dep){ sep.lastIndex = i; const m = sep.exec(s); if(m){ top.push(s.slice(st, i)); i += m[0].length - 1; st = i + 1; } }
+  }
+  top.push(s.slice(st));
+  const out = [];
+  for(const p of top){
+    const m = /^([^()]*?)\s*\(([^()]*,\s+[^()]*)\)\s*$/.exec(p.trim());
+    if(m) out.push(m[1], ...m[2].split(/,\s+/)); else out.push(p);
+  }
+  return out.map(x => x.trim()).filter(Boolean);
+}
 // Pure: style badges «Layered» (+ «estimated» when an evidence file is not in the commit) · framework · «Evidence N files»,
 // then the deviation count; '' when the server sent no style. Evidence tooltip = files + units (strHdBadge escapes both).
 function archStyleParts(d, on){   // {sty, est (sty is the warn-coloured «estimated» form), fw, ev, dev}; null without a style; on = deviation filter pressed

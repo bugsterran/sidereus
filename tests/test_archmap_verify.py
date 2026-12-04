@@ -393,9 +393,14 @@ class StyleTest(Base):
         self.assertIsNone(AV.plan_arch(None))
 
     def test_plan_arch_long_text_is_cut_not_refused(self):
-        a = AV.plan_arch({"arch": dict(self.ARCH, framework="x" * 81, units="u" * 124)})
+        a = AV.plan_arch({"arch": dict(self.ARCH, framework="x" * 1000, units="u" * 124)})
         self.assertEqual((len(a["framework"]), a["framework"][-1]), (AV.FW_MAX, "\u2026"))
         self.assertEqual((len(a["units"]), a["style"]), (AV.UNITS_MAX, "layered"))
+
+    def test_plan_arch_keeps_a_normal_stack_list(self):
+        fw = "Spring Boot 2.7.1 (Spring MVC, JSP/JSTL, APMS web client, RestTemplate), WAR, Java"
+        self.assertEqual(len(fw), 82)
+        self.assertEqual(AV.plan_arch({"arch": dict(self.ARCH, framework=fw)})["framework"], fw)
 
     def test_check_style(self):
         a = AV.plan_arch({"arch": self.ARCH})

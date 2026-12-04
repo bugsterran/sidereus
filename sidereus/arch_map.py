@@ -11,7 +11,7 @@ import subprocess
 from sidereus.config import CODE_DIR, IS_CLONE
 from sidereus.gitinfo import _git_run, _git_run_capped
 from sidereus.structure import _struct_src_root
-from sidereus.arch_verify import BRIEF_HTML, BRIEF_OK, ARCH_DIR, NAME_MAX, PATH_MAX, SYM_MAX, est_of, head_of, read_json, render_md, repo_key, \
+from sidereus.arch_verify import BRIEF_HTML, BRIEF_OK, ARCH_DIR, NAME_MAX, PATH_MAX, SYM_MAX, est_of, head_of, plan_arch, read_json, render_md, repo_key, \
     schema_errors, COMMIT_RE, ARCH_GIT_TIMEOUT, ARCH_TREE_MAX, ID_RE, STYLES, ROLES, FW_MAX, UNITS_MAX, EV_MAX, SUM_MAX, OWNS_MAX
 from sidereus.arch_flow import load_flows
 from sidereus.arch_checks import load_checks
@@ -71,13 +71,27 @@ def _gen_at(d, v):
         return None
 
 
-def _style(x):
+def _full_fw(fw, d):
+    """verify.json framework, or plan.json's untruncated one when a store written under the old 80 cap ended it with «…»."""
+    if not (isinstance(fw, str) and fw.endswith("…")):
+        return fw
+    try:
+        a = plan_arch(read_json(os.path.join(d, "plan.json")))
+    except (OSError, ValueError):
+        return fw
+    full = a["framework"] if a else ""
+    # ⚠Only a longer string with the same prefix replaces it: a plan.json edited after verify must not change the badge.
+    return full if len(full) > len(fw) and full.startswith(fw[:-1]) else fw
+
+
+def _style(x, d=""):
     """verify.json `style` re-checked for the page; None when absent or malformed (old stores have none)."""
     if not isinstance(x, dict) or x.get("style") not in STYLES or not isinstance(x.get("evidence"), list):
         return None
     evs = [{"file": _cut(e["file"], PATH_MAX), "ok": e.get("ok") is True}
            for e in x["evidence"][:EV_MAX] if isinstance(e, dict) and isinstance(e.get("file"), str) and e["file"]]
-    return {"style": x["style"], "framework": _cut(x.get("framework"), FW_MAX), "units": _cut(x.get("units"), UNITS_MAX),
+    fw = _full_fw(x.get("framework"), d) if d else x.get("framework")
+    return {"style": x["style"], "framework": _cut(fw, FW_MAX), "units": _cut(x.get("units"), UNITS_MAX),
             "evidence": evs, "ok": x.get("ok") is True}
 
 
@@ -130,7 +144,7 @@ def load(path):
                 at=_gen_at(d, v),
                 v=m["v"], groups=groups, modules=mods, edges=edges,
                 rate=rate if isinstance(rate, (int, float)) and not isinstance(rate, bool) else None,
-                md=md, style=_style(v.get("style")), dev=_dev(v.get("dev"), edges), flows=load_flows(d, m, root, commit),
+                md=md, style=_style(v.get("style"), d), dev=_dev(v.get("dev"), edges), flows=load_flows(d, m, root, commit),
                 checks=load_checks(root, d, m, head), prov=_prov(root, commit, d),
                 brief=base["brief"] or (_brief(root, commit) if stale else None))   # older map: its own passed brief, stamped in the menu
 
