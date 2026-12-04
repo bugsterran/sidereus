@@ -174,9 +174,10 @@ async function plNewSend(write){
 }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
-  if(e.target.closest('[data-plnew]')){ PLNEW = { name: '', title: '', tpl: 'empty', diff: '', busy: false, err: '' }; PLDRAFT = null; plPaint(); plRefocus('[data-plnf=name]'); return; }
+  if(e.target.closest('[data-plnew]')){ PLNEW = { name: '', title: '', tpl: 'empty', diff: '', busy: false, err: '' }; PLDRAFT = null; PLSTD = false; PLS.std = ''; plPaint(); plRefocus('[data-plnf=name]'); return; }
   if(e.target.closest('[data-pltplo]')){ PLTPLO = !PLTPLO; plPaint(); plRefocus('[data-pltplo]'); return; }
-  if(e.target.closest('[data-plstd]')){ PLSTD = !PLSTD; plPaint(); plRefocus(PLSTD ? '.plstd [data-plstdopen]' : '', '[data-plnewm]'); return; }
+  // ⚠The four «+ New ▾» starts are one panel at a time: opening the gallery closes an open AI draft / new form (48e [data-pldnew] closes the gallery).
+  if(e.target.closest('[data-plstd]')){ PLSTD = !PLSTD; if(PLSTD){ PLDRAFT = null; PLNEW = null; } plPaint(); plRefocus(PLSTD ? '.plstd [data-plstdopen]' : '', '[data-plnewm]'); return; }
   const so = e.target.closest('[data-plstdopen]');
   if(so){ PLS.std = so.dataset.plstdopen; PLS.diff = null; PLS.msg = ''; plPaint(); plRefocus('[data-plstdsave]:not([disabled])', '[data-plnewm]'); return; }   // list stays open: nothing is saved yet, the card shows .on for the opened draft
   if(e.target.closest('[data-plstdx]')){ PLS.std = ''; PLS.msg = ''; plPaint(); return; }   // close the unsaved draft; nothing was written
@@ -184,7 +185,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('[data-plsugsave]')){ const p = plCur(); if(p && p.suggest){ PLNEW = { name: p.name, title: '', tpl: 'suggest:' + p.name, diff: '', busy: false, err: '' }; PLDRAFT = null; plPaint(); } return; }
   const tp = e.target.closest('[data-pltpl]');
   if(tp){ if(PLNEW || PLDRAFT) return; const k = tp.dataset.pltpl; PLNEW = { name: k === 'empty' ? 'main' : k, title: '', tpl: k, diff: '', busy: false, err: '' }; return plNewSend(false); }
-  if(e.target.closest('[data-plimp]')){ PLNEW = { src: 'other', fproj: '', fname: '', name: '', title: '', diff: '', busy: false, err: '' }; PLDRAFT = null; plPaint(); return; }
+  if(e.target.closest('[data-plimp]')){ PLNEW = { src: 'other', fproj: '', fname: '', name: '', title: '', diff: '', busy: false, err: '' }; PLDRAFT = null; PLSTD = false; PLS.std = ''; plPaint(); return; }
   if(e.target.closest('[data-plnx]')){ PLNEW = null; plPaint(); return; }
   if(e.target.closest('[data-plnprev]')) return plNewSend(false);
   if(e.target.closest('[data-plnok]')) return plNewSend(true);
@@ -327,7 +328,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
-  if(e.target.closest('[data-pldnew]')){ PLDRAFT = { desc: '', name: '', sid: '', wf: '', busy: false, err: '' }; PLNEW = null; plPaint(); return; }
+  if(e.target.closest('[data-pldnew]')){ PLDRAFT = { desc: '', name: '', sid: '', wf: '', busy: false, err: '' }; PLNEW = null; PLSTD = false; PLS.std = ''; plPaint(); return; }   // one start panel at a time (see [data-plstd])
   if(e.target.closest('[data-pldx]')){ PLDRAFT = null; plPaint(); return; }
   if(e.target.closest('[data-pldgo]')) plDraftSend();
 });

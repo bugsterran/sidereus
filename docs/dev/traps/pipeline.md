@@ -584,3 +584,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Cause: «+ New pipeline»/«Ask AI for a draft» (`PLNEW`/`PLDRAFT`) stayed in Watch with «Confirm — create/send»; a typed run request (`PLRUN`) followed into another project's same-named pipeline (48b `plRunPanel` matches by name only); the 47i «Remove hook» dialog (`HNRM`, on body) stayed over other views.
 - ⇒ `plModeSet('watch')` nulls `PLNEW`/`PLDRAFT`; `plProjGo` nulls `PLRUN`; `plSetView` leaving Harness calls `hnRmClose()`. Tests `tests/test_pl_mode_js.py` `test_watch_closes_new_and_draft_forms_keeps_run` · `test_proj_switch_drops_run_request` · `test_leaving_harness_closes_hook_remove_dialog`.
 - ⚠State a panel draws from a global is reset where its parent (mode, project, view) closes; `PLRUN` stays across Watch/Edit on the same project.
+
+## «+ New ▾» start panels shown together (`48e` `[data-pldnew]` · `[data-plstd]`)
+- Cause: «Ask AI for a draft» cleared only `PLNEW`, and «Start from a template» only toggled `PLSTD`; alternating them left the AI draft form and the template gallery open at once.
+- ⇒ Opening any start panel closes the others: `[data-pldnew]`/`[data-plnew]`/`[data-plimp]` set `PLSTD = false; PLS.std = ''`, opening `[data-plstd]` nulls `PLDRAFT`/`PLNEW`. Test `tests/test_pipeline_empty_tpl_js.py` `test_start_panels_close_each_other`.
+- ⚠`[data-plstdsave]` opens `PLNEW` with the gallery still open on purpose (the saved card stays marked); only the four menu starts are exclusive.

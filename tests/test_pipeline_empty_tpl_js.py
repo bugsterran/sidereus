@@ -167,6 +167,30 @@ class PipelineEmptyTpl(unittest.TestCase):
         self.assertTrue(all(p[1]["dry"] for p in posts))                  # never a write without «Confirm — create»
         self.assertEqual(nm, "main")
 
+    def test_start_panels_close_each_other(self):
+        # Alternating «Ask AI for a draft» and «Start from a template» showed both panels at once.
+        s = _src("48e-pipeline-new.js")
+        hs = []
+        for head in ("  if(e.target.closest('[data-plnew]'))", "  if(e.target.closest('[data-pldnew]'))"):
+            h = s[s.index("document.addEventListener('click', e => {\n  if(!e.target.closest || !e.target.closest('.plw')) return;\n" + head):]
+            hs.append(h[:h.index("\n});\n") + 5])
+        r = run("let PLS = {proj: '/p', std: '', data: {}};\n"
+                "let L = []; const document = { addEventListener(t, f){ L.push(f); } };\n" + "\n".join(hs) +
+                "\nconst ev = a => ({ preventDefault(){}, target: { closest: s => s === '.plw' ? {} : (s === a ? {} : null) } });"
+                "\nconst st = () => [!!PLDRAFT, PLSTD, !!PLNEW, PLS.std];"
+                "\nconst out = []; const all = a => L.forEach(f => f(ev(a)));"
+                "\nall('[data-pldnew]'); out.push(st()); all('[data-plstd]'); out.push(st());"
+                "\nPLS.std = 'bugfix'; all('[data-pldnew]'); out.push(st()); all('[data-plstd]'); all('[data-plnew]'); out.push(st());"
+                "\nall('[data-plstd]'); all('[data-plimp]'); out.push(st());"
+                "\nconsole.log(JSON.stringify(out));")
+        self.assertEqual(r, [
+            [True, False, False, ""],      # AI draft open
+            [False, True, False, ""],      # template gallery replaces it
+            [True, False, False, ""],      # AI draft closes the gallery and its unsaved template draft
+            [False, False, True, ""],      # + New pipeline closes the gallery
+            [False, False, True, ""],      # Import closes the gallery
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()
