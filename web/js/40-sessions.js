@@ -128,7 +128,8 @@ document.addEventListener('keydown', e => {
   if(e.key === 'ArrowDown'){ e.preventDefault(); if(cpRows.length){ cpSel = (cpSel + 1) % cpRows.length; cpPaint(); } return; }
   if(e.key === 'ArrowUp'){ e.preventDefault(); if(cpRows.length){ cpSel = (cpSel - 1 + cpRows.length) % cpRows.length; cpPaint(); } return; }
   // ⚠No match: Enter keeps the palette open (cpGo(undefined) would close it with no feedback).
-  if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); if(cpRows.length) cpGo(cpRows[cpSel]); return; }
+  // ⚠Safari's IME commit Enter (keyCode 229, isComposing false) only ends composition in the query box.
+  if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); if(cpRows.length) cpGo(cpRows[cpSel]); return; }
 });
 function cpInit(){
   const el = document.getElementById('cmdk'), q = document.getElementById('cmdkq'),

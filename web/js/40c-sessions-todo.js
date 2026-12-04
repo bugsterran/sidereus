@@ -119,9 +119,10 @@ function stodoInput(e){
   if(t && t.classList && t.classList.contains('stda')) STODO_DRAFT[t.getAttribute('data-tdadd')] = t.value;
 }
 // Enter in the add box sends at once (typed by the person, no confirm).
+// ⚠Safari's IME commit Enter arrives with isComposing false but keyCode 229 — it only ends composition, never adds.
 function stodoKeydown(e){
   const t = e.target;
-  if(e.key !== 'Enter' || e.isComposing || !t || !t.classList || !t.classList.contains('stda')) return;
+  if(e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !t || !t.classList || !t.classList.contains('stda')) return;
   e.preventDefault(); e.stopPropagation();
   const k = t.getAttribute('data-tdadd'), raw = t.value, text = raw.trim();
   if(!text || STODO_SENDING.has(k)) return;

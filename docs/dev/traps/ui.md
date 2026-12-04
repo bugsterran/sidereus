@@ -4,7 +4,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
-- ⚠**Safari's IME commit Enter is not a send** (`10-feed.js` chat box · `17-attention.js` reply · `36-wkcompose.js`).
+- ⚠**Safari's IME commit Enter is not a send** (`10-feed.js` chat box · `17-attention.js` reply · `36-wkcompose.js` · `40c-sessions-todo.js` To-do add · `40-sessions.js` Cmd+K palette).
   - Cause: Safari fires the Enter that ends Korean/Japanese composition with `isComposing` false but `keyCode` 229, so an `!e.isComposing` guard alone sent a half-typed message.
   - ⇒ Every Enter-to-send handler also checks `e.keyCode !== 229` (`tests/test_ime_enter_send_js.py`).
   - ⚠Do not drop the `keyCode` check as "deprecated" — it is the only signal Safari gives; a new Enter-to-send box needs both guards.

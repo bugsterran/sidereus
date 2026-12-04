@@ -1,4 +1,4 @@
-"""Composer Enter handlers (chat box, work-popup composer, attention reply) ignore Safari's IME commit Enter
+"""Composer Enter handlers (chat box, work-popup composer, attention reply, To-do add box, Cmd+K palette) ignore Safari's IME commit Enter
 (keyCode 229 with isComposing false), and a network failure on send shows fetchErrMsg's text, not the browser's
 untranslated «Failed to fetch»."""
 import json
@@ -57,6 +57,26 @@ class ImeCommitEnter(unittest.TestCase):
               "const tgt = {value: 'hi', matches: s => s === '.atrpi'};\n"
               "L['r:keydown'] = [e => attnRpKey(Object.assign(e, {target: tgt}), null)];\n"
               + KEYS.replace("ID", "'r'") + "out.sent = SENT; process.stdout.write(JSON.stringify(out));")
+        self.check(run(js))
+
+    def test_todo_add_box(self):
+        # stodoKeydown returns before preventDefault when it ignores the key, so pd mirrors «would add».
+        js = (DOM + "const STODO_DRAFT = {}, STODO_SENDING = new Set(); function stodoCwd(){ return '/r'; }"
+              " function stodoPost(){ SENT++; return new Promise(() => {}); }\n" + js_fn("stodoKeydown") + "\n"
+              "const tgt = {value: 'buy milk', classList: {contains: c => c === 'stda'}, getAttribute: () => 'S|/r'};\n"
+              "L['td:keydown'] = [e => stodoKeydown(Object.assign(e, {target: tgt, stopPropagation(){}}))];\n"
+              + KEYS.replace("ID", "'td'") + "out.sent = SENT; process.stdout.write(JSON.stringify(out));")
+        out = run(js)
+        self.assertEqual((out["ime"], out["composing"], out["sent"]), (False, False, 1))
+
+    def test_palette_enter(self):
+        # The page-wide keydown listener in 40-sessions.js (Cmd+K and the palette's own keys).
+        src = (WEB / "40-sessions.js").read_text(encoding="utf-8")
+        block = re.search(r"^document\.addEventListener\('keydown', e => \{.*?^\}\);", src, re.S | re.M).group(0)
+        js = (DOM + "let cpOn = true, cpSel = 0; const cpRows = ['row'];"
+              " function cpGo(){ SENT++; } function cpClose(){} function cpPaint(){}\n"
+              "document.addEventListener = (t, f) => { L['doc:' + t] = [f]; };\n" + block + "\n"
+              + KEYS.replace("ID", "'doc'") + "out.sent = SENT; process.stdout.write(JSON.stringify(out));")
         self.check(run(js))
 
 
