@@ -9,7 +9,7 @@ html[data-ui=next] .acp .acd{flex:none;width:7px;height:7px;border-radius:50%;ba
 html[data-ui=next] .acp .acn{flex:0 1 auto;min-width:0;max-width:130px;overflow:hidden;text-overflow:ellipsis;color:var(--nx-t1);font-weight:600}
 html[data-ui=next] .acp .act{flex:0 1 auto;min-width:0;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 html[data-ui=next] .acp .ace{flex:none;color:var(--nx-t3);font-variant-numeric:tabular-nums}
-/* needs-me = the attention drawer's score tier (data-tone from attnTone: err / warn / info), same dot colours as .atd */
+/* needs-me dot (data-tone from 42 actPillTone): err = counted in the red «Needs your response» number, else the score tier capped at warn */
 html[data-ui=next] .acp.need{--acn:var(--nx-err)}
 html[data-ui=next] .acp.need[data-tone=warn]{--acn:var(--nx-warn)}
 html[data-ui=next] .acp.need[data-tone=info]{--acn:var(--nx-info)}

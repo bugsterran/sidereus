@@ -9,7 +9,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 FNS = ("attnRows", "attnBadgeN", "attnSplitN", "actRailSplit", "attnRowId", "attnAckKey", "attnAckParse", "attnAckHit",
-       "actGone", "actNeedOf", "actRows")
+       "actGone", "actNeedOf", "actPillTone", "actRows")
 
 
 ROWS = [{"sid": "s1", "cwd": "/w/a", "sigs": [{"k": "ask", "since": 100, "pts": 50}]},
@@ -18,7 +18,7 @@ ROWS = [{"sid": "s1", "cwd": "/w/a", "sigs": [{"k": "ask", "since": 100, "pts": 
 
 def run(ack, snz, sess, rows=None):
     src = (
-        "const T = s => s, softErr = () => {}, attnTone = () => 'warn', attnWhy = () => '';\n"
+        "const T = s => s, softErr = () => {}, attnTone = s => s >= 90 ? 'err' : (s >= 50 ? 'warn' : 'info'), attnWhy = () => '';\n"
         "const ALARM_TERM_KINDS = new Set(['ask', 'blocked']), ATTN_ACK_TOL = 5;\n"
         "const attnPolOf = k => k === 'done' ? 'list' : 'badge';\n"
         "const ACK = " + json.dumps(ack) + ", SNZ = " + json.dumps(snz) + ";\n"
@@ -29,7 +29,7 @@ def run(ack, snz, sess, rows=None):
         + "\n".join(js_fn(n) for n in FNS) + "\n"
         "const P = actRows().pills;\n"
         "process.stdout.write(JSON.stringify({head: attnBadgeN(), rail: P.map(p => p.x.sid || p.x.cwd),"
-        " split: attnSplitN(), rsplit: actRailSplit(P)}));")
+        " split: attnSplitN(), rsplit: actRailSplit(P), tone: Object.fromEntries(P.map(p => [p.x.sid || p.x.cwd, p.tone]))}));")
     r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode:
         raise AssertionError(r.stderr)
@@ -83,6 +83,16 @@ class RailSplitMatchesHeader(unittest.TestCase):
         r = run({}, {}, SESS[:2])
         self.assertEqual(r["split"], {"resp": 2, "fyi": 0})
         self.assertEqual(r["rsplit"], r["split"])
+
+    def test_red_dots_equal_red_count(self):
+        # A conflict-like FYI row scoring >= 90 used to draw a red dot next to a red count that left it out.
+        rows = self.ROWS6 + [{"sid": "c", "cwd": "/w/c", "sigs": [{"k": "conflict", "since": 100, "pts": 95}]}]
+        sess = self.SESS6 + [{"sid": "c", "cwd": "/w/c", "state": "run"}]
+        r = run({}, {}, sess, rows)
+        self.assertEqual(r["rsplit"], {"resp": 1, "fyi": 6})
+        self.assertEqual(sorted(k for k, t in r["tone"].items() if t == "err"), ["a"])
+        self.assertEqual(r["tone"]["c"], "warn")
+        self.assertEqual(run({}, {}, SESS)["tone"]["s3"], "err")   # rail-only abort counts red, so its dot is red
 
 
 def asked_again(since):

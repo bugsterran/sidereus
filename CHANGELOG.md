@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Attention: a rail or activity-strip dot is red only when that session is in the red «Needs your response» count; a high-scoring FYI row (for example a conflict) shows amber instead of a second red dot.
 - Session tools: hooks, skills and agents this session does not use are greyed by text colour instead of faded, so they stay readable (about 2:1 contrast before, now at least 4.5:1 in every theme).
 - Session tools: MCP state labels such as «Login needed» wrap in the narrower side card instead of being cut off; a pi session's Hooks legend no longer lists «Live» and «No hook on this event», which that layout never draws.
 - Harness: the first report after a restart no longer waits twice on the session list for the project check.

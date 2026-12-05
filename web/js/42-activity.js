@@ -35,10 +35,13 @@ function actWhat(x, need, why, v){
   if(pc) return T('Context') + ' ' + pc + '%';
   return attnLbl(need);                                // every rail pill carries a needs-me kind
 }
+// Pill dot follows the red/neutral split the rail and header count (resp), not the bare score tier: a needs-reply pill is
+// always err and any other pill is capped at warn, so a red dot never sits outside the red count.
+function actPillTone(score, resp){ if(resp) return 'err'; const t = attnTone(score); return t === 'err' ? 'warn' : t; }
 function actRows(){
   const am = new Map(), gone = new Map();
   try{ const ar = attnRows();
-    ar.shown.forEach((r, i) => { if(!r.badge) return; const v = { k: r.top.k, i, tone: attnTone(r.score), since: r.since, why: r.top.why, v: r.top.v, resp: !!r.resp };   // attnSess matching: sid, else cwd
+    ar.shown.forEach((r, i) => { if(!r.badge) return; const v = { k: r.top.k, i, tone: actPillTone(r.score, r.resp), since: r.since, why: r.top.why, v: r.top.v, resp: !!r.resp };   // attnSess matching: sid, else cwd
     if(r.r.sid) am.set(r.r.sid, v); else if(r.r.cwd) am.set('c:' + r.r.cwd, v); });
     // Rows with a visible signal that attnRows left out of shown and low = acked (Done) or snoozed (Later).
     const kept = new Set(ar.shown.concat(ar.low || []).map(r => r.r));
@@ -52,10 +55,11 @@ function actRows(){
     const n = actNeedOf(x, am, gone);
     if(n){ const a = n.tone ? n : am.get(x.sid) || am.get('c:' + x.cwd) || {};   // blocked/ask still take the drawer row's tier + age
       // red/neutral follows the attention row (attnSplitN); a blocked/ask flag with no row is a response
-      nd.push({ x, need: n.k, rank: n.i, tone: a.tone || (n.k === 'blocked' ? 'err' : 'warn'), since: a.since || 0, why: a.why, v: a.v, resp: a.k ? a.resp : true }); continue; }      // even a done session, so the count matches the header chip
+      const resp = a.k ? !!a.resp : true;
+      nd.push({ x, need: n.k, rank: n.i, tone: resp ? 'err' : (a.tone || 'warn'), since: a.since || 0, why: a.why, v: a.v, resp }); continue; }      // even a done session, so the count matches the header chip
     if(x.state === 'done' || x.state === 'gone') continue;
     // ⚠Same split as sesCount() (41-sesdrawer): ask/abort need the user — unless marked Done/Later in the attention list.
-    if((x.state === 'ask' || x.state === 'abort') && !actGone(x, gone)) nd.push({ x, need: x.state, rank: 1e6, tone: 'warn', resp: true });
+    if((x.state === 'ask' || x.state === 'abort') && !actGone(x, gone)) nd.push({ x, need: x.state, rank: 1e6, tone: 'err', resp: true });
   }
   nd.sort((a, b) => a.rank - b.rank);                               // blocked · ask first, then attention score order
   return { pills: nd };
