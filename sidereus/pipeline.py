@@ -287,12 +287,17 @@ def pipelines(proj, runs=None):
         return 200, {"ok": True, "projects": projs, "added": added, "builtin": _builtins()}
     if not _proj_ok(proj):
         return 400, {"ok": False, "msg": "unknown project"}     # ⚠not 404: the page reads 404 as «feature off»
+    return 200, project_pipelines(proj, runs)
+
+
+def project_pipelines(proj, runs=None):
+    """Body of pipelines(proj) for a project. ⚠Unchecked: the caller must have passed `_proj_ok(proj)` first."""
     rows = _red_counts([_row(proj, n) for n in _listed(proj)], proj)
     agents = _agents(proj)
-    return 200, {"ok": True, "proj": proj, "pipelines": rows, "borrowed": borrowed(proj, runs), "agents": agents, "models": list(MODELS), "roles": _role_agents(proj, agents),   # names + one-line descriptions only, no paths (48c plgAddPreset)
-                 "default_tasks": default_tasks(), "catalog": catalog(), "gate_modes": [rx for rx, _m in GATE_MODES], "skills": skill_names(proj), "rule_files": _rule_files(proj), "workflows": _workflows(proj),
-                 "suggest": [_draft_row(P, suggest=True) for P in suggest(proj)], "apply": apply_get(proj),
-                 "std": [_draft_row(d["P"], std=True, src=d["src"], chain=d["chain"], gp=d["gp"]) for d in suggest(proj, std=True)]}
+    return {"ok": True, "proj": proj, "pipelines": rows, "borrowed": borrowed(proj, runs), "agents": agents, "models": list(MODELS), "roles": _role_agents(proj, agents),   # names + one-line descriptions only, no paths (48c plgAddPreset)
+            "default_tasks": default_tasks(), "catalog": catalog(), "gate_modes": [rx for rx, _m in GATE_MODES], "skills": skill_names(proj), "rule_files": _rule_files(proj), "workflows": _workflows(proj),
+            "suggest": [_draft_row(P, suggest=True) for P in suggest(proj)], "apply": apply_get(proj),
+            "std": [_draft_row(d["P"], std=True, src=d["src"], chain=d["chain"], gp=d["gp"]) for d in suggest(proj, std=True)]}
 
 
 def _red_counts(rows, proj):

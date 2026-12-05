@@ -123,7 +123,7 @@ html[data-ui=next] .mcpccard h4 i{flex:none;margin-left:auto;font-style:normal;f
 html[data-ui=next] .mcpctiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 html[data-ui=next] .mcpctile{min-width:0;padding:6px 4px;border:1px solid var(--nx-rule);border-radius:6px;background:var(--nx-hover);color:var(--nx-t1);font:inherit;text-align:center;cursor:pointer}
 html[data-ui=next] .mcpctile b{display:block;font-size:20px}
-html[data-ui=next] .mcpctile span{display:block;font-size:12px;color:var(--nx-t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-ui=next] .mcpctile span{display:block;font-size:12px;line-height:1.25;color:var(--nx-t3);white-space:normal;overflow-wrap:anywhere}   /* ⚠wrap, not ellipsis: 4 columns in the 360px side (<=1500) cut «Login needed» */
 html[data-ui=next] .mcpctile.st-ok b{color:var(--nx-ok)}
 html[data-ui=next] .mcpctile.st-fail b{color:var(--nx-err)}
 html[data-ui=next] .mcpctile.st-auth b{color:var(--nx-warn)}

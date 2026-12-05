@@ -34,11 +34,13 @@ function mcpcHookMark(live, br){
   const t = live ? T('Live — ran in the last 15 min', 'hook') : T('Active — this hook is set up', 'hook');
   return '<span class="mcpchst ' + (live ? 'live' : 'on') + '" title="' + esc(t) + '">' + (br ? '' : esc(live ? T('Live', 'hook') : T('Active', 'hook'))) + '</span>';
 }
-// Legend entries appended by 47m mcpcKindLegend for the Hooks chip.
-function mcpcHookLegend(){
+// Legend entries appended by 47m mcpcKindLegend for the Hooks chip; ctx = {plat, nc}.
+// ⚠Only marks the view can draw: counts off never yields st-used (no Live); pi's one-row layout has no ghost stations.
+function mcpcHookLegend(ctx){
+  ctx = ctx || {};
   return '<span><i class="mcpchst on"></i>' + esc(T('Active — this hook is set up', 'hook')) + '</span>'
-    + '<span><i class="mcpchst live"></i>' + esc(T('Live — ran in the last 15 min', 'hook')) + '</span>'
-    + '<span><i class="mcpchst none"></i>' + esc(T('No hook on this event', 'hook')) + '</span>';
+    + (ctx.nc ? '' : '<span><i class="mcpchst live"></i>' + esc(T('Live — ran in the last 15 min', 'hook')) + '</span>')
+    + (ctx.plat === 'pi' ? '' : '<span><i class="mcpchst none"></i>' + esc(T('No hook on this event', 'hook')) + '</span>');
 }
 // One event. br = compact branch chip. ⚠Unknown (n missing / counts:false) shows no count and is never dimmed (mcpcKindDim).
 function mcpcHookEv(k, it, ctx, br){

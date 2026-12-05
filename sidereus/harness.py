@@ -20,7 +20,7 @@ from sidereus import ctxsrc, toolinv
 from sidereus.config import DATA_DIR
 from sidereus.otel_hooks import OHN_AMBIG, _ohn_fits, hook_cost, hook_fires
 from sidereus.timefmt import ymd as _ymd
-from sidereus.pipeline import _agent_files, _agents, pipelines
+from sidereus.pipeline import _agent_files, _agents, project_pipelines
 from sidereus.pipeline_projects import _proj_ok
 from sidereus.redact import redact
 from sidereus.toolidx import hook_hash, mcp_status, scanning, tool_uses
@@ -486,8 +486,8 @@ def harness(proj, days=30):
     uses = tool_uses(days)
     items = [it for it in toolinv._raw_items() if it["scope"] != "project" or it["proj"] == proj]
     counts = {k: sum(1 for it in items if it["kind"] == k and it["on"]) for k in ("skill", "cmd", "mcp")}
-    code, body = pipelines(proj)
-    body = body if code == 200 else {}
+    # unchecked helper: pipelines() would rerun _proj_ok, and a cold allow-list waits 0.5 s on every check
+    body = project_pipelines(proj)
     return 200, {"ok": True, "proj": proj, "days": days,
                  "events": _hook_rows([it for it in items if it["kind"] == "hook"], proj, uses, since=_ymd(time.time() - days * 86400)),
                  "rules": _rule_rows(proj), "agents": _agent_rows(proj, uses, _stage_refs(body, "agent", "general-purpose")), "counts": counts,

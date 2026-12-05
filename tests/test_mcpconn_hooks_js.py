@@ -230,3 +230,17 @@ class HookActiveLive(unittest.TestCase):
         leg = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', kinds: {hook: {items: []}}})))")
         for s in ('mcpchst on', 'mcpchst live', 'mcpchst none'):
             self.assertIn(s, leg)
+
+    def test_legend_lists_only_drawable_marks(self):
+        # cc with counts: all three; pi with counts:false: no Live (never st-used) and no ghost entry (no stations).
+        cc = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', plat: 'cc', "
+                 "kinds: {hook: {items: [{name: 'Stop', n: 1}]}}})))")
+        for s in ('mcpchst on', 'mcpchst live', 'mcpchst none'):
+            self.assertIn(s, cc)
+        pi = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', plat: 'pi', "
+                 "kinds: {hook: {counts: false, items: [{name: 'sidereus'}]}}})))")
+        self.assertIn('mcpchst on', pi)
+        self.assertNotIn('mcpchst live', pi)
+        self.assertNotIn('mcpchst none', pi)
+        self.assertNotIn('Live', pi)
+        self.assertNotIn('No hook', pi)

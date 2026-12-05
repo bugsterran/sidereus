@@ -80,8 +80,9 @@ function mcpcKindSum(d, k){
 // No edge or flowing-dot entries: kind views draw neither.
 function mcpcKindLegend(k, d){
   const c = (cls, t) => '<span><i class="mcpclk ' + cls + '">' + mcpcIcon(MCPC_KIND_ICON[k]) + '</i>' + esc(t) + '</span>', o = '<div class="mcpcleg k-' + k + '">';
-  const x = k === 'hook' && typeof mcpcHookLegend === 'function' ? mcpcHookLegend() : '';   // 47o: Active / Live / no hook
-  if(mcpcKindNoCount(mcpcKindBlock(d, k))) return o + c('st-unknown', T('not recorded')) + x + '</div>';
+  const nc = mcpcKindNoCount(mcpcKindBlock(d, k));
+  const x = k === 'hook' && typeof mcpcHookLegend === 'function' ? mcpcHookLegend({plat: d && d.plat, nc}) : '';   // 47o: Active / Live / no hook
+  if(nc) return o + c('st-unknown', T('not recorded')) + x + '</div>';
   return o + c('st-used', T('Used by this session')) + c('st-unused', T('Not used by this session (dimmed)')) + x + '</div>';
 }
 // English wire text: fixed template + item name + the person's note. ⚠No counts, scope or path. Pure — preview and send both call it.
