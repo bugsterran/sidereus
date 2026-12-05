@@ -1,5 +1,9 @@
 /* Pipeline «Evaluation» button and panel (48i-pipeline-eval.js) */
 .plevb{margin-right:6px}
+/* «gate not red-checked k» button (48i): keeps the .plcov chip look, pointer + dotted underline say it opens Evaluation */
+button.pleunred{background:none;border:0;padding:0;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+button.pleunred:hover{text-decoration-style:solid}
+button.pleunred:focus-visible{outline:1px solid currentColor;outline-offset:2px}
 .plevp{position:fixed;z-index:46;margin:0;padding:6px 10px;border:1px solid #2b3445;border-radius:6px;background:#141a24;display:inline-block;font-size:12px}
 html[data-ui=next] .thpop.plevp{padding:6px 10px;min-width:0;max-width:calc(100vw - 16px)}   /* .thpop shell (93-header-toolbar.css); ⚠.thpop.plevp beats the bare .thpop padding */
 .plevp table{border-collapse:collapse}

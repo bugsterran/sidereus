@@ -58,7 +58,8 @@ function archChkTopBtn(d, p){   // p = repo of the hidden-rule pref, default the
   // ⚠unknown is not clean: never scanned, or scanned with no scanner ok, gets the grey «not checked» badge, never «issues 0»
   const nr = !archChkRanOk(d);
   const tip = archChkLast(d).txt + '\n' + (gap ? '⚠ ' + gap + '\n' : '') + (old ? T('Scanned commit {n} · HEAD now {m}').replace('{n}', cm).replace('{m}', hd) + '\n' + T('The security results are older than the code — run the security check again.') + '\n' : '')
-    + archChkTools(sec).map(t => (typeof archChkTid === 'function' ? archChkTid(t) : String(t.id)) + ' · ' + archChkStat(t)).join('\n') + (hid.length ? '\n' + T('{n} rules hidden').replace('{n}', hid.length) : '');
+    + archChkTools(sec).map(t => (typeof archChkTid === 'function' ? archChkTid(t) : String(t.id)) + ' · ' + archChkStat(t)).join('\n') + (hid.length ? '\n' + T('{n} rules hidden').replace('{n}', hid.length) : '')
+    + '\n' + T('Click to open the security checks');   // the pill is a button among label pills (79 ↗ mark); the tooltip says so too
   return '<button type=button class="strbg strbg-archcki' + (nr ? ' strbg-archckin" style="--bgc:var(--nx-t2,#aab4c3)' : e ? '' : ' strbg-archckiw') + (old ? ' strbg-cut' : '') + '" data-arck aria-haspopup=dialog title="' + esc(tip) + '">'
     + esc((old ? '⚠ ' : '') + (nr ? T('Security not checked') : T('Security issues {n}').replace('{n}', vis.length))) + '</button>';
 }

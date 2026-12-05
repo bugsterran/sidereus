@@ -1,6 +1,9 @@
 // Korean for the pipeline «Evaluation» header chip and panel (48i-pipeline-eval.js).
 Object.assign(I18N.ko, {
   'gate not red-checked {k}': '게이트 red 미확인 {k}',
+  // 48-pipeline.js plCovEval: the head chip once the server red-check count is in
+  'Red-checked {n}/{m}': '게이트 red 확인 {n}/{m}',
+  'Gates that failed on a deliberately broken copy (red check): {n} of {m} stages': '일부러 망가뜨린 사본에서 실패한 게이트(red 확인): {m}단계 중 {n}개',
   'Evaluation': '평가',
   'Catch': '잡음',
   'Red check': 'red 확인',

@@ -4,6 +4,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**An `overflow-x:auto` strip also clips vertically** (2026-12-05). A non-`visible` overflow on one axis makes the other axis clip too, so chips inside the strip lost the top and bottom of their focus ring. ⇒ Pad the strip by the ring width (`41c-mcpconn.css` `.mcpcstrip` `padding:3px`). ⚠Do not set `overflow-y:visible` to fix it — it computes to `auto`.
+- ⚠**Attention row Done/Later live in one right-pinned group** (2026-12-05, `17-attention.js` `attnRowHTML` · `62-attention.css`). Rows carry 3-7 buttons before them, so Done/Later drifted per row when the auto margin sat on the life text (`.atl`). ⇒ `.atl` (flex `1 1 0`, ellipsis) comes first, then `<span class=atk>` = Done · Later · ⋯ with `flex:none;margin-left:auto`; the menu (`.atm`, width 100%) wraps below. ≤1000px hides `.atl` and keeps the margin on `.atk`. ⚠Never put a button after `.atk` or give `.atl` an auto basis — it wraps the group to its own line. Test: `test_attention_row_align_js.py`.
 - ⚠**Safari's IME commit Enter is not a send** (`10-feed.js` chat box · `17-attention.js` reply · `36-wkcompose.js` · `40c-sessions-todo.js` To-do add · `40-sessions.js` Cmd+K palette).
   - Cause: Safari fires the Enter that ends Korean/Japanese composition with `isComposing` false but `keyCode` 229, so an `!e.isComposing` guard alone sent a half-typed message.
   - ⇒ Every Enter-to-send handler also checks `e.keyCode !== 229` (`tests/test_ime_enter_send_js.py`).

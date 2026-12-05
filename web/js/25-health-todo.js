@@ -65,8 +65,14 @@ function buildTodo(){
   const stale = staleThreads();
   const cells = [];
   // ★Blocked/ask/abort/85% cells merged into one attention count (2026-09-23) — same sessions as the #attn strip, same number as the tab [N].
-  const attnN = attnBadgeN();
-  if(attnN)        cells.push(['blk',   T('Attention'), attnN,     'attn', T('Attn')]);
+  // Red number = «Needs your response» rows only; FYI rows ride as a neutral tail (.tdf). No red rows -> neutral chip. null (unknown) -> no chip.
+  const asp = attnSplitN();
+  if(asp && (asp.resp || asp.fyi)){
+    const fl = T('FYI {n}').replace('{n}', asp.fyi);
+    cells.push([asp.resp ? 'blk' : 'atn', T('Attention'), asp.resp ? asp.resp : '', 'attn', T('Attn'),
+      '', asp.fyi ? '<span class=tdf><span class=tdfl>' + esc(fl) + '</span><span class=tdfs>' + asp.fyi + '</span></span>' : '',
+      T('Attention') + ' — ' + T('Needs your response') + ' ' + asp.resp + ' · ' + fl]);
+  }
   // Review queue (88c-review.js): sessions whose changes wait for a human look.
   const rvN = (typeof REVIEW !== 'undefined' && REVIEW && +REVIEW.n) || 0;
   if(rvN)          cells.push(['rv',    T('Awaiting review'), rvN,          'review', T('Review')]);
@@ -85,8 +91,9 @@ function buildTodo(){
   // ★2026-09-27 QA 900px: full labels made row 1 ~75px too wide — ≤1000px shows the short label (.tds), full text in title.
   setHtml(bar, cells.map(c =>
     '<span class="td ' + c[0] + (stFil === c[3] || (c[3] === 'stale' && todoOpen) ? ' on' : '') + '" data-go="' + c[3] + '"'
-    + ' title="' + esc(c[1] + ' ' + c[2]) + '" aria-label="' + esc(c[1] + ' ' + c[2]) + '">'
-    + '<span class=tdl>' + esc(c[1]) + '</span><span class=tds>' + esc(c[4]) + '</span>' + (c[5] ? '<span class=tdlg>' + c[5] + '</span>' : '') + ' <b>' + c[2] + '</b></span>').join(''));
+    + ' title="' + esc(c[7] || c[1] + ' ' + c[2]) + '" aria-label="' + esc(c[7] || c[1] + ' ' + c[2]) + '">'
+    + '<span class=tdl>' + esc(c[1]) + '</span><span class=tds>' + esc(c[4]) + '</span>' + (c[5] ? '<span class=tdlg>' + c[5] + '</span>' : '')
+    + (c[2] !== '' ? ' <b>' + c[2] + '</b>' : '') + (c[6] || '') + '</span>').join(''));
   if(typeof todoAsk === 'string' && !stale.some(x => x.th === todoAsk)) todoAsk = false;   // asked thread already gone
   setHtml(bar2, (todoOpen && stale.length)
     ? stale.map(x => '<span class=tdth data-th="' + esc(x.th) + '" title="' + T('Last post: ') + esc(x.last) + '">' + esc(x.th)

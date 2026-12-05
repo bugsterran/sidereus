@@ -132,6 +132,12 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
         self.assertIn("목록 펼치기", self.R["liveFolded"]["h"])
         self.assertNotIn("왼쪽 점들이", self.R["liveSpot"]["h"])
 
+    def test_arch_step_points_at_security_checks(self):
+        r = run("R.ko = tourBody({id: 'arch', mode: 'spot'}, '').h; LANG = 'en'; R.en = tourBody({id: 'arch', mode: 'spot'}, '').h;")
+        self.assertIn("The «Security issues N ↗» button in this row opens the security check results", r["en"])
+        self.assertIn("이 줄의 «보안 문제 N ↗» 버튼을 누르면 보안 점검 결과가 열립니다", r["ko"])
+        self.assertEqual([r["en"].count("<p>"), r["ko"].count("<p>")], [2, 2])   # second line under the Architecture line
+
     def test_pl_start_without_target_points_at_project(self):
         self.assertIn("«편집» 을 누른 뒤", self.R["startSpot"])
         self.assertIn("프로젝트를 고르거나 여세요", self.R["startMiss"])   # no project yet: «Edit» is missing
@@ -229,8 +235,13 @@ def _labels(s, en):
     crumb = r"([A-Z][\w-]*) › ([A-Z][\w-]*)" if en else r"(\S+) › (\S+)"
     out = []
     for m in re.finditer(r"«([^»]+)»|" + crumb, s):
-        out.extend(x for x in m.groups() if x)
+        out.extend(_ui_key(x) for x in m.groups() if x)
     return out
+
+
+def _ui_key(lbl):
+    # «Security issues N ↗»: N stands for the {n} count, ↗ is the CSS mark (79 ::after), not part of the UI string.
+    return re.sub(r" N$", " {n}", lbl.replace(" ↗", ""))
 
 
 class TourDrift(unittest.TestCase):

@@ -40,11 +40,14 @@ G = ("{ defaults: { model: 'opus' }, loops: [], nodes: ["
      "{ id: 'd', title: '리뷰', agent: 'x', gate: '  ', ui: { x: 0, y: 0 } }] }")
 
 
-def _bar_expr():
-    body = js_fn("plCovEval")   # shared by Edit (plBody) and Watch (plWatchBody)
-    cov = re.search(r"^\s*const cov = [^\n]*$", body, re.M).group(0)
-    span = "'" + re.search(r"""html: '(<span class="plcov'.*?'</span>')""", body).group(1)
-    return cov, span
+def _bar(ev, lang="en"):
+    # plCovEval (shared by Edit plBody and Watch plWatchBody) with the real 48i plEvalCov; ev = the /api/pipelines/eval body or null
+    with open(os.path.join(ROOT, "web", "js", "06-i18n-zx-eval.js"), encoding="utf-8") as fh:
+        ko = fh.read()
+    js = ("const p = {name: 'flow', sha: 'abc', ok: true}, PLS = {proj: '/r'}, PLEVAL_OPEN = '';"
+          " function plEnt(){ return { G: %s }; } function plEvalOf(){ return %s; } function plEvalHead(){ return ''; }\n%s\n%s\n%s\n"
+          "console.log(JSON.stringify(plCovEval(p, false).html));") % (G, json.dumps(ev), ko, js_fn("plEvalCov"), js_fn("plCovEval"))
+    return _run(js, lang=lang)
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -69,14 +72,23 @@ class GateCoverage(unittest.TestCase):
         self.assertIn(">게이트 없음</span>", r)
 
     def test_bar_text(self):
-        cov, span = _bar_expr()
-        self.assertIn("plEnt(p).G", cov)
-        js = "const p = {}; function plEnt(){ return { G: %s }; }\n%s\nconsole.log(JSON.stringify(%s));" % (G, cov, span)
-        en = _run(js)
-        self.assertIn("Gates 2/4", en)
+        self.assertIn("plGateCov(plEnt(p).G)", js_fn("plCovEval"))   # editor graph count
+        en = _bar(None)
+        self.assertIn(">Gates 2/4</span>", en)   # no evaluation yet: «Gates», never «Red-checked»
         self.assertIn("machine-checked by a gate command: 2 of 4", en)   # meaning kept in the tooltip
+        self.assertNotIn("Red-checked", en)
         self.assertIn("plcovlo", en)   # amber while n < m
-        self.assertIn("게이트 2/4", _run(js, lang="ko"))
+        self.assertIn("게이트 2/4", _bar(None, lang="ko"))
+        self.assertIn(">Gates 2/4</span>", _bar({"ok": True, "graded": None}))   # unknown graded keeps «Gates»
+
+    def test_bar_names_red_checked(self):   # the server count is red-checked gates, so the chip says so
+        ev = {"ok": True, "graded": {"n": 0, "m": 4, "unred": 2}}
+        en = _bar(ev)
+        self.assertIn('title="Gates that failed on a deliberately broken copy (red check): 0 of 4 stages">Red-checked 0/4</span>', en)
+        self.assertNotIn("Gates 0/4", en)
+        ko = _bar(ev, lang="ko")
+        self.assertIn(">게이트 red 확인 0/4</span>", ko)
+        self.assertIn("red 확인): 4단계 중 0개", ko)
 
 
     def test_model_line_inherit_reads_session_model(self):

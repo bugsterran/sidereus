@@ -364,7 +364,30 @@ function mcpcFoldEdge(cloud, p, g, now){
   return '<path class="mcpce st-cl' + (n ? ' used' : '') + '" d="' + d + '" stroke-width="' + mcpcEdgeW(n) + '"/>'
     + (live ? '<path class=mcpcfl d="' + d + '" pathLength="100"/>' : '');
 }
+// Strip order: the pick, then attention [{sid, cwd, resp}] (resp, then FYI; a sid-less pi entry matches by cwd), then the rest in input order.
+// ⚠Pick-first moves a chip only on a click, never on a poll: the MCPC_GONE_MS trap (the pick changing on its own) still holds.
+function mcpcStripOrder(rows, sid, attn){
+  const a = Array.isArray(attn) ? attn.filter(e => e && (e.sid || e.cwd)) : [], own = new Set(a.filter(e => e.sid).map(e => e.sid));
+  const key = (x, i) => {
+    if(sid && x.sid === sid) return [0, 0, i];
+    let t = 3, at = 0;
+    a.forEach((e, j) => {
+      const hit = e.sid ? e.sid === x.sid : !own.has(x.sid) && !!x.cwd && e.cwd === x.cwd, k = e.resp ? 1 : 2;
+      if(hit && k < t){ t = k; at = j; }
+    });
+    return [t, at, i];
+  };
+  return (Array.isArray(rows) ? rows : []).map((x, i) => [key(x, i), x])
+    .sort((p, q) => p[0][0] - q[0][0] || p[0][1] - q[0][1] || p[0][2] - q[0][2]).map(p => p[1]);
+}
+// Attention entries for the strip order (17 attnRows: shown rows only, resp-first); none when 17 is absent.
+function mcpcAttnIds(){
+  if(typeof attnRows !== 'function') return [];
+  try{ return attnRows().shown.map(x => ({sid: (x.r && x.r.sid) || '', cwd: (x.r && x.r.cwd) || '', resp: !!x.resp})); }
+  catch(e){ softErr('mcpc-attn', e); return []; }
+}
 function mcpcStrip(rows){
+  rows = mcpcStripOrder(rows, MCPC.sid, mcpcAttnIds());
   return '<div class=mcpcstrip role=group aria-label="' + esc(T('Live sessions')) + '">' + rows.map(x => {
     const on = x.sid === MCPC.sid, w = x.state === 'wait' || x.blocked ? 'wait' : (x.state === 'think' || x.state === 'tool' || x.state === 'run') ? 'run' : 'idle';
     const lb = typeof sessLabel === 'function' ? sessLabel(x) : String(x.state || '');
@@ -488,7 +511,11 @@ if(typeof document !== 'undefined' && document.addEventListener){
     const t = e.target, root = t && t.closest && t.closest('.mcpc');
     if(!root) return;
     const s = t.closest('[data-mcpcs]');
-    if(s){ const had = document.activeElement === s; mcpcPick(s.dataset.mcpcs); mcpcRepaint(); if(had) kbHold('.mcpc .mcpcss.on'); return; }
+    if(s){
+      const had = document.activeElement === s; mcpcPick(s.dataset.mcpcs); mcpcRepaint(); if(had) kbHold('.mcpc .mcpcss.on');
+      const sc = document.querySelector('.mcpc .mcpcstrip'); if(sc) sc.scrollLeft = 0;   // the pick is now the first chip; poll morphs keep the scroll
+      return;
+    }
     const kc = t.closest('[data-mcpck]');
     if(kc){
       const k = kc.dataset.mcpck;

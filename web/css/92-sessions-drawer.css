@@ -11,8 +11,11 @@ html[data-ui=next] .sesb .sesbl{font-size:12.5px}
 html[data-ui=next] .sesb b{font:inherit;font-size:11px;font-weight:600;line-height:16px;min-width:16px;padding:0 4px;border-radius:8px;text-align:center}
 html[data-ui=next] .sesb b:empty{display:none}
 html[data-ui=next] .sesb .sesbn{background:var(--nx-hover);color:var(--nx-t2);border:1px solid var(--nx-rule)}
-/* ⚠Neutral on purpose: the header «Attention N» pill already carries the alarm; a second red badge doubled it */
-html[data-ui=next] .sesb .sesba{background:var(--nx-hover);color:var(--nx-t1);border:1px solid var(--nx-rule)}
+/* Red = «Needs your response» rows only (same number as the header chip's red count); FYI rows sit in the neutral #sesbf */
+html[data-ui=next] .sesb .sesba{background:var(--nx-err);color:#fff;border:1px solid transparent}
+/* ⚠Dark only: #fff on dark --nx-err is 3.34:1; 80% err + black gives 4.96:1 (same fix as the rail badge) */
+html[data-ui=next]:not([data-theme=light]) .sesb .sesba{background:color-mix(in srgb,var(--nx-err) 80%,black)}
+html[data-ui=next] .sesb .sesbf{background:none;color:var(--nx-t2);border:1px dashed var(--nx-rule)}
 html[data-ui=next] .sesb[aria-expanded=true]{border-color:var(--nx-info);color:var(--nx-t1)}
 /* Drawer head: title · pin · close */
 html[data-ui=next] h2.sesh{align-items:center}

@@ -46,7 +46,7 @@ TODO = ("const CELL = {dataset: {go: 'stale'}, onclick: null};\n"
         "const BAR2 = {html: '', querySelectorAll: () => [], querySelector: () => null};\n"
         "var document = {hidden: false, getElementById: id => id === 'todo' ? BAR : id === 'todo2' ? BAR2 : null};\n"
         "const esc = s => String(s), setHtml = (e, h) => { e.html = h; };\n"
-        "const alarmBadgeN = () => 0, attnBadgeN = () => 0, sesdrBadge = () => {}, rvTick = () => {}, softErr = () => {};\n"
+        "const alarmBadgeN = () => 0, attnBadgeN = () => 0, attnSplitN = () => null, sesdrBadge = () => {}, rvTick = () => {}, softErr = () => {};\n"
         "const SESS = [], DEAD_D = 7; let stFil = '', todoOpen = false, todoAsk = false;\n"
         "const STALE = [{th: 'a', last: 'x', n: 2, idleH: 3, turn: []}, {th: 'b', last: 'y', n: 1, idleH: 5, turn: []}];\n"
         "const staleThreads = () => STALE;\n")

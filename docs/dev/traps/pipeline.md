@@ -594,3 +594,9 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Cause: the demo Workflow run belongs to the «search» session (docs-site folder), but demo `/api/pipelines` accepted only the web and bill folders; «Working now» opened that folder, got 400 "unknown project", and `plBody` stopped at `!d.ok` before the Workflow body.
 - ⇒ `_demo_pipelines(..., unlisted=(search cwd,))` answers it 200 with no pipelines, kept out of `projects`. Test `tests/test_demo_pipelines_wf.py`.
 - ⚠Any demo folder a session row can open in Pipelines must answer 200; adding it to `projects` instead changes the demo project chips.
+
+## Head chip label names what it counts (`48` `plCovEval` · `48i` `plEvalCov`)
+- Cause: the server count (red-checked gates) replaced the editor count (gate commands) under the same «Gates n/m» label, so «Gates 0/4» read as «no gates».
+- ⇒ `plEvalCov` sets `cov.src = 'red'` only when `graded` is present and the file is saved; `plCovEval` then shows «Red-checked n/m» with its own tooltip. Tests `tests/test_pipeline_gatecov_js.py` · `tests/test_pl_eval_view.py`.
+- ⚠Missing/unknown `graded` or unsaved gate edits keep «Gates n/m»; never print «Red-checked 0/m» for an unknown count.
+- ⚠«gate not red-checked k» (`data-plevred`) only opens the panel, never toggles; it is in the `popReg` inside list, or the outside-click close would fire first.

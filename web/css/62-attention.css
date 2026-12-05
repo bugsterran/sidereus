@@ -17,7 +17,7 @@ html[data-ui=next] .attn .atr{border:1px solid var(--nx-rule);border-radius:6px;
 html[data-ui=next] .attn .atr:hover{background:var(--nx-hover)}
 html[data-ui=next] .attn .atr{transition:opacity .15s ease}
 html[data-ui=next] .attn .atr.gone{opacity:0;pointer-events:none}
-html[data-ui=next] .attn .at2 button.atx{margin-left:auto;padding:0 5px;border-color:transparent;background:none;color:var(--nx-t3);letter-spacing:1px}
+html[data-ui=next] .attn .at2 button.atx{padding:0 5px;border-color:transparent;background:none;color:var(--nx-t3);letter-spacing:1px}
 html[data-ui=next] .attn .at1{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:12.5px}
 html[data-ui=next] .attn .atd{flex:none;width:8px;height:8px;border-radius:50%;align-self:center;background:var(--nx-info)}
 html[data-ui=next] .attn .atd.err{background:var(--nx-err)}
@@ -30,9 +30,10 @@ html[data-ui=next] .attn .ata{flex:none;color:var(--nx-t3);font-size:11px}
 html[data-ui=next] .attn .at2{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;position:relative}
 html[data-ui=next] .attn .at2 button{font:inherit;font-size:11px;padding:1px 7px;border:1px solid var(--nx-rule);border-radius:4px;background:var(--nx-bg);color:var(--nx-t2);cursor:pointer}
 html[data-ui=next] .attn .at2 button:hover{color:var(--nx-t1);border-color:var(--nx-t3)}
-html[data-ui=next] .attn .atl{margin-left:auto;align-self:center;min-width:0;font-size:10.5px;color:var(--nx-t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html[data-ui=next] .attn .atl+button.atx{margin-left:0}
-@media (max-width:1000px){html[data-ui=next] .attn .atl{display:none}html[data-ui=next] .attn .atl+button.atx{margin-left:auto}}
+/* ⚠Done/Later/⋯ group pinned right (flex:none + auto margin) so Done keeps one x in every row; .atl (basis 0) gives way first, never wraps the group. */
+html[data-ui=next] .attn .atl{flex:1 1 0;align-self:center;min-width:0;text-align:right;font-size:10.5px;color:var(--nx-t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-ui=next] .attn .atk{display:flex;gap:4px;flex:none;margin-left:auto}
+@media (max-width:1000px){html[data-ui=next] .attn .atl{display:none}html[data-ui=next] .attn .atk{margin-left:auto}}
 html[data-ui=next] .attn .atm{display:flex;gap:4px;width:100%}
 html[data-ui=next] .attn .atmore{font-size:11.5px;color:var(--nx-info);cursor:pointer;padding:1px 0 3px}
 html[data-ui=next] .attn .atcp{display:flex;gap:4px;margin-top:5px}

@@ -366,7 +366,11 @@ function plRunBtn(p, dirty){
 function plCovEval(p, dirty){
   const cov = plGateCov(plEnt(p).G);
   const ev = p.sha && !p.std ? plEvalOf(PLS.proj, p.name) : null; plEvalCov(cov, ev, dirty);
-  return { ev: ev, html: '<span class="plcov' + (cov.n < cov.m ? ' plcovlo' : '') + '" title="' + esc(TV({msg: 'Stages machine-checked by a gate command: {n} of {m}', vars: {n: cov.n, m: cov.m}})) + '">' + esc(TV({msg: 'Gates {n}/{m}', vars: {n: cov.n, m: cov.m}})) + '</span>' + plEvalHead(ev, PLEVAL_OPEN === p.name) };
+  // the chip names what it counts: server red-checked gates (cov.src, 48i) or editor gate commands; ⚠unknown stays «Gates», never «Red-checked 0/m»
+  const red = cov.src === 'red', vs = {n: cov.n, m: cov.m};
+  const tip = red ? TV({msg: 'Gates that failed on a deliberately broken copy (red check): {n} of {m} stages', vars: vs}) : TV({msg: 'Stages machine-checked by a gate command: {n} of {m}', vars: vs});
+  const lab = red ? TV({msg: 'Red-checked {n}/{m}', vars: vs}) : TV({msg: 'Gates {n}/{m}', vars: vs});
+  return { ev: ev, html: '<span class="plcov' + (cov.n < cov.m ? ' plcovlo' : '') + '" title="' + esc(tip) + '">' + esc(lab) + '</span>' + plEvalHead(ev, PLEVAL_OPEN === p.name) };
 }
 // 48k Watch: one head row (project · pipeline · gates · Evaluation · Edit · run progress · Run); no Apply or write previews.
 // ⚠Watch is the landing view, so gate evidence and Evaluation must show here too, not only in Edit.

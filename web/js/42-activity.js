@@ -38,7 +38,7 @@ function actWhat(x, need, why, v){
 function actRows(){
   const am = new Map(), gone = new Map();
   try{ const ar = attnRows();
-    ar.shown.forEach((r, i) => { if(!r.badge) return; const v = { k: r.top.k, i, tone: attnTone(r.score), since: r.since, why: r.top.why, v: r.top.v };   // attnSess matching: sid, else cwd
+    ar.shown.forEach((r, i) => { if(!r.badge) return; const v = { k: r.top.k, i, tone: attnTone(r.score), since: r.since, why: r.top.why, v: r.top.v, resp: !!r.resp };   // attnSess matching: sid, else cwd
     if(r.r.sid) am.set(r.r.sid, v); else if(r.r.cwd) am.set('c:' + r.r.cwd, v); });
     // Rows with a visible signal that attnRows left out of shown and low = acked (Done) or snoozed (Later).
     const kept = new Set(ar.shown.concat(ar.low || []).map(r => r.r));
@@ -51,10 +51,11 @@ function actRows(){
   for(const x of SESS || []){
     const n = actNeedOf(x, am, gone);
     if(n){ const a = n.tone ? n : am.get(x.sid) || am.get('c:' + x.cwd) || {};   // blocked/ask still take the drawer row's tier + age
-      nd.push({ x, need: n.k, rank: n.i, tone: a.tone || (n.k === 'blocked' ? 'err' : 'warn'), since: a.since || 0, why: a.why, v: a.v }); continue; }      // even a done session, so the count matches the header chip
+      // red/neutral follows the attention row (attnSplitN); a blocked/ask flag with no row is a response
+      nd.push({ x, need: n.k, rank: n.i, tone: a.tone || (n.k === 'blocked' ? 'err' : 'warn'), since: a.since || 0, why: a.why, v: a.v, resp: a.k ? a.resp : true }); continue; }      // even a done session, so the count matches the header chip
     if(x.state === 'done' || x.state === 'gone') continue;
     // ⚠Same split as sesCount() (41-sesdrawer): ask/abort need the user — unless marked Done/Later in the attention list.
-    if((x.state === 'ask' || x.state === 'abort') && !actGone(x, gone)) nd.push({ x, need: x.state, rank: 1e6, tone: 'warn' });
+    if((x.state === 'ask' || x.state === 'abort') && !actGone(x, gone)) nd.push({ x, need: x.state, rank: 1e6, tone: 'warn', resp: true });
   }
   nd.sort((a, b) => a.rank - b.rank);                               // blocked · ask first, then attention score order
   return { pills: nd };
@@ -76,18 +77,18 @@ function actFill(e, p){
 }
 function actPaint(){
   const d = actData = actRows(), rl = document.getElementById('rattnl');
-  if(!rl) return actRailN(d.pills.length);
+  if(!rl) return actRailN(actRailSplit(d.pills));
   const old = new Map([...rl.querySelectorAll(':scope > .acp')].map(e => [e.dataset.k, e]));
-  const want = [];
+  const want = [], kept = [];
   actMap.clear();
   for(const p of d.pills){
     const k = actKey(p.x); if(!k || actMap.has(k)) continue;
-    actMap.set(k, p.x);
+    actMap.set(k, p.x); kept.push(p);
     let e = old.get(k); if(e) old.delete(k); else e = actPillEl(k);
     actFill(e, p); want.push(e);
   }
   old.forEach(e => e.remove());
-  actRailN(want.length);
+  actRailN(actRailSplit(kept));
   actPlace(rl, want);
   if(actHovK) actHovShow(actHovK);
 }
@@ -99,15 +100,20 @@ function actPlace(box, want){
   if(!box.contains(f)) want.forEach((e, i) => { if(box.children[i] !== e && !e.contains(f)) box.insertBefore(e, box.children[i] || null); });
   else want.forEach(e => { if(e.parentNode !== box && !e.contains(f)) box.appendChild(e); });
 }
-// Rail «Attention» count (#rattnn) and the collapsed rail's badge button (#rattnb); n omitted = keep the last count.
-let actRailNv = 0;
-function actRailN(n){
-  if(n !== undefined) actRailNv = n;
-  const v = actRailNv ? String(actRailNv) : '', h = document.getElementById('rattnn'), b = document.getElementById('rattnb');
-  if(h) actSet(h, v);
-  if(b){ const bd = b.querySelector('b'); if(bd) actSet(bd, v); const l = T('Attention') + (v ? ' ' + v : '');
-    actAttr(b, 'title', l); actAttr(b, 'aria-label', l); b.classList.toggle('on', !!actRailNv); }
-  const r = document.getElementById('rattn'); if(r) r.classList.toggle('on', !!actRailNv);
+// Pills -> {resp, fyi}: red «needs reply» vs neutral FYI, the same split as the header chip (attnSplitN).
+function actRailSplit(pills){ const resp = pills.filter(p => p.resp).length; return {resp, fyi: pills.length - resp}; }
+// Rail «Attention» count (red #rattnn + neutral #rattnf) and the collapsed rail's badge button (#rattnb: red <b>, neutral <i>); c omitted = keep the last count.
+let actRailNv = {resp: 0, fyi: 0};
+function actRailN(c){
+  if(c !== undefined) actRailNv = c;
+  const rv = actRailNv.resp ? String(actRailNv.resp) : '', fv = actRailNv.fyi ? String(actRailNv.fyi) : '', any = !!(rv || fv);
+  const h = document.getElementById('rattnn'), hf = document.getElementById('rattnf'), b = document.getElementById('rattnb');
+  if(h) actSet(h, rv);
+  if(hf) actSet(hf, fv);
+  if(b){ const bd = b.querySelector('b'), bi = b.querySelector('i'); if(bd) actSet(bd, rv); if(bi) actSet(bi, fv);
+    const l = T('Attention') + (any ? ' — ' + T('Needs your response') + ' ' + actRailNv.resp + ' · ' + T('FYI {n}').replace('{n}', actRailNv.fyi) : '');
+    actAttr(b, 'title', l); actAttr(b, 'aria-label', l); b.classList.toggle('on', any); }
+  const r = document.getElementById('rattn'); if(r) r.classList.toggle('on', any);
 }
 function actTick(){
   if(SESS !== actSess || ATTN !== actAttn || LANG !== actLang){

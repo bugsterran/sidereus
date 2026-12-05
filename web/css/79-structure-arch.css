@@ -239,7 +239,9 @@ html[data-ui] .archsent .wkrgb.archstop:hover{background:color-mix(in srgb,var(-
 .archfdg .mmdsqm.archfx>.mmdtx{fill:color-mix(in srgb,var(--nx-err,#f45460) 60%,var(--nx-t1,#dfe5ee))}
 .archfs .archio{--lc:var(--nx-t3,#8b95a7)}
 /* Security issues (84l): header badge, request strip, issues window */
-.strh button.strbg-archcki{--bgc:var(--nx-err,#f45460);font-family:inherit;cursor:pointer}
+/* ⚠a button among label pills: solid border, square corners and the ↗ mark (CSS, so the label text stays "Security issues N") set it apart */
+.strh button.strbg-archcki{--bgc:var(--nx-err,#f45460);font-family:inherit;cursor:pointer;border:1px solid var(--bgc);border-radius:4px}
+.strh button.strbg-archcki::after{content:" \2197"}
 .strh button.strbg-archckiw{--bgc:var(--nx-warn,#e3b341)}
 /* stale scan: dashed outline only, so the red/amber severity colour stays readable */
 .strh button.strbg-archcki.strbg-cut{border-style:dashed}

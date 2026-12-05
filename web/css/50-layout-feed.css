@@ -207,6 +207,10 @@ aside{align-self:start;max-height:100%;min-height:0;overflow-y:auto;overscroll-b
     .td.blk b{color:#fff}
     /* ⚠Auto light twin of #ffb3ac on its pink fill was 4.15:1 */
     html[data-ui=next][data-theme=light] .td.blk{color:var(--nx-err)}
+    /* Attention chip FYI tail (25 buildTodo): neutral pill beside the red count; ≤1500px drops the «FYI» word (full text in title) */
+    html[data-ui=next] .td .tdf{display:inline-block;margin-left:5px;padding:0 5px;line-height:15px;border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-hover);color:var(--nx-t1);font-weight:600}
+    html[data-ui=next] .td .tdf .tdfs{display:none}
+    @media (max-width:1500px){html[data-ui=next] .td .tdf .tdfl{display:none}html[data-ui=next] .td .tdf .tdfs{display:inline}}
     .sl.sblk{color:#ffb3ac;font-weight:700}
     .sxw:has(.sl.sblk){box-shadow:inset 2px 0 0 #b3474f}
     .agtrp{margin:6px 0 2px;font-size:10.5px;color:#7e8896;letter-spacing:.02em}

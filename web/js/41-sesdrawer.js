@@ -54,14 +54,16 @@ function sesdrPin(on, keepOpen){
 }
 function sesdrBadge(){
   // sesCount (below): the number is open sessions, breakdown in the title.
-  const s = sesCount(), at = attnBadgeN();
-  const key = s.open + '|' + s.work + '|' + s.need + '|' + at + '|' + LANG;
+  // attnSplitN (17): red #sesba = needs-reply rows, neutral #sesbf = FYI rows — same split as the header chip. null = unknown: both empty.
+  const s = sesCount(), sp = attnSplitN(), at = sp ? sp.resp + sp.fyi : '?';
+  const key = s.open + '|' + s.work + '|' + s.need + '|' + (sp ? sp.resp + '/' + sp.fyi : '?') + '|' + LANG;
   if(key === sesdrBdg) return;                      // skip identical writes (a11y observer watches childList)
   sesdrBdg = key;
-  const n = document.getElementById('sesbn'), a = document.getElementById('sesba'), btn = document.getElementById('sesb');
+  const n = document.getElementById('sesbn'), a = document.getElementById('sesba'), f = document.getElementById('sesbf'), btn = document.getElementById('sesb');
   if(n) n.textContent = s.open ? String(s.open) : '';
-  // ⚠labelled: two bare numbers side by side gave no hint which one was «Attention»
-  if(a) a.textContent = at ? T('Attention {n}').replace('{n}', at) : '';
+  // ⚠Bare numbers: each badge carries its own title so the red one reads as «Needs your response», not a session count.
+  if(a){ a.textContent = sp && sp.resp ? String(sp.resp) : ''; a.title = a.textContent ? T('Needs your response') + ' ' + sp.resp : ''; }
+  if(f){ f.textContent = sp && sp.fyi ? String(sp.fyi) : ''; f.title = f.textContent ? T('FYI {n}').replace('{n}', sp.fyi) : ''; }
   if(btn) btn.title = TV({msg: 'Sessions — {o} open ({w} working · {n} waiting on you · {i} idle) · Attention {a}',
                           vars: {o: s.open, w: s.work, n: s.need, i: s.idle, a: at}}) + '\n' + T('Show sessions');
 }

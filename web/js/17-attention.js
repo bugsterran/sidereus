@@ -312,6 +312,12 @@ function attnRows(){
   return { shown: out, resp: out.filter(x => x.resp), info: out.filter(x => !x.resp), snoozed, quiet, low };
 }
 function attnBadgeN(){ return attnRows().shown.filter(x => x.badge).length; }
+// Red «needs reply» vs neutral FYI split of the same badge rows as attnBadgeN (resp + fyi = total). ⚠null = state not loaded yet (unknown, not 0).
+function attnSplitN(){
+  if(!ATTN) return null;
+  const b = attnRows().shown.filter(x => x.badge), resp = b.filter(x => x.resp).length;
+  return {resp, fyi: b.length - resp};
+}
 function attnSess(r){ return (SESS || []).find(x => r.sid && x.sid === r.sid) || (r.sid ? null : tlLiveOf(r.cwd)) || null; }   // ⚠no cwd fallback for a sid row: it would pick another platform's session
 // Same name as the board card (brBdName): wt.main == '' (main checkout) -> wt.name; linked worktree -> the session project.
 function attnName(r, s){
@@ -358,9 +364,10 @@ function attnRowHTML(x){
     + (to.id ? b('rp', T('Reply'), T('Send this session a one-line message')) : '<button class=atb disabled title="' + esc(T('Not logged into the mailbox — cannot receive')) + '">' + esc(T('Reply')) + '</button>')
     + ask.btn
     + (x.vis.some(g => g.k === 'bgdone') && attnSeenKeys(r).length ? b('seen', T('Seen'), T('Mark these agent completions read')) : '')
-    + (x.key ? b('done', T('Done'), T('Hide this request; a new request from the session shows again')) + b('later', T('Later'), T('Snooze for 30 min')) : '')
     + '<span class=atl>' + esc(attnLife(x.top)) + '</span>'
-    + '<button class="atb atx" data-aa="snz" title="' + esc(T('Snooze')) + '">⋯</button>' + menu + '</div>' + rzBox
+    // ⚠Done/Later/⋯ sit in one right-pinned group (.atk) so they keep the same x whatever buttons precede them.
+    + '<span class=atk>' + (x.key ? b('done', T('Done'), T('Hide this request; a new request from the session shows again')) + b('later', T('Later'), T('Snooze for 30 min')) : '')
+    + '<button class="atb atx" data-aa="snz" title="' + esc(T('Snooze')) + '">⋯</button></span>' + menu + '</div>' + rzBox
     + (attnRp.id === x.id && attnRp.to ? attnRpHTML(attnRp.to, to.watch) : '')
     + ask.box + '</div>';
 }

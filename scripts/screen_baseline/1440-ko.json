@@ -51,7 +51,7 @@
    "파이프라인",
    "change-flow",
    "▾",
-   "게이트 #",
+   "게이트 red 확인 #",
    "게이트 red 미확인 #",
    "평가",
    "실행 중 · #t#bea · 검증 · 에이전트 # · # 완료 · #t",
@@ -1280,13 +1280,13 @@
   ],
   "attn": [
    "응답 필요 #",
-   "billing-apidevelop질문 대기#t 전작업 내역재개 복사터미널답장완료나중에지금 상태 — 풀리면 사라짐⋯",
+   "billing-apidevelop질문 대기#t 전작업 내역재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯",
    "참고 #",
-   "cart-roundingbugfix/cart-rounding충돌 위험 · 파일 # · 세션 #t#bea, cd#ed# 외 #t 전작업 내역diff재개 복사터미널답장확인 요청완료나중에지금 상태 — 풀리면 사라짐⋯",
-   "acme-webfeature/checkout-redesign충돌 위험 · 파일 # · 세션 #t#bea, cd#ed#t 전작업 내역diff재개 복사터미널답장완료나중에지금 상태 — 풀리면 사라짐⋯",
-   "acme-web크레딧 사용 중방금작업 내역명령 복사답장완료나중에지금 상태 — 풀리면 사라짐⋯",
-   "invoice-pdffeature/invoice-pdfBash 같은 호출 #회 반복 외 #t 전작업 내역diff재개 복사터미널답장완료나중에지금 상태 — 풀리면 사라짐⋯",
-   "search-indexfeature/search-index같은 오류 #회 반복 · Edit#t 전작업 내역재개 복사터미널답장완료나중에지금 상태 — 풀리면 사라짐⋯"
+   "cart-roundingbugfix/cart-rounding충돌 위험 · 파일 # · 세션 #t#bea, cd#ed# 외 #t 전작업 내역diff재개 복사터미널답장확인 요청지금 상태 — 풀리면 사라짐완료나중에⋯",
+   "acme-webfeature/checkout-redesign충돌 위험 · 파일 # · 세션 #t#bea, cd#ed#t 전작업 내역diff재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯",
+   "acme-web크레딧 사용 중방금작업 내역명령 복사답장지금 상태 — 풀리면 사라짐완료나중에⋯",
+   "invoice-pdffeature/invoice-pdfBash 같은 호출 #회 반복 외 #t 전작업 내역diff재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯",
+   "search-indexfeature/search-index같은 오류 #회 반복 · Edit#t 전작업 내역재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯"
   ],
   "rattn": [
    "billing-api질문 대기#t 전",

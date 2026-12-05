@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Attention: «Done · waiting for input» now shows for 30 minutes after a turn ends (was 2 hours), and clicking its row, its terminal button, «Work log» or diff hides that one episode; the session's next turn end shows it again. Rows that need an answer are unchanged.
+- Attention: the header chip, the Sessions button and the rail badge show only «Needs your response» in red; «For your information» is a separate grey number (the red count used to include both). In the drawer, «Done» and «Later» sit in the same place on every row.
+- Pipelines: the gate chip reads «Red-checked n/m» once the evaluation has graded the gates (it used to read «Gates 0/4» next to stages showing «gate PASS»), and the «gate red unchecked» warning opens the Evaluation panel.
+- Structure: the «Security issues N» pill looks like a button (border and ↗), and the tour's Structure step says how to reach the security checks.
+- Session tools: the session strip stays on one line and scrolls sideways, with the picked session and Attention sessions first.
 
 ### Fixed
 

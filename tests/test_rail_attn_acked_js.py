@@ -8,7 +8,7 @@ import unittest
 from tests._load import js_fn
 from tests._node import node_e
 
-FNS = ("attnRows", "attnBadgeN", "attnRowId", "attnAckKey", "attnAckParse", "attnAckHit",
+FNS = ("attnRows", "attnBadgeN", "attnSplitN", "actRailSplit", "attnRowId", "attnAckKey", "attnAckParse", "attnAckHit",
        "actGone", "actNeedOf", "actRows")
 
 
@@ -27,7 +27,9 @@ def run(ack, snz, sess, rows=None):
         "const SESS = " + json.dumps(sess) + ";\n"
         "const ATTN = {rows: " + json.dumps(ROWS if rows is None else rows) + "};\n"
         + "\n".join(js_fn(n) for n in FNS) + "\n"
-        "process.stdout.write(JSON.stringify({head: attnBadgeN(), rail: actRows().pills.map(p => p.x.sid || p.x.cwd)}));")
+        "const P = actRows().pills;\n"
+        "process.stdout.write(JSON.stringify({head: attnBadgeN(), rail: P.map(p => p.x.sid || p.x.cwd),"
+        " split: attnSplitN(), rsplit: actRailSplit(P)}));")
     r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode:
         raise AssertionError(r.stderr)
@@ -60,6 +62,29 @@ class RailMatchesHeader(unittest.TestCase):
         self.assertIn("s1", r["rail"])
 
 
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class RailSplitMatchesHeader(unittest.TestCase):
+    """Rail red/neutral counts (actRailSplit) equal the header chip split (attnSplitN); acked/snoozed rows drop from both."""
+    ROWS6 = ([{"sid": "a", "cwd": "/w/a", "sigs": [{"k": "ask", "since": 100, "pts": 50}]}]
+             + [{"sid": "f%d" % i, "cwd": "/w/f%d" % i, "sigs": [{"k": "ctx85", "since": 100, "pts": 40}]} for i in range(5)])
+    SESS6 = [{"sid": "a", "cwd": "/w/a", "state": "ask"}] + [{"sid": "f%d" % i, "cwd": "/w/f%d" % i, "state": "run"} for i in range(5)]
+
+    def test_one_reply_five_fyi(self):
+        r = run({}, {}, self.SESS6, self.ROWS6)
+        self.assertEqual(r["split"], {"resp": 1, "fyi": 5})
+        self.assertEqual(r["rsplit"], r["split"])
+
+    def test_acked_and_snoozed_excluded(self):
+        r = run({"a": {"s": "ask", "t": 100}}, {"f0|ctx85": "clear"}, self.SESS6, self.ROWS6)
+        self.assertEqual(r["split"], {"resp": 0, "fyi": 4})
+        self.assertEqual(r["rsplit"], r["split"])
+
+    def test_blocked_flag_is_red(self):
+        r = run({}, {}, SESS[:2])
+        self.assertEqual(r["split"], {"resp": 2, "fyi": 0})
+        self.assertEqual(r["rsplit"], r["split"])
+
+
 def asked_again(since):
     return [dict(ROWS[0], sigs=[{"k": "ask", "since": since, "pts": 50}]), ROWS[1]]
 
@@ -84,8 +109,9 @@ class ReAskShowsAgain(unittest.TestCase):
                                                            {"k": "ask", "since": since, "pts": 50}]}]
         ack = {"s1": {"s": "ask,ctx95", "t": 50, "a": 100}}
         sess = SESS[:1]
-        self.assertEqual(run(ack, {}, sess, rows(100)), {"head": 0, "rail": []})
-        self.assertEqual(run(ack, {}, sess, rows(400)), {"head": 1, "rail": ["s1"]})
+        hr = lambda r: {"head": r["head"], "rail": r["rail"]}
+        self.assertEqual(hr(run(ack, {}, sess, rows(100))), {"head": 0, "rail": []})
+        self.assertEqual(hr(run(ack, {}, sess, rows(400))), {"head": 1, "rail": ["s1"]})
         self.assertEqual(run({"s1": {"s": "ask,ctx95", "t": 50}}, {}, sess, rows(400))["head"], 0)   # legacy ack: as before
 
     def test_ack_then_new_question_top_ask(self):

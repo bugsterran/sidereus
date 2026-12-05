@@ -14,9 +14,10 @@ function plEvalOf(proj, name){
   return c.d;
 }
 // Overrides the editor-graph count (48d plGateCov) with the server's red-checked count; ⚠unsaved gate edits keep the editor count.
+//   src 'red' = the label may say «Red-checked» (48 plCovEval); ⚠unset when graded is missing or dirty, so unknown never reads «Red-checked 0/m».
 function plEvalCov(cov, ev, dirty){
   const g = ev && ev.graded;
-  if(g && !dirty){ cov.n = g.n | 0; cov.m = g.m | 0; }
+  if(g && !dirty){ cov.n = g.n | 0; cov.m = g.m | 0; cov.src = 'red'; }
   return cov;
 }
 // Plain-language help for the panel terms (title= only: no visible text, screen baseline unchanged).
@@ -25,7 +26,8 @@ function plEvalHead(ev, open){
   if(!ev) return '';
   const k = (ev.graded && ev.graded.unred) | 0;
   const cmds = plEvalSgList(ev).filter(s => s.code === 'redcheck').map(s => s.cmd);   // tooltip: the exact red-check commands
-  return (k > 0 ? '<span class="plcov plcovlo pleunred" title="' + esc(plEvalRedHelp() + (cmds.length ? '\n' + T('red check needed') + ':\n' + cmds.join('\n') : '')) + '">' + esc(TV({msg: 'gate not red-checked {k}', vars: {k: k}})) + '</span>' : '')
+  // the warning is a way into the panel (plEvalRedClick): a button, same chip look (44 button.pleunred)
+  return (k > 0 ? '<button type=button class="plcov plcovlo pleunred" title="' + esc(plEvalRedHelp() + (cmds.length ? '\n' + T('red check needed') + ':\n' + cmds.join('\n') : '')) + '" data-plevred>' + esc(TV({msg: 'gate not red-checked {k}', vars: {k: k}})) + '</button>' : '')
     + '<button class="wkrgb plevb' + (open ? ' on' : '') + '" data-pleval>' + esc(T('Evaluation')) + '</button>';
 }
 const PLE_RED = { pass: 'pass', fail: 'fail', skip: 'skip' };
@@ -182,7 +184,7 @@ function plEvalClose(focusBack){
   const b = document.querySelector('[data-pleval]');
   if(focusBack && b) b.focus();
 }
-popReg('plevp', '#plevp, [data-pleval]', plEvalClose);
+popReg('plevp', '#plevp, [data-pleval], [data-plevred]', plEvalClose);
 // Pure: relay targets, ordered — live sessions that ran this pipeline (runSid = 48b plLiveRun first, then newest plrun), then
 //   live sessions inside the project (84l rule). ⚠A gone run session drops out, so the repo rule is the fallback.
 //   ⚠Every platform (no allow-list): the fix / red-check bodies are plain edit/run text, no Agent tool.
@@ -279,3 +281,10 @@ document.addEventListener('click', e => {
   PLEVAL_OPEN = p && PLEVAL_OPEN !== p.name ? p.name : '';
   plPaint();
 });
+// «gate not red-checked k» opens the panel; ⚠sets, never toggles (a second click must not close what the chip promised to show).
+function plEvalRedClick(e){
+  if(!(e.target.closest && e.target.closest('[data-plevred]'))) return;
+  const p = plCur();
+  if(p && PLEVAL_OPEN !== p.name){ PLEVAL_OPEN = p.name; plPaint(); }
+}
+document.addEventListener('click', plEvalRedClick);

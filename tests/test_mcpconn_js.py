@@ -454,6 +454,32 @@ class McpConnJs(unittest.TestCase):
                   " SESS = [A, C]; console.log(JSON.stringify(mcpcKeep(mcpcRows(), 2).map(x => x.sid)))")
         self.assertEqual(out, ["a", "b", "c"])
 
+    def test_R5_strip_order_pick_then_attention(self):
+        # Pick first, then needs-response, then FYI (pi row matched by cwd), then the rest in input order; ended rows stay absent.
+        out = _js("SESS = [{sid: 'a', cwd: '/w/a', state: 'idle'}, {sid: 'b', cwd: '/w/b', state: 'idle'}, {sid: 'c', cwd: '/w/c', state: 'idle'},"
+                  " {sid: 'p', plat: 'pi', cwd: '/w/pi', state: 'idle'}, {sid: 'd', cwd: '/w/d', state: 'done'}, {sid: 'e', cwd: '/w/e', state: 'idle'},"
+                  " {sid: 'g', cwd: '/w/g', state: 'gone'}, {sid: 'f', cwd: '/w/f', state: 'idle'}];"
+                  " const at = [{sid: 'c', cwd: '/w/c', resp: false}, {sid: '', cwd: '/w/pi', resp: true}, {sid: 'd', cwd: '/w/d', resp: true},"
+                  " {sid: 'e', cwd: '/w/e', resp: true}, {sid: '', cwd: '/w/c', resp: true}];"
+                  " const r = [mcpcStripOrder(mcpcRows(), 'f', at).map(x => x.sid), mcpcStripOrder(mcpcRows(), '', []).map(x => x.sid),"
+                  " mcpcStripOrder(mcpcRows(), 'zz', null).map(x => x.sid)];"
+                  " MCPC.sid = 'b'; const h = mcpcStrip(mcpcRows()); r.push([...h.matchAll(/data-mcpcs=\"([^\"]+)\"/g)].map(m => m[1]));"
+                  " console.log(JSON.stringify(r))")
+        self.assertEqual(out[0], ["f", "p", "e", "c", "a", "b"])   # c: own sid entry (FYI) wins over a sid-less resp entry of its cwd
+        self.assertEqual(out[1], ["a", "b", "c", "p", "e", "f"])   # no pick, no attention: input order
+        self.assertEqual(out[2], ["a", "b", "c", "p", "e", "f"])
+        self.assertEqual(out[3], ["b", "a", "c", "p", "e", "f"])   # mcpcStrip applies it (no attention source in the stub)
+
+    def test_R5_strip_one_line_scrolls(self):
+        css = _read(_CSS)
+        self.assertRegex(css, r"\.mcpcstrip\{[^}]*flex-wrap:nowrap;overflow-x:auto")
+        self.assertRegex(css, r"\.mcpcss\{flex:none;")
+        self.assertNotRegex(css, r"\.mcpcstrip\{[^}]*flex-wrap:wrap")
+        src = _read(_FS[0])
+        self.assertIn("rows = mcpcStripOrder(rows, MCPC.sid, mcpcAttnIds());", js_fn("mcpcStrip"))
+        self.assertIn("const rows = mcpcKeep(live, Date.now());", src)   # the kept slot logic still runs on the unsorted rows
+        self.assertIn("if(sc) sc.scrollLeft = 0;", src)                  # a click pick shows the first chip
+
     def test_task_on_a_kept_row_says_why(self):
         src = js_fn("mcpcSend")
         self.assertIn("if(!row && (srv || it) && !MCPC.sending){ MCPC.msg = T('This session is not live right now, so nothing was sent');", src)

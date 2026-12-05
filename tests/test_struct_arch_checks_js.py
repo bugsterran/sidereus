@@ -84,6 +84,20 @@ class StructArchChecks(unittest.TestCase):
         w = run("const c = " + json.dumps(CHECKS) + "; c.tools.forEach(t => { t.n = {warning: 1}; }); console.log(JSON.stringify(archChkTopBtn({checks: {security: c}})));")
         self.assertIn("strbg-archckiw", w)                   # warnings only -> amber
 
+    def test_badge_reads_as_button(self):   # a button among label pills: border, ↗ mark and pointer in CSS, label text unchanged
+        with open(os.path.join(os.path.dirname(_SRC_P), "..", "css", "79-structure-arch.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        rule = re.search(r"^\.strh button\.strbg-archcki\{[^}]*\}", css, re.M).group(0)
+        self.assertIn("border:1px solid var(--bgc)", rule)
+        self.assertIn("border-radius:4px", rule)
+        self.assertIn("cursor:pointer", rule)
+        self.assertIn('.strh button.strbg-archcki::after{content:" \\2197"}', css)
+        en = run("console.log(JSON.stringify(archChkTopBtn({checks: " + json.dumps(CK) + "})));", lang="en")
+        self.assertIn(">Security issues 2</button>", en)    # the mark is CSS only
+        self.assertIn('\nClick to open the security checks"', en)   # last tooltip line
+        ko = run("console.log(JSON.stringify(archChkTopBtn({checks: " + json.dumps(CK) + "})));")
+        self.assertIn("\n누르면 보안 점검이 열립니다\"", ko)
+
     def test_window_has_no_tablist(self):
         r = run("const d = {checks: " + json.dumps(CK) + "}; console.log(JSON.stringify(archChkWinHtml('/r', d, {sel: {}, req: null}, [])));")
         self.assertNotIn("tablist", r)

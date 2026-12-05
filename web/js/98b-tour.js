@@ -83,7 +83,8 @@ function tourBody(p, dir){
   if(p.id === 'pl-start' && !tourEditExists() && tourNewExists()) return {t: 'Your first pipeline', h: P('Open «+ New ▾» and start with «Start from a template» › «Review only» (2 stages) · if writing one is hard, pick «Ask AI for a draft» there')};
   if(p.id === 'pl-start' && !tourEditExists()) return {t: 'Your first pipeline', h: P('Pick or open a project in the Pipelines head row first — then «Edit» › «+ New ▾» starts your first pipeline')};
   if(p.id === 'pl-start') return {t: 'Your first pipeline', h: P('Press «Edit», then open «+ New ▾» and start with «Start from a template» › «Review only» (2 stages) · if writing one is hard, pick «Ask AI for a draft» there')};
-  if(p.id === 'arch') return {t: 'Structure › Architecture', h: P('Architecture — a module diagram drawn by an agent; only edges that pass the evidence check remain')};
+  if(p.id === 'arch') return {t: 'Structure › Architecture', h: P('Architecture — a module diagram drawn by an agent; only edges that pass the evidence check remain')
+    + P('The «Security issues N ↗» button in this row opens the security check results')};   // the only way into the security checks from this view
   return {t: 'You are set', cmds: tourPluginLines(dir),
     h: P('If you use Claude Code, these two lines install the Sidereus plugin (mailbox relay · pipeline stage marks · MCP that reads sessions and writes only To-do labels).')};
 }

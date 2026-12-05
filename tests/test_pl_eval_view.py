@@ -192,7 +192,23 @@ class EvalUi(unittest.TestCase):
     def test_cov_override(self):
         r = _node("const ev = %s; console.log(JSON.stringify([plEvalCov({n: 3, m: 4}, ev, false), plEvalCov({n: 3, m: 4}, ev, true),"
                   " plEvalCov({n: 3, m: 4}, null, false)]));" % json.dumps(EV))
-        self.assertEqual(r, [{"n": 1, "m": 4}, {"n": 3, "m": 4}, {"n": 3, "m": 4}])
+        self.assertEqual(r, [{"n": 1, "m": 4, "src": "red"}, {"n": 3, "m": 4}, {"n": 3, "m": 4}])   # src only when graded and saved
+        nog = _node("console.log(JSON.stringify(plEvalCov({n: 3, m: 4}, {ok: true, graded: null}, false)));")
+        self.assertEqual(nog, {"n": 3, "m": 4})   # unknown graded: editor count, no «Red-checked» label
+
+    def test_unred_warning_opens_panel(self):
+        h = _node("console.log(JSON.stringify(plEvalHead(%s, false)));" % json.dumps(EV))
+        self.assertRegex(h, r'<button type=button class="plcov plcovlo pleunred" title="[^"]+" data-plevred>gate not red-checked 2</button>')
+        src = js_fn("plEvalRedClick")
+        r = _node("let PLEVAL_OPEN = '', n = 0; const plCur = () => ({name: 'flow'}); function plPaint(){ n++; }\n" + src +
+                  "\nconst on = {target: {closest: s => s === '[data-plevred]' ? {} : null}}, off = {target: {closest: () => null}};"
+                  " const out = []; plEvalRedClick(off); out.push(PLEVAL_OPEN); plEvalRedClick(on); out.push(PLEVAL_OPEN, n);"
+                  " plEvalRedClick(on); out.push(PLEVAL_OPEN, n); console.log(JSON.stringify(out));")
+        self.assertEqual(r, ["", "flow", 1, "flow", 1])   # sets, never toggles: a second click keeps it open
+        with open(os.path.join(ROOT, "web", "js", "48i-pipeline-eval.js"), encoding="utf-8") as fh:
+            whole = fh.read()
+        self.assertIn("popReg('plevp', '#plevp, [data-pleval], [data-plevred]', plEvalClose);", whole)   # the chip click is not an outside click
+        self.assertIn("document.addEventListener('click', plEvalRedClick);", whole)
 
     def test_head(self):
         r = _node("console.log(JSON.stringify([plEvalHead(%s, false), plEvalHead(null, false)]));" % json.dumps(EV))

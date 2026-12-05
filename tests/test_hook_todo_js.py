@@ -27,7 +27,7 @@ const c = {T, TV, softErr: () => {}, lsGet: (k, d) => k in LS ? LS[k] : d, lsSet
   setHtml: (el, h) => { el.html = h; return true; }, FEATS: {}, DATA: null,
   document: {addEventListener: () => {}, activeElement: null, querySelectorAll: () => [],
              getElementById: id => id === 'todo' ? bar : id === 'todo2' ? bar2 : null},
-  alarmBadgeN: () => 0, staleThreads: () => [], attnBadgeN: () => 0, SESS: [], stFil: '', todoOpen: false, todoAsk: false,
+  alarmBadgeN: () => 0, staleThreads: () => [], attnBadgeN: () => 0, attnSplitN: () => null, SESS: [], stFil: '', todoOpen: false, todoAsk: false,
   sesdrBadge: () => {}, rvTick: () => {}, aiLogo: k => '<i class="ailg ailg-' + k + '"></i>'};
 c.getJSON = async () => c.DATA;
 vm.createContext(c);
