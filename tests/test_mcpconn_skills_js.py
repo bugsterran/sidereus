@@ -113,7 +113,7 @@ class McpConnSkillsJs(unittest.TestCase):
         self.assertEqual(st["odd"][0], "st-unknown")
         self.assertNotIn("mcpcskr", h.split('data-mcpcn="odd"')[1])         # unknown: no bar, never a 0
         css = _read(_CSS)
-        self.assertIn(".mcpcskp.st-unused{opacity:.45}", css)
+        self.assertIn(".mcpcskp.st-unused{color:var(--nx-t3)}", css)
         self.assertNotRegex(css, r"\.st-unknown\{[^}]*opacity")
         en = _shelf(lang="en")
         self.assertIn("<span>Used by this session</span>", en)

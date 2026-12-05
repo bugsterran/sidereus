@@ -23,9 +23,9 @@ html[data-ui=next] .mcpcagn b,html[data-ui=next] .mcpcagn span{min-width:0;overf
 html[data-ui=next] .mcpcagn b{flex:0 1 auto;font-size:13px;font-weight:700;color:var(--nx-t1)}
 html[data-ui=next] .mcpcagn span{flex:0 1000 auto;font-size:12px;color:var(--nx-t3)}   /* the plugin suffix gives way before the name */
 html[data-ui=next] .mcpcagc{white-space:nowrap;font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;font-weight:700;color:var(--mcpc-kc,var(--nx-info))}
-/* Unused = dimmed until hover/selection; unknown (counts:false) is never dimmed, only its count reads «—» in t3. */
-html[data-ui=next] .mcpcagr.st-unused{opacity:.45}
+/* Unused = t3 text (not opacity: .45 measured 1.9-2.6:1); unknown (counts:false) is never dimmed, only its count reads «—» in t3. */
+html[data-ui=next] .mcpcagr.st-unused .mcpcagn b{color:var(--nx-t3)}
 html[data-ui=next] .mcpcagr.st-unused .mcpcagi{color:var(--nx-t3);background:var(--nx-hover)}
 html[data-ui=next] .mcpcagr.st-unused .mcpcagc,html[data-ui=next] .mcpcagr.st-unknown .mcpcagc{color:var(--nx-t3);font-weight:400}
 html[data-ui=next] .mcpcagr.dim{opacity:.2}
-html[data-ui=next] .mcpcagr.st-unused:hover,html[data-ui=next] .mcpcagr.dim:hover,html[data-ui=next] .mcpcagr.sel,html[data-ui=next] .mcpcagr:focus-visible{opacity:1}
+html[data-ui=next] .mcpcagr.dim:hover,html[data-ui=next] .mcpcagr.sel,html[data-ui=next] .mcpcagr:focus-visible{opacity:1}

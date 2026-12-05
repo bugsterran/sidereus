@@ -194,7 +194,7 @@ html[data-ui=next] .mcpck.on{border-color:var(--nx-active);color:var(--nx-active
 html[data-ui=next] .mcpck:disabled{opacity:.45;cursor:default}
 html[data-ui=next] .mcpck:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
 html[data-ui=next] .mcpclk.st-used{color:var(--mcpc-kc)}
-html[data-ui=next] .mcpclk.st-unused{color:var(--mcpc-kc);opacity:.45}
+html[data-ui=next] .mcpclk.st-unused{color:var(--nx-t3)}   /* matches the unused items: muted by colour, not opacity */
 /* Kind view header (47m mcpcKindHead) and the shared icon tile: 28px, radius 7, kind tint. Views own their layout (41d/41e/41f). */
 html[data-ui=next] .mcpcvh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;margin:0 0 10px;font-size:12px;color:var(--nx-t3)}
 html[data-ui=next] .mcpcvh b{min-width:0;font-size:15px;font-weight:800;color:var(--nx-active);overflow-wrap:anywhere}   /* ⚠never cut the project name */
@@ -213,7 +213,7 @@ html[data-ui=next] .mcpcvn{min-width:0;font-size:13px;font-weight:700;color:var(
 html[data-ui=next] .mcpcvm{min-width:0;font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;color:var(--nx-t3)}
 html[data-ui=next] .mcpcvi.st-used .mcpcvm{color:var(--mcpc-kc)}
 html[data-ui=next] .mcpcvi:hover{background:var(--nx-hover)}
-html[data-ui=next] .mcpcvi.st-unused{opacity:.45}
+html[data-ui=next] .mcpcvi.st-unused .mcpcvn{color:var(--nx-t3)}
 html[data-ui=next] .mcpcvi.dim{opacity:.2}
 html[data-ui=next] .mcpcvi:hover,html[data-ui=next] .mcpcvi.sel,html[data-ui=next] .mcpcvi:focus-visible{opacity:1}
 html[data-ui=next] .mcpcvi.sel,html[data-ui=next] .mcpcvi:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}

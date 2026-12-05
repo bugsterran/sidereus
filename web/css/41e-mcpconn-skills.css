@@ -24,8 +24,8 @@ html[data-ui=next] .mcpcskp{display:inline-flex;align-items:center;gap:5px;max-w
 html[data-ui=next] .mcpcskp svg{flex:none;width:12px;height:12px}
 html[data-ui=next] .mcpcskp span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-ui=next] .mcpcskp:hover{background:var(--nx-hover);color:var(--nx-t1)}
-html[data-ui=next] .mcpcskp.st-unused{opacity:.45}
-html[data-ui=next] .mcpcskp.st-unused:hover,html[data-ui=next] .mcpcskp.st-unused:focus-visible,html[data-ui=next] .mcpcskp.sel{opacity:1}
+/* ⚠Unused is muted by colour, not opacity: .45 measured 2.1:1; t3 on the panel stays >= 4.5:1 in every theme. */
+html[data-ui=next] .mcpcskp.st-unused{color:var(--nx-t3)}
 html[data-ui=next] .mcpcskp.dim{opacity:.22}
 html[data-ui=next] .mcpcskp.dim:hover,html[data-ui=next] .mcpcskp.dim.sel{opacity:1}
 html[data-ui=next] .mcpcskp.sel,html[data-ui=next] .mcpcskp:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
@@ -35,8 +35,7 @@ html[data-ui=next] .mcpcskc{display:grid;grid-template-columns:28px minmax(0,1fr
   border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-panel);color:var(--nx-t1);font:inherit;text-align:left;cursor:pointer;transition:opacity .15s,background .15s}
 html[data-ui=next] .mcpcskc:hover{background:var(--nx-hover)}
 html[data-ui=next] .mcpcskc.st-used{border-color:color-mix(in srgb,var(--mcpc-skc) 40%,var(--nx-rule))}
-html[data-ui=next] .mcpcskc.st-unused{opacity:.45}
-html[data-ui=next] .mcpcskc.st-unused:hover,html[data-ui=next] .mcpcskc.st-unused:focus-visible,html[data-ui=next] .mcpcskc.sel{opacity:1}
+html[data-ui=next] .mcpcskc.st-unused .mcpcskn{color:var(--nx-t3)}
 html[data-ui=next] .mcpcskc.dim{opacity:.22}
 html[data-ui=next] .mcpcskc.dim:hover,html[data-ui=next] .mcpcskc.dim.sel{opacity:1}
 html[data-ui=next] .mcpcskc.sel,html[data-ui=next] .mcpcskc:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}

@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Session tools: hooks, skills and agents this session does not use are greyed by text colour instead of faded, so they stay readable (about 2:1 contrast before, now at least 4.5:1 in every theme).
 - Session tools: MCP state labels such as «Login needed» wrap in the narrower side card instead of being cut off; a pi session's Hooks legend no longer lists «Live» and «No hook on this event», which that layout never draws.
 - Harness: the first report after a restart no longer waits twice on the session list for the project check.
 - Structure: the architecture overview's stack chips no longer cut the last item («J…») or split inside parentheses («RestTemplate)»); each item in «Head (a, b)» gets its own chip, and maps saved with the old 80-character limit show the full list.
