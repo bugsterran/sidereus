@@ -15,6 +15,7 @@ document.addEventListener('mouseover', e => {
 // ★With dozens of sessions the three filters can't find «that session» — narrowing and finding are different jobs.
 // ⚠Only **metadata** is scanned (project · cwd · session id · model · state label · platform name).
 //   `task`/`reply` are phrases pulled from conversations — do not include them (this page's rule #1).
+// A non-empty query also lists Pipelines · Tools · Projects by name (40d-palette.js); cpRows holds only selectable rows.
 let cpOn = false, cpSel = 0, cpRows = [], cpFlash = '';
 function cpHay(x){
   const p = (x && AILG[x.plat]) ? x.plat : 'cc';
@@ -29,20 +30,32 @@ function cpMatch(q, list){
   const ws = s.split(/\s+/);
   return arr.filter(x => { const h = cpHay(x); return ws.every(w => h.indexOf(w) >= 0); });
 }
-function cpPaint(){
-  const box = document.getElementById('cmdkl');
-  if(!box) return;
-  const q = (document.getElementById('cmdkq')||{}).value || '';
-  cpRows = cpMatch(q, SESS);
-  if(cpSel >= cpRows.length) cpSel = Math.max(0, cpRows.length - 1);
-  if(!cpRows.length){ box.innerHTML = '<div class=cmdke>'+T('No matching sessions.')+'</div>'; return; }
-  box.innerHTML = cpRows.map((x, i) =>
-    '<div class="cmdki'+(i === cpSel ? ' on' : '')+'" data-i="'+i+'">'
+function cpSessRow(x, i, on){
+  return '<div class="cmdki'+(on ? ' on' : '')+'" data-i="'+i+'">'
     + aiLogo(x.plat) + '<span class=cmdkp>'+esc(x.project||'?')+'</span>'
     + '<span class=cmdks>'+esc(sessLabel(x))+'</span>'
     + (x.model ? '<span class=cmdkm>'+esc(x.model)+'</span>' : '')
     + '<span class=cmdkc title="'+esc((x.cwd||'')+(x.id?' · '+x.id:''))+'">'+esc(x.cwd||'')+'</span>'
-    + '</div>').join('');
+    + '</div>';
+}
+// Row key across repaints: the warm-up (40d cpWarm) repaints after async loads, so an index would jump to another row.
+function cpRowKey(x){ return (x && x.cpk) ? x.cpk+':'+x.key : cpKey(x); }
+function cpPaint(){
+  const box = document.getElementById('cmdkl');
+  if(!box) return;
+  const q = (document.getElementById('cmdkq')||{}).value || '';
+  const k = cpRows[cpSel] ? cpRowKey(cpRows[cpSel]) : '';
+  if(String(q).trim()){   // a query adds the Pipelines · Tools · Projects groups (40d)
+    const g = cpGroupsHtml(q, cpMatch(q, SESS), k);
+    cpRows = g.rows; cpSel = g.sel; box.innerHTML = g.html;
+  } else {
+    cpRows = cpMatch(q, SESS);
+    const ki = k ? cpRows.findIndex(x => cpRowKey(x) === k) : -1;
+    if(ki >= 0) cpSel = ki;
+    if(cpSel >= cpRows.length) cpSel = Math.max(0, cpRows.length - 1);
+    if(!cpRows.length){ box.innerHTML = '<div class=cmdke>'+T('No matching sessions.')+'</div>'; return; }
+    box.innerHTML = cpRows.map((x, i) => cpSessRow(x, i, i === cpSel)).join('');
+  }
   const cur = box.querySelector('.cmdki.on');
   if(cur) cur.scrollIntoView({block:'nearest'});
 }
@@ -51,8 +64,9 @@ function cpOpen(){
   if(!el || !q) return;
   if(ISPOP || ISWP || ISBP) return;   // ⚠popups have no session list, and diff consumes Esc first, closing the window
   if(!cpOn) cpRet = document.activeElement;   // opener, restored on close (else focus falls to BODY)
-  cpOn = true; cpSel = 0; q.value = '';
+  cpOn = true; cpSel = 0; cpRows = []; q.value = '';
   el.classList.add('on'); cpPaint(); q.focus();
+  if(typeof cpWarm === 'function') cpWarm(0);   // 40d: load pipeline/tool lists so a query can search them
 }
 let cpRet = null;
 function cpClose(){
@@ -76,6 +90,7 @@ function cpFindRow(x){
       || ns.find(by('data-scwd', x.cwd || '')) || ws.find(by('data-scwd', x.cwd || '')) || null;
 }
 function cpGo(x){
+  if(x && x.cpk){ cpClose(); cpGoItem(x); return; }   // pipeline / tool / project row (40d)
   cpClose();
   if(!x) return;
   const undone = [];                               // if something the user set was undone, **say so**
@@ -135,7 +150,7 @@ function cpInit(){
   const el = document.getElementById('cmdk'), q = document.getElementById('cmdkq'),
         box = document.getElementById('cmdkl');
   if(!el || !q || !box) return;
-  q.oninput = () => { cpSel = 0; cpPaint(); };
+  q.oninput = () => { cpSel = 0; cpRows = []; cpPaint(); };   // ⚠rows cleared: a new query starts at its first row, not the old key
   box.onclick = ev => {
     const it = ev.target.closest && ev.target.closest('.cmdki[data-i]');
     if(!it) return;

@@ -391,3 +391,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: unused hooks, skills, agents and the fallback list faded the whole element with `opacity:.45`; ★measured 1.94–2.63:1 (agent count «0», hook «Active» mark, skill chips, agent names), below 4.5:1.
 - ⇒ Muted by colour: text goes to `--nx-t3` (★≥4.5:1 on `--nx-panel` in dark, grey, blue and light), no opacity; the legend swatch follows (`tests/test_mcpconn_unused_contrast_css.py`).
 - ⚠Never put opacity on an `.st-unused` element: it fades text too, and no text colour can win it back. `.dim` (filtered out) keeps its opacity on purpose.
+
+## Cmd+K palette groups repaint after async loads (`40d` cpGroupsHtml · cpWarm)
+- Cause: pipeline and tool lists load after the palette opens; an index-kept selection jumped to another row on the repaint, and a list still null read as an empty group.
+- ⇒ `cpPaint` keeps the selection by `cpRowKey` (session `cpKey`, else `cpk:key`); a null list shows «Loading…», a failed one «Could not load»; `cpWarm` retries 20 × 400 ms while a load started elsewhere is still in flight (`tests/test_palette_groups_js.py`).
+- ⚠Group headers and «+n more» carry no `data-i` and never enter `cpRows`: ↑/↓ and the click handler index `cpRows` directly.
+- ⚠Search only names and metadata: pipeline `use`/`rules`/stage task and tool file text stay out of every `hay` (rule 1).

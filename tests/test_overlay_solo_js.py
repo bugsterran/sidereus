@@ -164,7 +164,7 @@ let ISPOP = false, ISWP = false, ISBP = false, wkOn = false, cpOn = false, cpRow
 const OPEN = {};
 const tourIsOpen = () => false, kbTyping = () => false, softErr = () => {};
 const popIsOpen = id => !!OPEN[id];
-const kbHelpOpen = () => { LOG.push('help'); }, kbHelpClose = () => {}, kbHelpYield = () => {}, kbSearchBox = () => null;
+const kbHelpOpen = () => { LOG.push('help'); }, kbHelpClose = () => {}, kbHelpYield = () => {};
 const setMainView = v => LOG.push('mv:' + v);
 const cpOpen = () => { cpOn = true; LOG.push('palette'); }, cpClose = () => { cpOn = false; LOG.push('palette-close'); };
 const CFGM = { hidden: true };

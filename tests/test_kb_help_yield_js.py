@@ -30,7 +30,6 @@ const tourIsOpen = () => false, kbTyping = () => false, softErr = () => {};
 const popIsOpen = id => !!OPEN[id];
 const kbHelpClose = () => { OPEN.kbhelp = false; LOG.push('help-close'); };
 const kbHelpOpen = () => { OPEN.kbhelp = true; };
-const kbSearchBox = () => ({focus(){ LOG.push('search:' + (OPEN.kbhelp ? 'help' : 'clear')); }, select(){}});
 const cpOpen = () => { cpOn = true; LOG.push('palette:' + (OPEN.kbhelp ? 'help' : 'clear')); }, cpClose = () => { cpOn = false; };
 const railSet = v => { railOpen = v; LOG.push('rail:' + (OPEN.kbhelp ? 'help' : 'clear')); };
 const railKeyB = e => !!(e.metaKey && e.key === 'b'), railCovered = () => true, railCloseOver = () => false;
@@ -56,7 +55,7 @@ class KbHelpYield(unittest.TestCase):
         R = json.loads(r.stdout)
         self.assertEqual(R["k"], ["help-close", "palette:clear"])
         self.assertEqual(R["s"], ["help-close", "sessions:clear"])
-        self.assertEqual(R["slash"], ["help-close", "search:clear"])
+        self.assertEqual(R["slash"], ["help-close", "palette:clear"])   # R4: `/` opens the palette like ⌘K
         self.assertEqual(R["b"], ["help-close", "rail:clear"])
         self.assertEqual(R["digit"], [])   # digits stay blocked under help
 

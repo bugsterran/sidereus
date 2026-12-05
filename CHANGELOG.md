@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The search palette (⌘K or «/») finds pipelines, tools and projects as well as sessions; «/» now opens it instead of focusing the current tab's search box (those boxes stay reachable by click or Tab), and does nothing while you type in a field or compose with an IME.
+
 ### Changed
 
 - Attention: «Done · waiting for input» now shows for 30 minutes after a turn ends (was 2 hours), and clicking its row, its terminal button, «Work log» or diff hides that one episode; the session's next turn end shows it again. Rows that need an answer are unchanged.

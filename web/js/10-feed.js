@@ -186,7 +186,7 @@ function hdrLang(){
   set('bell',   e => { e.title = T('Alerts — done · failed'); e.setAttribute('aria-label', T('Alerts — done · failed'));
     e.setAttribute('aria-controls', 'alarm'); if(!e.hasAttribute('aria-expanded')) e.setAttribute('aria-expanded', 'false'); });
   set('gear',   e => { e.title = T('Settings'); e.setAttribute('aria-label', T('Settings')); });
-  set('cmdkq',  e => e.placeholder = T('Search sessions — project · path · session id · model · state · platform'));
+  set('cmdkq',  e => e.placeholder = T('Search sessions, pipelines, tools, projects — names and metadata only'));
   // The monitoring panel heading is static markup as well, so it rides along here.
   const sh = document.querySelector('h2.sesh .seshn'); if(sh) sh.textContent = T('Sessions');
   try{ sesdrLang(); }catch(e){ softErr('sesdrLang', e); }   // drawer button, pin/close labels (41-sesdrawer.js)
@@ -201,7 +201,7 @@ function hdrLang(){
   const ph = document.querySelector('aside.pside > h2'); if(ph) ph.textContent = T('Participants');
   set('dx',      e => e.title = T('Close this window (Esc)'));
   set('spx',     e => e.title = T('Close (Esc)'));
-  const kf = document.querySelector('#cmdk .cmdkf'); if(kf) kf.textContent = T('↑↓ move · Enter select · Esc close — conversation text is never searched (metadata only)');
+  const kf = document.querySelector('#cmdk .cmdkf'); if(kf) kf.textContent = T('↑↓ move · Enter open · Esc close — names and metadata only, conversation text is never searched');
   try{ buildAlarm(); }catch(e){ softErr('buildAlarm', e); }
 }
 window.addEventListener('DOMContentLoaded', ()=>{

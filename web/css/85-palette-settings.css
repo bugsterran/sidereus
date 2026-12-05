@@ -23,6 +23,13 @@ html[data-ui=next][data-ui] .cmdkb{border:var(--pop-bd);border-radius:var(--pop-
 html[data-ui=next][data-ui] .cmdkc{color:var(--nx-t3)}
 .cmdkf{border-top:1px solid #1e232c;padding:5px 12px;font-size:10.5px;color:#6b7688}
 .cmdke{padding:9px 13px;font-size:12px;color:#6b7688}
+/* Group headers and «+n more» (40d cpGroupsHtml) carry no data-i, so a click or ↑/↓ never lands on them. */
+.cmdkg{padding:7px 12px 2px;font-size:10.5px;font-weight:600;letter-spacing:.03em;color:#8b95a7}
+.cmdkg:not(:first-child){border-top:1px solid #1e232c;margin-top:3px}
+.cmdkmore{padding:2px 12px 4px 24px;font-size:10.5px;color:#8b95a7}
+html[data-ui=next][data-ui] :is(.cmdkg,.cmdkmore){color:var(--nx-t2)}
+/* ⚠Pipeline/tool names can be long: let them shrink with an ellipsis inside the 520px box instead of pushing it wider. */
+.cmdkx .cmdkp,.cmdkx .cmdks{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :is(.sxw,.atr).cphit{outline:1px solid #8ab4ff;outline-offset:2px;border-radius:5px}
 @media(max-width:640px){.col{max-width:90%}}
 /* Settings modal behind the header gear (#gear). ⚠[hidden] must win over display:flex, hence the explicit rule. */

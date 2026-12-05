@@ -72,21 +72,17 @@ function a11yRestore(){
   a11yOne(el);                                     // in case this pass skipped it
   if(a11yTracked(el)) el.focus({preventScroll: true});
 }
-// ★2026-09-28 UX audit: global shortcuts — 1–N tabs (current order) · / search box of this tab · s sessions · ? help.
+// ★2026-09-28 UX audit: global shortcuts — 1–N tabs (current order) · / search palette (same as ⌘K) · s sessions · ? help.
 //   ⚠Ignored while typing (input/textarea/select/contenteditable), during IME composition and with Cmd/Ctrl/Alt.
 //   ⚠'1–N' is filled in at open time from the visible tab count — a fixed '1–7' went stale when an 8th tab was added.
 //   ⌘K is listed although it is handled in 40-sessions.js (the session palette).
-const KB_KEYS = [['1–N', 'Switch tabs (in the order shown)'], ['/', "Focus this tab's search box"], ['s', 'Open/close the sessions panel'],
-                 ['⌘K / Ctrl+K', 'Find and jump to a session'], ['⌘B / Ctrl+B', 'Expand/collapse the sidebar'], ['?', 'Shortcut help'], ['Esc', 'Close']];
+const KB_KEYS = [['1–N', 'Switch tabs (in the order shown)'], ['/', 'Open the search palette'], ['s', 'Open/close the sessions panel'],
+                 ['⌘K / Ctrl+K', 'Find sessions, pipelines, tools and projects'], ['⌘B / Ctrl+B', 'Expand/collapse the sidebar'], ['?', 'Shortcut help'], ['Esc', 'Close']];
 function kbKeyLab(k){
   return k === '1–N' ? '1–' + Math.max(1, Math.min(9, document.querySelectorAll('#mvw .mvb').length)) : k;
 }
 function kbTyping(t){
   return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')));
-}
-function kbSearchBox(){
-  const vis = el => el && el.offsetParent !== null && !el.disabled;
-  return [...document.querySelectorAll('#tbar > .tbs:not([hidden]) input[type=search], #feed input[type=search]')].find(vis) || null;
 }
 function kbHelpClose(focusBack){ popHide('kbhelp', null, false); if(focusBack && kbHelpFrom && kbHelpFrom.isConnected) kbHelpFrom.focus(); kbHelpFrom = null; }
 let kbHelpFrom = null;
@@ -131,6 +127,7 @@ document.addEventListener('keydown', e => {
     if(b){ e.preventDefault(); setMainView(b.dataset.mv); }
     return;
   }
-  if(k === '/'){ const q = kbSearchBox(); if(q){ e.preventDefault(); kbHelpYield(); q.focus(); q.select(); } return; }
+  // ⚠229 is checked here only: a global guard would drop `s`/digits typed with the Korean IME on (kbKey falls back to e.code).
+  if(k === '/'){ if(e.keyCode !== 229 && !cpOn && typeof cpOpen === 'function'){ e.preventDefault(); kbHelpYield(); cpOpen(); } return; }
   if(k === 's' || k === 'S'){ const b = document.getElementById('sesb'); if(b && b.offsetParent !== null){ e.preventDefault(); kbHelpYield(); b.click(); } }
 });
