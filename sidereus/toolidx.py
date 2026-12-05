@@ -75,6 +75,7 @@ TI_SESS_WAIT, TI_SESS_N = 0.5, 64   # session_mcp lock wait (s) · results kept 
 TI_SESS_PRE = ("mcp:", "skill:", "agent:", "cmd:", "hook:")   # session_mcp keys; ⚠"hook:" never matches hookc:/hookctx: (same run again)
 _TI_STATE = {"pending": False, "bg": None, "loaded": False, "dirty": False, "saved": 0.0, "rv": False}
 _TI_LOCK = threading.Lock()
+_TI_TLS = threading.local()   # per request thread: when its last lock wait behind a scan timed out
 
 
 def _paths():
@@ -433,7 +434,15 @@ def _req_lock():
         if not _busy():
             _kick()
         return False
-    return _TI_LOCK.acquire(timeout=TI_SESS_WAIT if _busy() else -1)
+    if not _busy():
+        return _TI_LOCK.acquire()
+    # ⚠One wait per request: harness calls tool_uses then mcp_status, and each waited TI_SESS_WAIT behind the same
+    # scan (1.0 s). A thread whose wait just timed out tries once without waiting; `scanning()` makes the screen poll.
+    if time.monotonic() - getattr(_TI_TLS, "miss", -_INF) < TI_SESS_WAIT * 4:
+        return _TI_LOCK.acquire(False)
+    ok = _TI_LOCK.acquire(timeout=TI_SESS_WAIT)
+    _TI_TLS.miss = -_INF if ok else time.monotonic()
+    return ok
 
 
 def scanning(days=None):

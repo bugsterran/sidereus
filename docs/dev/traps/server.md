@@ -122,3 +122,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**/api/state stopped answering for 30-60 s again under load** (2026-11-04 17:30, load 105-135; `sample`: 9 request threads parked on one lock): `perm_marks.tool_busy`/`live.mailbox_watches` → `live_probe._ps_snap` (`ps`, TTL 2 s < 2.5 s poll) and `selfcheck` → `_av_one` (`claude agents --json` once >90 s stale) still spawned on the request thread, behind `_ps_snap_lock`/`_av_lock` held by the background collectors.
   ⇒ `state.state()` runs inside `memo.request_path()`; probes go through `memo.serve_last` (last value + one deduplicated background refresh, None = unknown past the stale cap). Tests `tests/test_state_no_spawn.py`.
   ⚠A new spawn inside a probe needs the `memo.on_request_path()` guard. ⚠Not yet fixed: concurrent `_state_body` builds with different `since` do not share one build (`state.py`).
+
+## Harness waited behind the tool-use scan twice per request (`sidereus/toolidx.py` `_req_lock` · `_TI_TLS`)
+- Cause: `harness` calls `tool_uses` then `mcp_status`; with no cached MCP result each took `_req_lock`, which waits `TI_SESS_WAIT` (0.5 s) behind a running scan, so one request could block 1.0 s.
+- ⇒ A request thread whose wait just timed out (within `TI_SESS_WAIT × 4`) tries the lock once without waiting; the first caller still waits, and `scanning()` keeps the screen polling (Harness every 5 s). `tests/test_toolidx.py` `test_second_lock_wait_in_one_request_skipped`.
+- ⚠The miss mark is per thread (`threading.local`): never make it module-wide, or one slow request would stop every other request from waiting.

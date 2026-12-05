@@ -370,6 +370,37 @@ class ToolIdxTest(unittest.TestCase):
         self.assertLess(took, 1.0)
         self.assertFalse(ti.scanning())
 
+    def test_second_lock_wait_in_one_request_skipped(self):
+        """tool_uses then mcp_status on one thread behind a scan: only the first waits TI_SESS_WAIT."""
+        import threading
+        ti.TI_BG, held, stop = True, threading.Event(), threading.Event()
+
+        def scan():
+            with ti._TI_LOCK:
+                ti._TI_STATE["loaded"] = True
+                held.set()
+                stop.wait(5)
+        t = threading.Thread(target=scan, daemon=True)
+        saved = (ti.TI_SESS_WAIT, ti._TI_STATE.get("bg"))
+        ti.TI_SESS_WAIT, ti._TI_STATE["bg"] = 0.3, t
+        ti._TI_TLS.miss = -float("inf")
+        t.start()
+        held.wait(5)
+        try:
+            t0 = time.monotonic()
+            got = ti.tool_uses(30, now=NOW)
+            t1 = time.monotonic()
+            st = ti.mcp_status(30, now=NOW)
+            t2 = time.monotonic()
+        finally:
+            stop.set()
+            t.join()
+            ti.TI_SESS_WAIT, ti._TI_STATE["bg"] = saved
+            ti._TI_TLS.miss = -float("inf")
+        self.assertEqual((got, st), ({}, {}))
+        self.assertGreaterEqual(t1 - t0, 0.25)      # the first caller still gets its chance
+        self.assertLess(t2 - t1, 0.15)              # the second does not wait again
+
     def test_budget_partial_then_complete(self):
         ti.TI_BUDGET, ti.TI_CHUNK_MIN = 300, 1
         first = ti.tool_uses(30, now=NOW)
