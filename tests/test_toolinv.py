@@ -256,6 +256,29 @@ class ToolInvTest(unittest.TestCase):
         self.assertEqual(tv.tool_file("skill:000000000000")[0], 404)
         self.assertEqual(tv.tool_file("../etc/passwd")[0], 404)
 
+    def test_list_sha_reuses_hash_until_stat_changes(self):
+        # Rows must not re-read every config file per GET /api/tools; a changed file must still re-hash.
+        f = os.path.join(self.home, "skills", "ship", "SKILL.md")
+        tv._SHA_MEMO.clear()
+        calls = []
+        real = tv._sha
+        tv._sha = lambda p: (calls.append(p), real(p))[1]
+        try:
+            first = self._by()[("skill", "user", "ship")]["sha"]
+            n = len(calls)
+            self.assertGreater(n, 0)
+            self.assertEqual(self._by()[("skill", "user", "ship")]["sha"], first)
+            self.assertEqual(len(calls), n)                       # second scan: no file re-hashed
+            self._w(f, "---\nname: ship\n---\nchanged body")
+            st = os.stat(f)
+            os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+            again = self._by()[("skill", "user", "ship")]["sha"]
+            self.assertNotEqual(again, first)
+            self.assertEqual(again, real(f))
+        finally:
+            tv._sha = real
+            tv._SHA_MEMO.clear()
+
     def test_stable_ids_and_lookup(self):
         a = [r["id"] for r in tv.scan_items(30)]
         self.assertEqual(a, [r["id"] for r in tv.scan_items(30)])

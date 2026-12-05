@@ -38,6 +38,29 @@ def _sha(p):
         return ""
 
 
+# List rows only: path -> ((mtime_ns, size), sha). ⚠Re-hashing every config file on each GET /api/tools
+# cost 1.3-2.1 s while the tool-use scan competed for I/O; a stat is ~0.5 ms for ~340 files.
+# tool_file keeps the exact _sha (one file, read anyway). Cleared past _SHA_MAX so it cannot grow unbounded.
+_SHA_MEMO = {}
+_SHA_MAX = 4096
+
+
+def _list_sha(p):
+    try:
+        st = os.stat(p)
+    except OSError:
+        return ""
+    k = (st.st_mtime_ns, st.st_size)
+    hit = _SHA_MEMO.get(p)
+    if hit and hit[0] == k:
+        return hit[1]
+    h = _sha(p)
+    if len(_SHA_MEMO) >= _SHA_MAX:
+        _SHA_MEMO.clear()
+    _SHA_MEMO[p] = (k, h)
+    return h
+
+
 def _size(p):
     try:
         return os.path.getsize(p)
@@ -388,7 +411,7 @@ def scan_items(days=30):
         u = {"n": sum(int(x.get("n") or 0) for x in us), "last": max([int(x.get("last") or 0) for x in us] or [0])}
         n = _item_bytes(it)
         if it["file"] not in shas:
-            shas[it["file"]] = _sha(it["file"])
+            shas[it["file"]] = _list_sha(it["file"])
         rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "scope": it["scope"],
                      "proj": _abbrev(it["proj"]) if it["proj"] else "", "path": _abbrev(it["path"]),
                      "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"], "ro": it["ro"],

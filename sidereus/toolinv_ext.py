@@ -389,7 +389,7 @@ def ext_rows():
     for it in _raw_ext():
         n = toolinv._size(it["path"]) if it.get("ext") else toolinv._item_bytes(it)   # a pi extension is a file, not an entry
         if it["file"] not in shas:
-            shas[it["file"]] = toolinv._sha(it["file"])
+            shas[it["file"]] = toolinv._list_sha(it["file"])
         rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "scope": it["scope"],
                      "proj": toolinv._abbrev(it["proj"]) if it["proj"] else "", "path": toolinv._abbrev(it["path"]),
                      "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"], "ro": True,

@@ -437,3 +437,8 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⚠Equal angles waste the ellipse sides (★a 612×325 ring holds only 21.2 wide-label steps); test the drawn curve, not the straight line (the 26px bow crossed neighbours).
 - ⚠900 (520 fit) still needs ~2.25x for a ring, so it keeps the grid (0 overlaps, ~10 crossings). Never trade crossings for overlapping labels.
 - ⚠`mcpcGrowH` passes `fitOnly`: the grid pick is O(n²·cells) and must not run on every 60px step.
+
+## «Tools» list re-hashed every config file per request (`sidereus/toolinv.py` `_list_sha`)
+- Cause: `scan_items` and `toolinv_ext.scan_ext` called `_sha` (read + sha256) for every file (★12-05: 339 files, 1.6 MB) on each GET /api/tools — 0.011 s idle, 1.3-2.1 s while the tool-use scan competed for I/O.
+- ⇒ List rows take `_list_sha`: the hash is memoised per path on `(st_mtime_ns, st_size)` and redone only when the stat changes (0.0005 s for the stat pass). `tests/test_toolinv.py` `test_list_sha_reuses_hash_until_stat_changes`.
+- ⚠`tool_file` keeps the exact `_sha`: one file it reads anyway, and the only sha a write could ever compare against.
