@@ -30,9 +30,12 @@ function mcpcAgentRow(it, ctx){
   // One line so a row stays <= 36px: used «N · ago», unused a bare «0» (the dimming says «not used»).
   const cnt = st === 'st-unknown' ? '—' : st === 'st-used' ? String(+it.n) + ' · ' + mcpcAgo(it.last, ctx.now) : '0';
   const title = mcpcKindName('agent', it) + ' — ' + mcpcScopeLbl(it.scope) + (plug ? ' · ' + plug : '') + ' · ' + use;
-  return '<button type="button" class="mcpcagr ' + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name)
+  // R2: Live mark before the count (own grid column on .live, 41f) so counts stay right-aligned and the row stays one line.
+  const live = typeof mcpcKindLive === 'function' && mcpcKindLive(it, {now: ctx.now, nc});
+  return '<button type="button" class="mcpcagr ' + st + (live ? ' live' : '') + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name)
     + '" aria-pressed="' + sel + '" title="' + esc(title) + '"><span class=mcpcagi>' + mcpcAgentIco('bot') + '</span>'
     + '<span class=mcpcagn><b>' + esc(mcpcKindText('agent', it)) + '</b>' + (plug ? '<span>' + esc(plug) + '</span>' : '') + '</span>'
+    + (live ? mcpcKindLiveMark(T('Live — ran in the last 15 min', 'agent'), T('Live', 'agent')) : '')
     + '<span class=mcpcagc>' + esc(cnt) + '</span></button>';
 }
 function mcpcAgentGroup(g, ctx){

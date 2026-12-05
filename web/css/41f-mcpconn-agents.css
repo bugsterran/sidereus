@@ -13,6 +13,8 @@ html[data-ui=next] .mcpcagl{display:flex;flex-direction:column;gap:2px;min-width
 html[data-ui=next] .mcpcagr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-width:0;box-sizing:border-box;
   height:32px;padding:0 6px;border:0;border-radius:8px;background:transparent;color:var(--nx-t1);font:inherit;text-align:left;cursor:pointer}
 html[data-ui=next] .mcpcagr:hover{background:var(--nx-hover)}
+/* Live row (R2): the 41d .mcpchst mark gets its own column before the count, only on .live, so the row stays one 32px line. */
+html[data-ui=next] .mcpcagr.live{grid-template-columns:22px minmax(0,1fr) auto auto}
 html[data-ui=next] .mcpcagr:focus-visible{outline:2px solid var(--nx-info);outline-offset:-2px}
 html[data-ui=next] .mcpcagr.sel{outline:2px solid var(--nx-info);outline-offset:-2px;background:color-mix(in srgb,var(--nx-info) 8%,var(--nx-panel))}
 html[data-ui=next] .mcpcagi{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:var(--mcpc-kc,var(--nx-info));

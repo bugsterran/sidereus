@@ -16,11 +16,14 @@ function mcpcSkillCard(k, it, mx, ctx){
   const cmd = it.kind === 'cmd', plug = it.plug ? String(it.plug) : '';
   const scope = mcpcScopeLbl(it.scope) + (plug ? ' · ' + plug : '');
   const bar = st === 'st-unknown' ? '' : '<span class=mcpcskr aria-hidden=true><i style="width:' + (st === 'st-used' ? Math.max(4, +it.n / mx * 100) : 0).toFixed(1) + '%"></i></span>';
-  return '<button type=button class="mcpcskc ' + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
+  // R1: Live mark at the top-right (third grid column only on .live, 41e); ⚠not in the usage row, where it would cut the count to «…».
+  const live = typeof mcpcKindLive === 'function' && mcpcKindLive(it, ctx);
+  return '<button type=button class="mcpcskc ' + st + (live ? ' live' : '') + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
     + ' title="' + esc(mcpcKindName(k, it) + ' — ' + (cmd ? T('Slash command') : T('Skill', 'skill')) + ' · ' + scope + ' · ' + use) + '">'
     + '<span class=mcpcski>' + mcpcSkillIco(cmd ? 'prompt' : 'spark') + '</span>'
     + '<span class=mcpcskb><b class=mcpcskn>' + esc(mcpcKindText(k, it)) + '</b>'
     + '<span class=mcpcskt>' + mcpcSkillIco(mcpcSkillScopeIco(it.scope)) + '<span>' + esc(scope) + '</span></span></span>'
+    + (live ? mcpcKindLiveMark(T('Live — used in the last 15 min', 'skill'), T('Live', 'skill')) : '')
     + '<span class=mcpcsku>' + bar + '<span class=mcpcskv>' + esc(use) + '</span></span></button>';
 }
 function mcpcSkillSec(k, title, rows, mx, ctx, cls){

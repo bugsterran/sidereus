@@ -27,7 +27,7 @@ function mcpcHookRank(list, name){ const s = String(name).toLowerCase(), i = lis
 // ⚠Applied after esc(): entity names are lower-case, so no break lands inside one.
 function mcpcHookNm(s){ return esc(String(s)).replace(/([a-z])([A-Z])/g, '$1<wbr>$2'); }
 // Live = ran within MCPC_LIVE_S on the server clock (same rule as the MCP flowing dots). ⚠Both times are server seconds.
-function mcpcHookLive(it, ctx){ return mcpcKindSt(it) === 'st-used' && typeof mcpcLive === 'function' && mcpcLive(it.last, ctx.now); }
+function mcpcHookLive(it, ctx){ return mcpcKindLive(it, ctx); }   // one rule for every kind (47m)
 // Status mark: every listed hook is set up and loaded («Active»); one that just ran is «Live». A ghost station has neither.
 // br = dot only (branch chips are narrow); the title carries the word.
 function mcpcHookMark(live, br){

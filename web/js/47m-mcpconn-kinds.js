@@ -34,6 +34,11 @@ function mcpcKindText(k, it){
 }
 // ⚠nc: a used/unused filter left over from a counted session would dim every unknown item, so it is ignored.
 function mcpcKindDim(it, nc){ return !nc && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
+// Live (R1-R3, shared by 47o hooks, 47p skills, 47q agents) = used and last call within MCPC_LIVE_S on the server clock (47k mcpcLive).
+// ⚠counts:false or n missing is never Live: an unknown count has no trustworthy last time.
+function mcpcKindLive(it, ctx){ const c = ctx || {}; return !c.nc && !!it && mcpcKindSt(it) === 'st-used' && typeof mcpcLive === 'function' && mcpcLive(it.last, c.now); }
+// Green pulsing «Live» mark (41d .mcpchst.live; the pulse stops under prefers-reduced-motion in 41c); title says what Live means.
+function mcpcKindLiveMark(title, word){ return '<span class="mcpchst live" title="' + esc(title) + '">' + (word ? esc(word) : '') + '</span>'; }
 function mcpcKindEmpty(k){
   return k === 'skill' ? T('No skill or slash command this session can load') : k === 'agent' ? T('No agent this session can load')
     : T('No hook is configured for this session');
