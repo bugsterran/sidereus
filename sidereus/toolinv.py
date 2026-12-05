@@ -347,11 +347,15 @@ def _flags(rows):
         for r in rs:
             cnt[r["name"]] = cnt.get(r["name"], 0) + 1
         names = sorted(cnt)
-        near = set()
-        for i, a in enumerate(names):
-            for b in names[i + 1:]:
-                if difflib.SequenceMatcher(None, a.lower(), b.lower()).ratio() >= NEAR_RATIO:
-                    near.update((a, b))
+        low, near, sm = [n.lower() for n in names], set(), difflib.SequenceMatcher(None)
+        # ⚠Same pairs as ratio(a, b) for a before b: ratio() is not symmetric, so `a` stays seq1. seq2 is set once per `b`
+        #   (difflib caches its index) and the documented upper bounds skip most pairs: ★14,661 pairs 0.24 -> 0.02 s per call.
+        for j, b in enumerate(low):
+            sm.set_seq2(b)
+            for i in range(j):
+                sm.set_seq1(low[i])
+                if sm.real_quick_ratio() >= NEAR_RATIO and sm.quick_ratio() >= NEAR_RATIO and sm.ratio() >= NEAR_RATIO:
+                    near.update((names[i], names[j]))
         for r in rs:
             f = []
             if kind != "hook" and r["on"] and not r["uses"]:

@@ -116,6 +116,34 @@ class ToolInvTest(unittest.TestCase):
         self.assertNotIn("unused", by[("skill", "user", "quiet")]["flags"])   # off items are not «unused»
         self.assertEqual(by[("hook", "user", "Stop")]["flags"], [])
 
+    def test_flags_near_matches_ratio_in_sorted_order(self):
+        """The pre-filtered «near» pass equals ratio(a, b) over sorted names, a first (ratio() is not symmetric)."""
+        import difflib
+        import random
+        rnd = random.Random(7)
+        names = ["aa-ca-c-caa", "aac-ca-ac-aa",      # ratio(sorted) 0.87 near, reversed 0.61
+                 "ccaba-abcc", "ccba-babacc"]        # ratio(sorted) 0.67 not near, reversed 0.86
+        names += ["".join(rnd.choice("abc-") for _ in range(rnd.randint(4, 12))) for _ in range(60)]
+        names = sorted(set(names))
+        rows = [{"kind": "skill", "name": n, "on": True, "uses": 1, "scope": "user", "proj": ""} for n in names]
+        calls, real = [], difflib.SequenceMatcher.ratio
+        difflib.SequenceMatcher.ratio = lambda s: calls.append(1) or real(s)
+        try:
+            tv._flags(rows)
+        finally:
+            difflib.SequenceMatcher.ratio = real
+        pairs = len(names) * (len(names) - 1) // 2
+        self.assertLess(len(calls), pairs // 4)      # upper bounds skip most full ratio() runs (once per pair before)
+        want = set()
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                if difflib.SequenceMatcher(None, a.lower(), b.lower()).ratio() >= tv.NEAR_RATIO:
+                    want.update((a, b))
+        got = set(r["name"] for r in rows if "near" in r["flags"])
+        self.assertEqual(got, want)
+        self.assertTrue({"aa-ca-c-caa", "aac-ca-ac-aa"} <= got)
+        self.assertFalse({"ccaba-abcc", "ccba-babacc"} & got)
+
     def test_user_agent_shadowed_by_project(self):
         w = self._w
         w(os.path.join(self.proj, ".claude", "agents", "r.md"), "---\nname: reviewer\n---\n")   # same frontmatter name, other file name

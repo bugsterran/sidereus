@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
+- ★**Every /api/tools paid 0.24 s for the «Similar» flag** (`sidereus/toolinv.py` `_flags`): all-pairs `difflib.SequenceMatcher(...).ratio()` per kind, 14,661 full runs on 421 rows, recomputed per call (the warm floor of the request).
+  - ⇒ One matcher per `b` (`set_seq2` caches its index) and the documented upper bounds `real_quick_ratio()`/`quick_ratio()` before `ratio()`: same flags, ★0.24 -> 0.02 s.
+  - ⚠`ratio()` is not symmetric: the earlier sorted name stays seq1. Swapping it changed 87 -> 88 flagged names on real data.
+  - Test `tests/test_toolinv.py` `test_flags_near_matches_ratio_in_sorted_order` (brute-force equality, asymmetric pairs, ratio() call count).
+
 - ★**First /api/tools after a restart waited 1.0 s on sessions it only uses as a bonus** (`sidereus/toolinv.py` `known_projects` → `work._allowed_cwds` → `sessions_rows`): ★2 waits of 0.50/0.51 s in a 4.4-5.5 s request; 0 s once a snapshot exists.
   - Cause: with no snapshot `sessions_cached(wait=0.5)` blocks, and an empty result is not cached, so each call (`_raw_items`, `toolinv_ext._raw_ext`, up to 3 in Harness) waits again.
   - ⇒ `_allowed_cwds(wait=)`; `known_projects` passes `wait=0` (last rows or [], one background refresh still kicked).
