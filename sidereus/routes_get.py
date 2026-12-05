@@ -202,7 +202,7 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
             return self._raw_json(400, {"ok": False, "msg": "bad days"})
         try:
             items = scan_items(days)
-            code, out = 200, {"ok": True, "items": items, "scanning": tools_scanning()}
+            code, out = 200, {"ok": True, "items": items, "scanning": tools_scanning(days)}
         except Exception as e:
             code, out = 500, {"ok": False, **_exc_msg(e)}
         self._raw_json(code, out)

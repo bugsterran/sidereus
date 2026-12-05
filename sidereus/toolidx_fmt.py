@@ -171,6 +171,30 @@ def _conns_of(d):
     return sorted(out)
 
 
+def mcp_agg(files, cut):
+    """mcp_status body over the per-file cache entries `files` (pure; toolidx calls it under its lock)."""
+    agg = {}
+    for ent in files:
+        calls = dict((k, ts) for k, ts in ent["mc"].items() if ts >= cut)   # newest call per file: same max as all calls >= cut
+        for k, ts in ent.get("conn", {}).items():
+            if ts >= cut and k.startswith("mcp:"):   # ⚠`mcpauth:` = sign-in tools only, not a connect
+                calls[k] = max(calls.get(k, 0.0), ts)
+        fails = dict((k, v) for k, v in ent.get("fail", {}).items() if v[0] >= cut)
+        for k in set(calls) | set(fails):
+            c, f = calls.get(k, 0.0), fails.get(k, (0.0, ""))
+            r = agg.setdefault(k, {"ok_at": 0.0, "fail_at": 0.0, "err": "", "sess": 0.0, "sfail": False})
+            r["ok_at"] = max(r["ok_at"], c)
+            if f[0] > r["fail_at"]:
+                r["fail_at"], r["err"] = f[0], f[1]
+            if max(c, f[0]) > r["sess"]:
+                r["sess"], r["sfail"] = max(c, f[0]), f[0] > c
+    out = {}
+    for k, r in agg.items():
+        bad = r["fail_at"] > r["ok_at"] or r["sfail"]
+        out[k] = {"status": "fail" if bad else "ok", "err": r["err"], "fail_at": int(r["fail_at"]), "ok_at": int(r["ok_at"])}
+    return out
+
+
 def sess_status(mc, conn, auth, fail):
     """Per-key state of one session from its newest call / connect / sign-in prompt / failure times (pure).
     fail = a failure newer than all three; auth = sign-in tools offered at/after the last connect with no later call."""

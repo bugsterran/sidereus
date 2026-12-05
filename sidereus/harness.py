@@ -492,7 +492,7 @@ def harness(proj, days=30):
                  "events": _hook_rows([it for it in items if it["kind"] == "hook"], proj, uses, since=_ymd(time.time() - days * 86400)),
                  "rules": _rule_rows(proj), "agents": _agent_rows(proj, uses, _stage_refs(body, "agent", "general-purpose")), "counts": counts,
                  "mcps": _mcp_rows([it for it in items if it["kind"] == "mcp"], uses, mcp_status(days)),
-                 "skills": _skill_rows([it for it in items if it["kind"] == "skill"], proj, uses, _stage_refs(body, "skill")), "scanning": scanning()}
+                 "skills": _skill_rows([it for it in items if it["kind"] == "skill"], proj, uses, _stage_refs(body, "skill")), "scanning": scanning(days)}
 
 
 def _ref_path(proj, ref):

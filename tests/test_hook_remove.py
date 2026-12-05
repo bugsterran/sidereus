@@ -98,7 +98,7 @@ class HookRemove(unittest.TestCase):
                   mock.patch.object(PP, "_allowed_cwds", lambda: {}),
                   mock.patch.object(HC, "TRASH_DIR", self.trash),
                   mock.patch.object(H, "_proj_ok", lambda p: p == self.proj), mock.patch.object(H, "tool_uses", lambda d: {}),
-                  mock.patch.object(H, "scanning", lambda: False), mock.patch.object(H, "mcp_status", lambda d: {}),
+                  mock.patch.object(H, "scanning", lambda days=None: False), mock.patch.object(H, "mcp_status", lambda d: {}),
                   mock.patch.object(H, "DATA_DIR", os.path.join(t, "data"))):
             p.start()
             self.addCleanup(p.stop)

@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 
 from tests._load import load, sidereus
@@ -317,9 +318,57 @@ class ToolIdxTest(unittest.TestCase):
         self.assertIn(30, ti._TI_MCP)
 
     def test_swr_no_prior_result_is_sync(self):
+        with ti._TI_LOCK:
+            ti._refresh(NOW, ti.TI_BUDGET)                # index loaded, no result cached yet
         spawned, merges = self._swr()
         self.assertEqual(ti.tool_uses(30, now=NOW)["mcp:docs"]["n"], 3)
         self.assertEqual((spawned, len(merges)), ([], 1))
+
+    def test_tool_uses_cold_index_kicks_not_loads(self):
+        """Harness/Tools: not loaded + TI_BG -> no cold load on the caller, one scan kicked, {} with scanning=True."""
+        import threading
+        ti.TI_BG = True
+        refreshed, kicked, saved = [], [], (ti._refresh, ti._kick)
+        ti._refresh = lambda *a: refreshed.append(threading.current_thread()) or saved[0](*a)
+        ti._kick = lambda: kicked.append(1)
+        try:
+            got, st = ti.tool_uses(30, now=NOW), ti.mcp_status(30, now=NOW)
+        finally:
+            ti._refresh, ti._kick = saved
+        self.assertEqual((got, st, refreshed, ti._TI_RES, ti._TI_MCP), ({}, {}, [], {}, {}))
+        self.assertEqual(kicked, [1, 1])
+        ti._bg_warm(NOW)                                  # the kicked scan, run here instead of a thread
+        self.assertTrue(ti.scanning(30))                  # scan done but the {} answer is not a full result: keep polling
+        self.assertEqual(ti.tool_uses(30, now=NOW)["mcp:docs"]["n"], 3)
+        self.assertEqual(ti.mcp_status(30, now=NOW)["mcp:docs"]["status"], "ok")
+        self.assertEqual((ti.scanning(30), ti.scanning()), (False, False))
+
+    def test_tool_uses_scan_holding_lock_not_waited(self):
+        """A scan thread holds the lock (cold load): the caller gives up after TI_SESS_WAIT, scanning() is True."""
+        import threading
+        ti.TI_BG, held, stop = True, threading.Event(), threading.Event()
+
+        def scan():
+            with ti._TI_LOCK:
+                ti._TI_STATE["loaded"] = True             # set at the start of `_load_disk`, before the slow part
+                held.set()
+                stop.wait(5)
+        t = threading.Thread(target=scan, daemon=True)
+        saved = (ti.TI_SESS_WAIT, ti._TI_STATE.get("bg"))
+        ti.TI_SESS_WAIT, ti._TI_STATE["bg"] = 0.05, t
+        t.start()
+        held.wait(5)
+        try:
+            t0 = time.time()
+            got, st, busy = ti.tool_uses(30, now=NOW), ti.mcp_status(30, now=NOW), ti.scanning()
+            took = time.time() - t0
+        finally:
+            stop.set()
+            t.join()
+            ti.TI_SESS_WAIT, ti._TI_STATE["bg"] = saved
+        self.assertEqual((got, st, busy), ({}, {}, True))
+        self.assertLess(took, 1.0)
+        self.assertFalse(ti.scanning())
 
     def test_budget_partial_then_complete(self):
         ti.TI_BUDGET, ti.TI_CHUNK_MIN = 300, 1
@@ -336,7 +385,7 @@ class ToolIdxTest(unittest.TestCase):
     def test_scanning_flag_in_route(self):
         rg = sidereus("routes_get")
         saved = (rg.scan_items, rg.tools_scanning)
-        rg.scan_items, rg.tools_scanning = (lambda d: []), (lambda: True)
+        rg.scan_items, rg.tools_scanning = (lambda d: []), (lambda days=None: True)
         got = {}
         h = rg._GetRoutes()
         h._raw_json = lambda code, out: got.update(code=code, out=out)

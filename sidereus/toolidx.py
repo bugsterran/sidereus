@@ -26,7 +26,7 @@ from sidereus.transcript import CLAUDE_PROJECTS, iso_epoch
 from sidereus.agents import sub_globs
 from sidereus.claude_roots import projects_dirs
 from sidereus.toolidx_fmt import (TI_NAME_MAX, _AUTH_TOOLS, _Rows, _arr, _canon, _conns_of, _ent_ref, _fails_of, _merge_sorted, _num,
-                                  _write_rows, hook_hash, sess_status)   # hook_hash re-exported for harness
+                                  _write_rows, hook_hash, mcp_agg, sess_status)   # hook_hash re-exported for harness
 
 TI_MAX_DAYS = 90             # widest window the screen can ask for; older files are not read
 TI_TTL_S = 30                # result cache per `days`
@@ -419,9 +419,27 @@ def _kick():
             t.start()
 
 
-def scanning():
-    """True while the index is still catching up (the counts are partial)."""
-    return bool(_TI_STATE["pending"])
+def _busy():
+    """A scan thread other than this one is alive (it may hold `_TI_LOCK` through the whole cold load)."""
+    t = _TI_STATE.get("bg")
+    return bool(TI_BG and t and t.is_alive() and t is not threading.current_thread())
+
+
+def _req_lock():
+    """Take `_TI_LOCK` for a caller that is not the scan thread; False (not held) before the first load or past
+    TI_SESS_WAIT behind a scan. ⚠The cold load (★2.3 s, 12 s at load 60) runs only on the scan thread and is never
+    waited out on a request (traps/server.md); `TI_BG` off stays synchronous."""
+    if TI_BG and not _TI_STATE["loaded"]:       # ⚠no wait: the scan just kicked takes the lock for the whole load (★0.5 s lost)
+        if not _busy():
+            _kick()
+        return False
+    return _TI_LOCK.acquire(timeout=TI_SESS_WAIT if _busy() else -1)
+
+
+def scanning(days=None):
+    """True while the counts are partial: catching up, a scan thread running, or no full `days` result cached yet.
+    ⚠The last case matters: a cold request returns {} and the scan may finish before the route reads this flag."""
+    return bool(_TI_STATE["pending"]) or _busy() or bool(TI_BG and days and days not in _TI_RES)
 
 
 def _merged():
@@ -495,7 +513,9 @@ def tool_uses(days=30, now=None):
       ★10-12: the synchronous refresh (stat 3,547 files + merge 764k events) held the request 0.8-1.8 s after each expiry."""
     days = max(1, min(TI_MAX_DAYS, int(days)))
     now = time.time() if now is None else now
-    with _TI_LOCK:
+    if not _req_lock():
+        return (_TI_RES.get(days) or (0, {}))[1]   # partial; `scanning()` is True, so the screen polls again
+    try:
         hit = _TI_RES.get(days)
         if hit and not _TI_STATE["pending"]:
             if 0 <= now - hit[0] < TI_TTL_S:
@@ -515,6 +535,8 @@ def tool_uses(days=30, now=None):
         if done:
             _TI_RES[days] = (now, out)
             data = _snapshot(now)
+    finally:
+        _TI_LOCK.release()
     _save(data)
     if not done:
         _kick()
@@ -532,51 +554,22 @@ def mcp_status(days=30, now=None):
     if hit and 0 <= now - hit[0] < TI_TTL_S:
         return hit[1]
     # ⚠With a previous result, never wait on the lock: `_revalidate` holds it ~0.35 s and this sits on the same request.
-    if not _TI_LOCK.acquire(not hit):
-        return hit[1]
+    if not (_TI_LOCK.acquire(False) if hit else _req_lock()):
+        return hit[1] if hit else {}
     try:
-        out = _mcp_compute(now - days * 86400)
+        out = mcp_agg(_TI_FILES.values(), now - days * 86400)
     finally:
         _TI_LOCK.release()
     _TI_MCP[days] = (now, out)
     return out
 
 
-def _mcp_compute(cut):
-    """mcp_status body (call under the lock)."""
-    agg = {}
-    for ent in _TI_FILES.values():
-        calls = dict((k, ts) for k, ts in ent["mc"].items() if ts >= cut)   # newest call per file: same max as all calls >= cut
-        for k, ts in ent.get("conn", {}).items():
-            if ts >= cut and k.startswith("mcp:"):   # ⚠`mcpauth:` = sign-in tools only, not a connect
-                calls[k] = max(calls.get(k, 0.0), ts)
-        fails = dict((k, v) for k, v in ent.get("fail", {}).items() if v[0] >= cut)
-        for k in set(calls) | set(fails):
-            c, f = calls.get(k, 0.0), fails.get(k, (0.0, ""))
-            r = agg.setdefault(k, {"ok_at": 0.0, "fail_at": 0.0, "err": "", "sess": 0.0, "sfail": False})
-            r["ok_at"] = max(r["ok_at"], c)
-            if f[0] > r["fail_at"]:
-                r["fail_at"], r["err"] = f[0], f[1]
-            if max(c, f[0]) > r["sess"]:
-                r["sess"], r["sfail"] = max(c, f[0]), f[0] > c
-    out = {}
-    for k, r in agg.items():
-        bad = r["fail_at"] > r["ok_at"] or r["sfail"]
-        out[k] = {"status": "fail" if bad else "ok", "err": r["err"], "fail_at": int(r["fail_at"]), "ok_at": int(r["ok_at"])}
-    return out
-
-
 def session_mcp(sid, cut, now=None):
     """One session's own evidence (transcript + subagent files, deduped by id, at/after `cut`): {"uses": {mcp key: {n, last}},
     "kinds": {skill:/agent:/cmd:/hook: key: {n, last}}, "st": {key: {status, err, fail_at, ok_at}}, "auth": {key: ts}, "scanning"}."""
-    # ⚠The cold load (disk + reindex, ★2.3 s) never runs on the request thread, and neither `_kick` nor `tool_uses` is
-    #   called while a scan thread runs: both wait on `_TI_LOCK`, held through the whole cold load (traps/server.md).
-    cold, busy = TI_BG and not _TI_STATE["loaded"], TI_BG and getattr(_TI_STATE.get("bg"), "is_alive", bool)()
-    if cold and not busy:
-        _kick()
-    elif not busy:
+    if not (_busy() or TI_BG and not _TI_STATE["loaded"]):   # cold or scanning: `_req_lock` below kicks / waits once
         tool_uses(30, now)                   # advance the index first (bounded by TI_BUDGET)
-    if cold or not _TI_LOCK.acquire(timeout=TI_SESS_WAIT):
+    if not _req_lock():
         return dict(_TI_SESS.get(sid) or {"uses": {}, "kinds": {}, "st": {}, "auth": {}}, scanning=True)
     try:
         sub, seen, uses, kinds, mc, conn, auth, fail = os.sep + sid + os.sep + "subagents" + os.sep, set(), {}, {}, {}, {}, {}, {}

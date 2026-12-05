@@ -54,7 +54,7 @@ class HarnessTest(unittest.TestCase):
         PL._proj_ok = H._proj_ok = lambda p: p == self.proj
         H.tool_uses = lambda d: {"hook:PreToolUse:Bash": {"n": 3, "last": 10}, "hook:PreToolUse:Read": {"n": 9, "last": 20},
                                  "hook:Stop": {"n": 2, "last": 5}, "agent:designer": {"n": 4, "last": 1}}
-        H.scanning = lambda: False
+        H.scanning = lambda days=None: False
         TV.tool_uses = lambda d: {}   # scan_items() must not read live usage
         H.mcp_status = lambda d: {}
         H.DATA_DIR = os.path.join(t, "data")
