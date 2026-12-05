@@ -73,7 +73,7 @@ class McpConnTest(unittest.TestCase):
                       (PG, "root", PG.root),
                       (MC, "sessions_rows", MC.sessions_rows), (MC, "_now", MC._now), (MC, "_git_root", MC._git_root)]
         CX.CLAUDE_DIR, CX.CLAUDE_JSON = cd, os.path.join(t, "cj.json")
-        TV._allowed_cwds = lambda: []
+        TV._allowed_cwds = lambda **k: []
         TI.CLAUDE_PROJECTS, TI.TI_BG = os.path.join(t, "projects"), False
         PC.root, PP.root = (lambda: os.path.join(t, "codex")), (lambda: os.path.join(t, "pi"))
         PG.root = lambda: os.path.join(t, "gemini")

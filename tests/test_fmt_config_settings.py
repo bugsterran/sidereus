@@ -64,7 +64,7 @@ class _Base(unittest.TestCase):
         os.makedirs(os.path.join(self.proj, ".claude"))
         self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, cc.SETTINGS_PATH, bu.CLAUDE_SETTINGS)
         cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, self.cj
-        tv._allowed_cwds = lambda: {}
+        tv._allowed_cwds = lambda **k: {}
         cc.SETTINGS_PATH = os.path.join(self.home, "settings.json")
         bu.CLAUDE_SETTINGS = os.path.join(self.home, "settings.json")
         cx._cj_memo.clear() if hasattr(cx._cj_memo, "clear") else None

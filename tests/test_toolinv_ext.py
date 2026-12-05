@@ -92,7 +92,7 @@ class ToolInvExtTest(unittest.TestCase):
         w(os.path.join(self.proj, ".gemini", "commands", "pc.toml"), "x")
         self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root)
         cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, self.cj
-        tv._allowed_cwds = lambda: {}
+        tv._allowed_cwds = lambda **k: {}
         tv.tool_uses = lambda days: {"skill:ship": {"n": 4, "last": 100}}
         ppi.root, pcx.root, pgm.root = (lambda: self.pi), (lambda: self.cx), (lambda: self.gm)
 

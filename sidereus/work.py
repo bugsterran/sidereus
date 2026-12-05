@@ -19,19 +19,20 @@ from sidereus.redact import redact_work
 _ALLOW = [0.0, {}]
 
 
-def _allowed_cwds(ttl=5):
+def _allowed_cwds(ttl=5, wait=0.5):
     """**Allowed repo list** used by the work log and diff. Cached briefly.
 
     ★Why (2026-09-02; the work log sometimes failed to load): these endpoints reran all of `sessions()` per request —
       it contains `ps` (with timeout), git and transcript parsing, so it is heavy, and the moment process lookup slowed
       (the `⚠ process lookup is slow` warning really appears) the list wobbled and **open tabs died with
       "Only sessions shown on screen can be opened.".**
-      The 2.5 s poll already does the same computation, so holding it 5 s removes the wobble."""
+      The 2.5 s poll already does the same computation, so holding it 5 s removes the wobble.
+    `wait` = seconds to wait for an in-flight sessions refresh; allow-list callers keep 0.5, bonus-only callers pass 0."""
     if _ALLOW[1] and time.time() - _ALLOW[0] < ttl:
         return _ALLOW[1]
     got, reps = {}, {}
     try:
-        for r in sessions_rows():   # ⚠request path: poll snapshot, never a cold sessions()
+        for r in sessions_rows(wait=wait):   # ⚠request path: poll snapshot, never a cold sessions()
             c = r.get("cwd")
             if not c:
                 continue

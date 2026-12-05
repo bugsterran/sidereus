@@ -149,7 +149,9 @@ def known_projects():
     pr = _read_json(ctxsrc.CLAUDE_JSON).get("projects")
     out = set(k for k in (pr if isinstance(pr, dict) else {}) if isinstance(k, str) and os.path.isabs(k) and os.path.isdir(k))
     try:
-        out |= set(k for k in _allowed_cwds() if isinstance(k, str) and os.path.isabs(k) and os.path.isdir(k))
+        # ⚠wait=0: sessions are only a bonus here; with no snapshot each call blocked 0.5 s (empty result is not cached),
+        #   ★1.0 s of the first /api/tools after a restart (two calls). A late snapshot fills in on the next call.
+        out |= set(k for k in _allowed_cwds(wait=0) if isinstance(k, str) and os.path.isabs(k) and os.path.isdir(k))
     except Exception:   # the session list is a bonus; the config keys alone still work
         return sorted(out)
     return sorted(out)

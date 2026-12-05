@@ -33,7 +33,7 @@ class _Base(unittest.TestCase):
         os.makedirs(os.path.join(self.proj, ".claude"))
         self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds)
         cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, os.path.join(t, "home", ".claude.json")
-        tv._allowed_cwds = lambda: {}
+        tv._allowed_cwds = lambda **k: {}
 
     def tearDown(self):
         cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds = self.saved

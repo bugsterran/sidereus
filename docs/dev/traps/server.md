@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
+- ★**First /api/tools after a restart waited 1.0 s on sessions it only uses as a bonus** (`sidereus/toolinv.py` `known_projects` → `work._allowed_cwds` → `sessions_rows`): ★2 waits of 0.50/0.51 s in a 4.4-5.5 s request; 0 s once a snapshot exists.
+  - Cause: with no snapshot `sessions_cached(wait=0.5)` blocks, and an empty result is not cached, so each call (`_raw_items`, `toolinv_ext._raw_ext`, up to 3 in Harness) waits again.
+  - ⇒ `_allowed_cwds(wait=)`; `known_projects` passes `wait=0` (last rows or [], one background refresh still kicked).
+  - ⚠A caller that uses the session list only as a bonus passes `wait=0`; allow-list callers (work log, diff, todo) keep the default.
+  - Test `tests/test_toolinv.py` `test_known_projects_never_waits_for_sessions`.
+
 - **`perf_budget --live` write block let a sibling folder through** (`scripts/perf_budget.py` `_block_writes`).
   - Cause: `startswith(allow)` with no separator accepted `<temp dir>2/...` as inside the temp dir.
   - ⇒ `_under` checks the dir itself or dir + separator. The audit hook covers the child's own Python only; `claude agents` and git it spawns are not audited.

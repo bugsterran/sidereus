@@ -48,7 +48,7 @@ class ToolInvTest(unittest.TestCase):
           json.dumps({"plugins": {"pl@mk": [{"installPath": plug}]}}))
         self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses)
         cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, self.cj
-        tv._allowed_cwds = lambda: {}
+        tv._allowed_cwds = lambda **k: {}
         tv.tool_uses = lambda days: {"skill:ship": {"n": 4, "last": 100}, "mcp:docs": {"n": 2, "last": 50}}
 
     def tearDown(self):
@@ -67,8 +67,29 @@ class ToolInvTest(unittest.TestCase):
     def test_known_projects(self):
         self.assertEqual(tv.known_projects(), [self.proj])          # missing dir dropped
         extra = os.path.join(self.tmp, "work")
-        tv._allowed_cwds = lambda: {extra: {}, "relative": {}}
+        tv._allowed_cwds = lambda **k: {extra: {}, "relative": {}}
         self.assertEqual(tv.known_projects(), sorted([self.proj, extra]))
+
+    def test_known_projects_never_waits_for_sessions(self):
+        # with no snapshot yet each wait>0 call blocked 0.5 s and the empty result was not cached (1.0 s per /api/tools)
+        S, wk = sidereus("sessions"), sidereus("work")
+        waits = []
+        saved = (dict(S._SNAP), S._REFRESH["on"], S.sessions_snapshot_wait, list(wk._ALLOW))
+
+        def restore():
+            S._SNAP.update(saved[0])
+            S._REFRESH["on"], S.sessions_snapshot_wait = saved[1], saved[2]
+            wk._ALLOW[:] = saved[3]
+        self.addCleanup(restore)
+        S._SNAP.update({"at": 0, "rows": []})
+        S._REFRESH["on"] = True                      # refresh "in flight": no background sessions() is started
+        S.sessions_snapshot_wait = lambda timeout=8.0, max_age=60: waits.append(timeout)
+        wk._ALLOW[:] = [0, {}]
+        tv._allowed_cwds = wk._allowed_cwds
+        self.assertEqual(tv.known_projects(), [self.proj])
+        self.assertEqual(tv.known_projects(), [self.proj])
+        self.assertTrue(waits)
+        self.assertEqual([w for w in waits if w > 0], [])
 
     def test_kinds_scopes(self):
         by = self._by()
