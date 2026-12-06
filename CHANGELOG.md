@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Session tools: an agent resumed with SendMessage keeps the «Live» mark while it runs; the mark used to drop 15 minutes after the agent's first dispatch.
 - Attention: a rail or activity-strip dot is red only when that session is in the red «Needs your response» count; a high-scoring FYI row (for example a conflict) shows amber instead of a second red dot.
 - Session tools: hooks, skills and agents this session does not use are greyed by text colour instead of faded, so they stay readable (about 2:1 contrast before, now at least 4.5:1 in every theme).
 - Session tools: MCP state labels such as «Login needed» wrap in the narrower side card instead of being cut off; a pi session's Hooks legend no longer lists «Live» and «No hook on this event», which that layout never draws.

@@ -160,6 +160,12 @@ class McpConnAgentsJs(unittest.TestCase):
         self.assertRegex(h, r'data-mcpcn="fresh"[^>]*>.*?</span><span class="mcpchst live" title="Live — ran in the last 15 min">Live</span>'
                             r'<span class=mcpcagc>2 · [^<]*</span></button>')
 
+    def test_resumed_agent_live_from_act(self):
+        # Dispatched long ago (last stale) but its log was written 60 s ago (resumed by SendMessage): Live; old act: not.
+        items = [_ag("resumed", "user", 1, 5000, act=9940), _ag("done", "user", 1, 5000, act=9000)]
+        h = _roster(items, lang="en")["h"]
+        self.assertEqual({n: "live" in c.split() for c, n, _ in _rows(h)}, {"resumed": True, "done": False})
+
     def test_R3_counts_off_has_no_live_mark(self):
         h = _roster([_ag("fresh", "user", 2, 9990)], nc=True)["h"]
         self.assertNotIn("mcpchst", h)

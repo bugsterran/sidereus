@@ -137,6 +137,19 @@ class McpConnKindsTest(unittest.TestCase):
         self.assertEqual((ag["Explore"]["scope"], ag["Explore"]["path"], ag["Explore"]["n"]), ("seen", "", 1))
         self.assertEqual(set(ag["reviewer"]), {"name", "scope", "plug", "path", "n", "last"})
 
+    def test_resumed_agent_act_is_newest_log_write(self):
+        # A SendMessage-resumed agent appends to its old log and logs no new Agent dispatch: `act` carries the log mtime.
+        self._s1()
+        sd = os.path.join(TI.CLAUDE_PROJECTS, "-repo", S1, "subagents")
+        _w(os.path.join(sd, "agent-a.meta.json"), {"agentType": "reviewer", "toolUseId": "a2", "description": SECRET})
+        os.utime(os.path.join(sd, "agent-a.jsonl"), (NOW - 30, NOW - 30))
+        b = MC.conn(S1)
+        ag = self._by(b, "agent")
+        self.assertEqual((ag["reviewer"]["act"], ag["reviewer"]["last"]), (int(NOW - 30), int(NOW - 3600 + 20)))
+        self.assertNotIn("act", ag["builder"])       # never dispatched: no count, no act
+        self.assertNotIn("act", ag["Explore"])       # no log of its own
+        self.assertNotIn(SECRET, json.dumps(b))
+
     def test_R3_hooks_per_event_no_command_text(self):
         d = self._s1()
         b = MC.conn(S1)

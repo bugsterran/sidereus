@@ -442,3 +442,8 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - Cause: `scan_items` and `toolinv_ext.scan_ext` called `_sha` (read + sha256) for every file (★12-05: 339 files, 1.6 MB) on each GET /api/tools — 0.011 s idle, 1.3-2.1 s while the tool-use scan competed for I/O.
 - ⇒ List rows take `_list_sha`: the hash is memoised per path on `(st_mtime_ns, st_size)` and redone only when the stat changes (0.0005 s for the stat pass). `tests/test_toolinv.py` `test_list_sha_reuses_hash_until_stat_changes`.
 - ⚠`tool_file` keeps the exact `_sha`: one file it reads anyway, and the only sha a write could ever compare against.
+
+## A resumed agent lost its «Live» mark while still running (`sidereus/agents.py` `agent_act` · `mcp_conn._with_agent_act` · `_with_act` · `web/js/47m` `mcpcKindLive`)
+- Cause: Live read only `last`, the newest Agent tool_use. SendMessage resumes an agent in its old log and writes no new dispatch, so a running agent went unmarked 15 min after its first dispatch (★12-06: `qa` resumed at 02:31Z, last dispatch the day before).
+- ⇒ `mcp_conn.conn` adds `act` = newest mtime of that agentType's subagent log (meta sidecar + stat); agent rows carry it when > 0 and Live uses `max(last, act)`. `tests/test_mcp_conn_kinds.py` `test_resumed_agent_act_is_newest_log_write` · `tests/test_mcpconn_agents_js.py` `test_resumed_agent_live_from_act`.
+- ⚠`last` stays the dispatch time: the count text «N · ago» and the Tools totals read it. Never read the log body for this — mtime and agentType only (rule 1).

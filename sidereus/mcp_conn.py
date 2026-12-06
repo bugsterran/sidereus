@@ -22,6 +22,8 @@ import threading
 import time
 
 from sidereus import ctxsrc, ext_store, plat_codex, plat_gemini, plat_pi, toolidx, toolinv, toolinv_ext
+from sidereus.agents import agent_act
+from sidereus.claude_roots import projects_dirs
 from sidereus.gitinfo import _git_root
 from sidereus.sessions import sessions_rows
 from sidereus.transcript import iso_epoch
@@ -155,7 +157,7 @@ def _md_rows(items, use, pre):
         n, last = _sum(use, ks)
         r = {"name": nm, "scope": it["scope"], "plug": _plug_name(it["base"]) if it["scope"] == "plugin" else "",
              "path": toolinv._abbrev(it["path"]), "n": n, "last": last}
-        rows.append(dict(r, kind=it["kind"]) if sk else r)
+        rows.append(dict(r, kind=it["kind"]) if sk else _with_act(r, use, ks))
     for k in sorted(k for k in use if k.startswith(pre) and k not in used):
         nm = k[len(pre):][:MC_NAME_MAX]
         if nm in names or not _NAME_OK.fullmatch(nm or "\0"):
@@ -163,8 +165,24 @@ def _md_rows(items, use, pre):
         names.add(nm)
         n, last = _sum(use, _mirror([k]) if sk else [k])
         r = {"name": nm, "scope": "seen", "plug": "", "path": "", "n": n, "last": last}
-        rows.append(dict(r, kind="skill") if sk else r)
+        rows.append(dict(r, kind="skill") if sk else _with_act(r, use, [k]))
     return rows
+
+
+def _with_agent_act(ev, sid):
+    """`ev` with `act` (agents.agent_act: newest subagent-log write per agentType) on this session's dispatched agent keys.
+    ⚠New `kinds` dict: `ev["kinds"]` is shared with toolidx's per-session fallback cache."""
+    dirs = [d for root in projects_dirs(toolidx.CLAUDE_PROJECTS)
+            for d in glob.glob(os.path.join(glob.escape(root), "*", glob.escape(sid))) if os.path.isdir(d)]
+    act, kinds = agent_act(dirs), ev.get("kinds") or {}
+    return dict(ev, kinds=dict((k, dict(v, act=act[k]) if k in act else v) for k, v in kinds.items())) if act else ev
+
+
+def _with_act(r, use, keys):
+    """Agent row + `act` (newest subagent-log write, toolidx `_agent_act`) when known: «Live» for an agent resumed
+    by SendMessage, which logs no new dispatch. ⚠`last` stays the dispatch time — the count text reads «N · ago» of it."""
+    a = max([int((use.get(k) or {}).get("act") or 0) for k in keys] or [0])
+    return dict(r, act=a) if a > 0 else r
 
 
 def _hook_rows(items, use):
@@ -467,6 +485,7 @@ def conn(sid):
     servers, scanning, counts, since, kinds, ok = [], False, False, 0, _kinds_none(), True
     if plat == "cc":
         ev, raw = toolidx.session_mcp(sid, now - MC_DAYS * 86400, now), toolinv._raw_items()   # one read each for every kind
+        ev = _with_agent_act(ev, sid)
         servers, scanning, counts = _cc(ev, raw, cwd)
         kinds = _cc_kinds(ev, raw, cwd)
     elif plat == "cx":
