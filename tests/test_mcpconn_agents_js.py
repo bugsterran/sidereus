@@ -111,7 +111,7 @@ class McpConnAgentsJs(unittest.TestCase):
         self.assertIn("dim", rows["zeta"][0])
         self.assertIn("st-unused", rows["zeta"][0])
         self.assertNotIn("dim", rows["gamma"][0])
-        self.assertEqual(rows["alpha"], (["st-used", "live", "sel"], "true"))   # last 100 s ago = Live (R2)
+        self.assertEqual(rows["alpha"], (["st-used", "sel"], "true"))   # last 100 s ago, no run: not Live (R1)
         self.assertEqual(rows["beta"][1], "false")
 
     def test_R5_button_contract_no_drag_no_positions(self):
@@ -149,31 +149,34 @@ class McpConnAgentsJs(unittest.TestCase):
         self.assertNotIn("flex-direction:column", re.search(r"\.mcpcagc\{([^}]*)\}", css).group(1))
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,8}\b")                            # colours come from --nx-* roles
 
-    def test_R2_live_mark_within_900s_only(self):
-        # now = 10000 (server clock): 900 s ago is Live, 901 s is not; unused or n missing never is.
-        items = [_ag("fresh", "user", 2, 9100), _ag("stale", "user", 5, 9099), _ag("idle", "user", 0, 9990),
-                 _ag("odd", "user", None, 9990)]
+    def test_R1_live_mark_only_while_running(self):
+        # run >= 1 (server: an agent of this type is running now) is Live; a fresh `last` alone is not.
+        items = [_ag("running", "user", 2, 5000, run=1), _ag("fresh", "user", 5, 9990), _ag("idle", "user", 0, 9990)]
         h = _roster(items, lang="en")["h"]
-        self.assertEqual({n: "live" in c.split() for c, n, _ in _rows(h)}, {"fresh": True, "stale": False, "idle": False, "odd": False})
+        self.assertEqual({n: "live" in c.split() for c, n, _ in _rows(h)}, {"running": True, "fresh": False, "idle": False})
         self.assertEqual(h.count('class="mcpchst live"'), 1)
         # mark sits before the count cell, title says what Live means; the count cell itself is unchanged
-        self.assertRegex(h, r'data-mcpcn="fresh"[^>]*>.*?</span><span class="mcpchst live" title="Live — ran in the last 15 min">Live</span>'
+        self.assertRegex(h, r'data-mcpcn="running"[^>]*>.*?</span><span class="mcpchst live" title="Live — running now">Live</span>'
                             r'<span class=mcpcagc>2 · [^<]*</span></button>')
 
-    def test_resumed_agent_live_from_act(self):
-        # Dispatched long ago (last stale) but its log was written 60 s ago (resumed by SendMessage): Live; old act: not.
-        items = [_ag("resumed", "user", 1, 5000, act=9940), _ag("done", "user", 1, 5000, act=9000)]
-        h = _roster(items, lang="en")["h"]
-        self.assertEqual({n: "live" in c.split() for c, n, _ in _rows(h)}, {"resumed": True, "done": False})
+    def test_R1_act_alone_is_not_live(self):
+        # A recent subagent-log write (act) without run is a finished agent, not a running one.
+        h = _roster([_ag("resumed", "user", 1, 5000, act=9990)], lang="en")["h"]
+        self.assertNotIn("mcpchst", h)
+        self.assertEqual([c.split() for c, _, _ in _rows(h)][0].count("live"), 0)
 
-    def test_R3_counts_off_has_no_live_mark(self):
-        h = _roster([_ag("fresh", "user", 2, 9990)], nc=True)["h"]
+    def test_R4_no_live_mark_when_counts_off_or_n_unknown(self):
+        h = _roster([_ag("fresh", "user", 2, 9990, run=1)], nc=True)["h"]
+        self.assertNotIn("mcpchst", h)
+        self.assertNotIn(" live", h)
+        h = _roster([_ag("odd", "user", None, 9990, run=1)], lang="en")["h"]
         self.assertNotIn("mcpchst", h)
         self.assertNotIn(" live", h)
 
-    def test_R4_live_title_ko_and_one_line_row(self):
-        h = _roster([_ag("fresh", "user", 2, 9990)], lang="ko")["h"]
-        self.assertIn('<span class="mcpchst live" title="실시간 — 15분 안에 실행됨">실시간</span>', h)
+    def test_R1_live_title_ko_and_one_line_row(self):
+        h = _roster([_ag("running", "user", 2, 9990, run=2)], lang="ko")["h"]
+        self.assertIn('<span class="mcpchst live" title="실시간 — 실행 중">실시간</span>', h)
+        self.assertNotIn("15", _read(_I18N))                                       # the old 15-min key is gone
         css = re.sub(r"/\*.*?\*/", "", _read(_CSS), flags=re.S)
         self.assertIn(".mcpcagr.live{grid-template-columns:22px minmax(0,1fr) auto auto}", css)   # own column, still one line
 

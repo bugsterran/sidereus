@@ -26,32 +26,29 @@ function mcpcHookRank(list, name){ const s = String(name).toLowerCase(), i = lis
 // Escaped name with <wbr> at camelCase joins: a narrow station wraps «Permission|Request» instead of cutting it to «Permissio…».
 // ⚠Applied after esc(): entity names are lower-case, so no break lands inside one.
 function mcpcHookNm(s){ return esc(String(s)).replace(/([a-z])([A-Z])/g, '$1<wbr>$2'); }
-// Live = ran within MCPC_LIVE_S on the server clock (same rule as the MCP flowing dots). ⚠Both times are server seconds.
-function mcpcHookLive(it, ctx){ return mcpcKindLive(it, ctx); }   // one rule for every kind (47m)
-// Status mark: every listed hook is set up and loaded («Active»); one that just ran is «Live». A ghost station has neither.
+// Status mark: every listed hook is set up and loaded («Active»); a ghost station has none.
+// ⚠No «Live»: a hook run is instant, so a recency window only marked finished runs; «N runs · ago» carries recency.
 // br = dot only (branch chips are narrow); the title carries the word.
-function mcpcHookMark(live, br){
-  const t = live ? T('Live — ran in the last 15 min', 'hook') : T('Active — this hook is set up', 'hook');
-  return '<span class="mcpchst ' + (live ? 'live' : 'on') + '" title="' + esc(t) + '">' + (br ? '' : esc(live ? T('Live', 'hook') : T('Active', 'hook'))) + '</span>';
+function mcpcHookMark(br){
+  return '<span class="mcpchst on" title="' + esc(T('Active — this hook is set up', 'hook')) + '">' + (br ? '' : esc(T('Active', 'hook'))) + '</span>';
 }
 // Legend entries appended by 47m mcpcKindLegend for the Hooks chip; ctx = {plat, nc}.
-// ⚠Only marks the view can draw: counts off never yields st-used (no Live); pi's one-row layout has no ghost stations.
+// ⚠Only marks the view can draw: pi's one-row layout has no ghost stations.
 function mcpcHookLegend(ctx){
   ctx = ctx || {};
   return '<span><i class="mcpchst on"></i>' + esc(T('Active — this hook is set up', 'hook')) + '</span>'
-    + (ctx.nc ? '' : '<span><i class="mcpchst live"></i>' + esc(T('Live — ran in the last 15 min', 'hook')) + '</span>')
     + (ctx.plat === 'pi' ? '' : '<span><i class="mcpchst none"></i>' + esc(T('No hook on this event', 'hook')) + '</span>');
 }
 // One event. br = compact branch chip. ⚠Unknown (n missing / counts:false) shows no count and is never dimmed (mcpcKindDim).
 function mcpcHookEv(k, it, ctx, br){
-  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), use = mcpcKindUse(k, it, ctx.now), live = mcpcHookLive(it, ctx);
+  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), use = mcpcKindUse(k, it, ctx.now);
   const n = st === 'st-unknown' ? '' : String(+it.n > 0 ? +it.n : 0);
   const meta = !n ? '' : br ? '<span class=mcpchc>' + esc(n) + '</span>'
     : '<span class=mcpchmt><span class=mcpchc>' + esc(st === 'st-used' ? mcpcCount(+n, T('{n} runs'), 'run') : T('Not used')) + '</span>'
       + (st === 'st-used' ? '<span class=mcpcha>' + esc(mcpcAgo(it.last, ctx.now)) + '</span>' : '') + '</span>';
-  return '<button type=button class="mcpchev ' + (br ? 'br ' : '') + st + (live ? ' live' : '') + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
+  return '<button type=button class="mcpchev ' + (br ? 'br ' : '') + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
     + ' title="' + esc(it.name + ' — ' + mcpcScopeLbl(it.scope) + (it.plug ? ' · ' + String(it.plug) : '') + ' · ' + use) + '">'
-    + '<span class=mcpchl>' + mcpcHookIco('bolt', 'mcpchi') + '<span class=mcpchn>' + mcpcHookNm(it.name) + '</span>' + mcpcHookMark(live, br) + '</span>' + meta + '</button>';
+    + '<span class=mcpchl>' + mcpcHookIco('bolt', 'mcpchi') + '<span class=mcpchn>' + mcpcHookNm(it.name) + '</span>' + mcpcHookMark(br) + '</span>' + meta + '</button>';
 }
 // Station with no hook: a dashed ghost, not a button (nothing to open). Gemini shows its own event name.
 function mcpcHookGhost(names, plat){
@@ -75,8 +72,8 @@ function mcpcHookFlow(k, items, ctx){
     const names = MCPC_HOOK_MAIN[i], brs = MCPC_HOOK_BRANCH[names[0]] || [];
     s.main.sort((a, z) => mcpcHookRank(names, a.name) - mcpcHookRank(names, z.name));
     s.br.sort((a, z) => mcpcHookRank(brs, a.name) - mcpcHookRank(brs, z.name));
-    const used = s.main.some(x => +x.n > 0), ghost = !s.main.length, live = s.main.some(x => mcpcHookLive(x, ctx));
-    return '<li class="mcpchs' + (ghost ? ' ghost' : used ? ' used' : '') + (live ? ' live' : '') + '"><span class=mcpchk aria-hidden=true><span class=mcpchd>' + String(i + 1) + '</span></span>'
+    const used = s.main.some(x => +x.n > 0), ghost = !s.main.length;
+    return '<li class="mcpchs' + (ghost ? ' ghost' : used ? ' used' : '') + '"><span class=mcpchk aria-hidden=true><span class=mcpchd>' + String(i + 1) + '</span></span>'
       + '<div class=mcpchmn>' + (ghost ? mcpcHookGhost(names, ctx.plat) : s.main.map(it => mcpcHookEv(k, it, ctx, false)).join('')) + '</div>'
       + (s.br.length ? '<div class=mcpchb>' + s.br.map(it => mcpcHookEv(k, it, ctx, true)).join('') + '</div>' : '') + '</li>';
   }).join('');

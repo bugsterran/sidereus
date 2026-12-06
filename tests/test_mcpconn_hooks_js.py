@@ -123,7 +123,7 @@ class McpConnHooksJs(unittest.TestCase):
             self.assertIn('type=button', x)
             self.assertNotIn("draggable", x)
             self.assertNotIn("style=", x)
-        self.assertIn('class="mcpchev st-used', b["PreToolUse"])          # (+ live: it ran 50 s ago)
+        self.assertIn('class="mcpchev st-used', b["PreToolUse"])
         self.assertIn("<span class=mcpchc>실행 7회</span>", b["PreToolUse"])
         self.assertIn("<span class=mcpcha>", b["PreToolUse"])
         self.assertIn("<span class=mcpchn>Pre<wbr>Tool<wbr>Use</span>", b["PreToolUse"])  # narrow stations wrap at camelCase joins
@@ -200,47 +200,46 @@ if __name__ == "__main__":
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
-class HookActiveLive(unittest.TestCase):
-    """Every listed hook is marked Active; one that ran within MCPC_LIVE_S (server clock) is marked Live instead."""
+class HookActiveMark(unittest.TestCase):
+    """R3: every listed hook is marked Active, even one that just ran; the Hooks view draws no Live state."""
 
     def setUp(self):
         self.h = _flow(_HK)
         self.b = {re.search(r'data-mcpcn="([^"]*)"', x).group(1): x for x in _buttons(self.h)}
 
-    def test_live_vs_active_marks(self):
-        self.assertIn('class="mcpchst live"', self.b["PreToolUse"])       # 50 s ago
-        self.assertIn('class="mcpchst live"', self.b["SessionStart"])     # 10 s ago
-        self.assertIn('class="mcpchst on"', self.b["PreCompact"])         # 1000 s ago: set up, not live
+    def test_R3_just_ran_hook_shows_active(self):
+        self.assertIn('class="mcpchst on"', self.b["PreToolUse"])         # ran 50 s ago
+        self.assertIn('class="mcpchst on"', self.b["SessionStart"])       # ran 10 s ago
+        self.assertIn('class="mcpchst on"', self.b["PreCompact"])
         self.assertIn('class="mcpchst on"', self.b["Stop"])               # never ran: still active
-        self.assertIn(" live", re.search(r'class="([^"]*)"', self.b["PreToolUse"]).group(1))
-        self.assertNotIn(" live", re.search(r'class="([^"]*)"', self.b["Stop"]).group(1))
+        self.assertNotIn("live", self.h)
+        for x in self.b.values():
+            self.assertNotIn("live", re.search(r'class="([^"]*)"', x).group(1).split())
+        self.assertIn("<span class=mcpchc>실행 7회</span><span class=mcpcha>", self.b["PreToolUse"])   # runs text unchanged
 
-    def test_ghost_has_no_mark_and_live_station_ring(self):
+    def test_R3_station_has_no_live_ring(self):
         st = _stations(self.h)
         self.assertNotIn("mcpchst", st[5])                                # SessionEnd: no hook, no mark
-        self.assertIn('class="mcpchs used live"', st[2])                  # PreToolUse station
-        self.assertNotIn(" live", st[4][:40])                             # Stop station never ran
+        self.assertIn('<li class="mcpchs used">', st[2])                  # PreToolUse station: used, no live
+        css = re.sub(r"/\*.*?\*/", "", _read(os.path.join(ROOT, "web", "css", "41d-mcpconn-hooks.css")), flags=re.S)
+        self.assertNotIn(".mcpchs.live", css)
 
     def test_branch_chip_is_dot_only_with_title(self):
         m = re.search(r'<span class="mcpchst on" title="([^"]*)"></span>', self.b["PreCompact"])
         self.assertIsNotNone(m)
         self.assertTrue("Active" in m.group(1) or "\ud65c\uc131" in m.group(1), m.group(1))   # English source or its ko entry
 
-    def test_legend_lists_active_live_none(self):
-        leg = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', kinds: {hook: {items: []}}})))")
-        for s in ('mcpchst on', 'mcpchst live', 'mcpchst none'):
-            self.assertIn(s, leg)
-
-    def test_legend_lists_only_drawable_marks(self):
-        # cc with counts: all three; pi with counts:false: no Live (never st-used) and no ghost entry (no stations).
+    def test_R3_legend_active_and_no_hook_only(self):
+        # cc: Active + No hook; pi: Active only (one-row layout, no ghost stations). Never a Live entry.
         cc = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', plat: 'cc', "
-                 "kinds: {hook: {items: [{name: 'Stop', n: 1}]}}})))")
-        for s in ('mcpchst on', 'mcpchst live', 'mcpchst none'):
-            self.assertIn(s, cc)
+                 "kinds: {hook: {items: [{name: 'Stop', n: 1, last: 9990}]}}})))")
+        self.assertIn('mcpchst on', cc)
+        self.assertIn('mcpchst none', cc)
+        self.assertNotIn('mcpchst live', cc)
         pi = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', plat: 'pi', "
-                 "kinds: {hook: {counts: false, items: [{name: 'sidereus'}]}}})))")
+                 "kinds: {hook: {items: [{name: 'sidereus', n: 1}]}}})))")
         self.assertIn('mcpchst on', pi)
         self.assertNotIn('mcpchst live', pi)
         self.assertNotIn('mcpchst none', pi)
-        self.assertNotIn('Live', pi)
         self.assertNotIn('No hook', pi)
+        self.assertNotIn("Live", _read(os.path.join(ROOT, "web", "js", "06-i18n-zzxa-mcpc-hooks.js")))

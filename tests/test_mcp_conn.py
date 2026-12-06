@@ -297,7 +297,8 @@ class McpConnTest(unittest.TestCase):
         kd = b["kinds"]
         self.assertEqual((set(kd), set(kd["skill"])), (set(MC.MC_KINDS), {"supported", "items", "more"}))
         self.assertEqual(set(kd["skill"]["items"][0]), {"name", "kind", "scope", "plug", "path", "n", "last"})   # = test_mcp_conn_kinds live shape
-        self.assertEqual(set(kd["agent"]["items"][0]), {"name", "scope", "plug", "path", "n", "last"})
+        self.assertEqual(set(kd["agent"]["items"][0]), {"name", "scope", "plug", "path", "n", "last", "run"})   # demo code-reviewer is running
+        self.assertTrue(all(r.get("run", 1) >= 1 and type(r.get("run", 1)) is int for r in kd["agent"]["items"]))   # run: only when > 0
         self.assertEqual(set(kd["hook"]["items"][0]), {"name", "scope", "plug", "path", "files", "subs", "n", "last"})
         self.assertEqual((set(kd["hook"]["items"][0]["files"][0]), set(kd["hook"]["items"][0]["subs"][0])),
                          ({"scope", "path", "matcher"}, {"name", "n", "last"}))

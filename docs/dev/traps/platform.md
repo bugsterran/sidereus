@@ -443,7 +443,7 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⇒ List rows take `_list_sha`: the hash is memoised per path on `(st_mtime_ns, st_size)` and redone only when the stat changes (0.0005 s for the stat pass). `tests/test_toolinv.py` `test_list_sha_reuses_hash_until_stat_changes`.
 - ⚠`tool_file` keeps the exact `_sha`: one file it reads anyway, and the only sha a write could ever compare against.
 
-## A resumed agent lost its «Live» mark while still running (`sidereus/agents.py` `agent_act` · `mcp_conn._with_agent_act` · `_with_act` · `web/js/47m` `mcpcKindLive`)
-- Cause: Live read only `last`, the newest Agent tool_use. SendMessage resumes an agent in its old log and writes no new dispatch, so a running agent went unmarked 15 min after its first dispatch (★12-06: `qa` resumed at 02:31Z, last dispatch the day before).
-- ⇒ `mcp_conn.conn` adds `act` = newest mtime of that agentType's subagent log (meta sidecar + stat); agent rows carry it when > 0 and Live uses `max(last, act)`. `tests/test_mcp_conn_kinds.py` `test_resumed_agent_act_is_newest_log_write` · `tests/test_mcpconn_agents_js.py` `test_resumed_agent_live_from_act`.
-- ⚠`last` stays the dispatch time: the count text «N · ago» and the Tools totals read it. Never read the log body for this — mtime and agentType only (rule 1).
+## «Session tools» agent «Live» mark came from a time window (`sidereus/mcp_conn.py` `_agent_run` · `_with_run` · `web/js/47m` `mcpcKindLive`)
+- Cause: Live read a time window over the dispatch time (and then the log mtime). SendMessage resumes an agent in its old log with no new dispatch, so a running agent lost the mark (★12-06: `qa` resumed at 02:31Z, last dispatch the day before), while an agent that ended a minute ago kept it for the whole window.
+- ⇒ Running = the aid is in the session row's own `sub` list (retired · `RUN_STALE_S` · revive · dead = []) and `bgtasks._ended_turn` is false and the log postdates `agents.boot_time()`; agent rows carry `run` (distinct aids per agentType) only when > 0. `tests/test_mcp_conn_kinds.py` `test_R1_*` · `tests/test_mcpconn_agents_js.py`.
+- ⚠Never a log-mtime window. Never read log bodies (rule 1): meta sidecar agentType + stat + `_ended_turn`, the existing cached tail-shape check. `last` stays the dispatch time for «N · ago».

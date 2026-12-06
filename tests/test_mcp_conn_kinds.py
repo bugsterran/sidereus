@@ -137,18 +137,63 @@ class McpConnKindsTest(unittest.TestCase):
         self.assertEqual((ag["Explore"]["scope"], ag["Explore"]["path"], ag["Explore"]["n"]), ("seen", "", 1))
         self.assertEqual(set(ag["reviewer"]), {"name", "scope", "plug", "path", "n", "last"})
 
-    def test_resumed_agent_act_is_newest_log_write(self):
-        # A SendMessage-resumed agent appends to its old log and logs no new Agent dispatch: `act` carries the log mtime.
-        self._s1()
+    def _agent(self, aid, ty, ended=False, mt=NOW - 30):
+        """Subagent log `agent-<aid>` + meta sidecar; the last record is an open (no stop_reason) or end_turn assistant turn."""
         sd = os.path.join(TI.CLAUDE_PROJECTS, "-repo", S1, "subagents")
-        _w(os.path.join(sd, "agent-a.meta.json"), {"agentType": "reviewer", "toolUseId": "a2", "description": SECRET})
-        os.utime(os.path.join(sd, "agent-a.jsonl"), (NOW - 30, NOW - 30))
-        b = MC.conn(S1)
+        msg = {"stop_reason": "end_turn" if ended else None, "content": [{"type": "text", "text": SECRET}]}
+        _w(os.path.join(sd, "agent-%s.jsonl" % aid), [{"type": "assistant", "timestamp": _iso(mt), "message": msg}])
+        _w(os.path.join(sd, "agent-%s.meta.json" % aid), {"agentType": ty, "toolUseId": "tu-" + aid, "description": SECRET})
+        os.utime(os.path.join(sd, "agent-%s.jsonl" % aid), (mt, mt))
+
+    def _run_body(self, sub, boot=0.0):
+        """conn(S1) with the session row's `sub` aids (the session list's running judgment) and a stubbed boot time."""
+        self.rows[0]["sub"] = [{"lab": "x", "min": 1, "aid": a} for a in sub]
+        with mock.patch.object(MC.agents, "boot_time", lambda: boot):
+            MC._MC_CACHE["body"].clear()
+            return MC.conn(S1)
+
+    def test_R1_running_sub_aid_with_open_turn_is_run_1(self):
+        self._s1()
+        self._agent("r1", "reviewer")
+        b = self._run_body(["r1"])
         ag = self._by(b, "agent")
-        self.assertEqual((ag["reviewer"]["act"], ag["reviewer"]["last"]), (int(NOW - 30), int(NOW - 3600 + 20)))
-        self.assertNotIn("act", ag["builder"])       # never dispatched: no count, no act
-        self.assertNotIn("act", ag["Explore"])       # no log of its own
+        self.assertEqual((ag["reviewer"]["run"], ag["reviewer"]["last"]), (1, int(NOW - 3600 + 20)))   # last stays the dispatch
+        self.assertFalse(any("act" in r for r in ag.values()))          # the old time-window field is gone
+        self.assertNotIn("run", ag["builder"])
+        self.assertNotIn("run", ag["Explore"])
         self.assertNotIn(SECRET, json.dumps(b))
+
+    def test_R1_two_running_aids_of_one_type_count_2(self):
+        self._s1()
+        self._agent("r1", "reviewer")
+        self._agent("r2", "reviewer", mt=NOW - 3000)    # old log write, still running: no time window
+        self.assertEqual(self._by(self._run_body(["r1", "r2", "r2"]), "agent")["reviewer"]["run"], 2)
+
+    def test_R1_ended_turn_log_has_no_run(self):
+        self._s1()
+        self._agent("r1", "reviewer", ended=True, mt=NOW - 60)   # still in `sub` (retire waits SUB_DONE_QUIET_S)
+        self.assertNotIn("run", self._by(self._run_body(["r1"]), "agent")["reviewer"])
+
+    def test_R1_fresh_log_not_in_sub_has_no_run(self):
+        self._s1()
+        self._agent("r1", "reviewer", mt=NOW - 1)
+        self.assertNotIn("run", self._by(self._run_body([]), "agent")["reviewer"])
+        self.assertNotIn("run", self._by(self._run_body(["other"]), "agent")["reviewer"])
+
+    def test_R1_log_before_boot_has_no_run(self):
+        self._s1()
+        self._agent("r1", "reviewer", mt=NOW - 60)
+        self.assertNotIn("run", self._by(self._run_body(["r1"], boot=NOW - 10), "agent")["reviewer"])
+        self.assertEqual(self._by(self._run_body(["r1"], boot=NOW - 600), "agent")["reviewer"]["run"], 1)
+
+    def test_R4_no_run_without_counts(self):
+        # cx/pi/gm kinds have n unknown (counts false): never a running count, whatever the row's `sub` holds.
+        self._s1()
+        self._agent("r1", "reviewer")
+        for r in self.rows[2:5]:
+            r["sub"] = [{"lab": "x", "min": 1, "aid": "r1"}]
+            b = MC.conn(r["sid"])
+            self.assertFalse(any("run" in it for k in MC.MC_KINDS for it in b["kinds"][k].get("items") or []), r["plat"])
 
     def test_R3_hooks_per_event_no_command_text(self):
         d = self._s1()

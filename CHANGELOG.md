@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The search palette (⌘K or «/») finds pipelines, tools and projects as well as sessions; «/» now opens it instead of focusing the current tab's search box (those boxes stay reachable by click or Tab), and does nothing while you type in a field or compose with an IME.
-- Session tools: Skills cards and Agents rows show the green «Live» mark when the session used them in the last 15 minutes, like the Hooks view.
+- Session tools: Agents rows show the green «Live» mark while an agent of that type is running, including one resumed with SendMessage.
 
 ### Changed
 
@@ -17,13 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: the gate chip reads «Red-checked n/m» once the evaluation has graded the gates (it used to read «Gates 0/4» next to stages showing «gate PASS»), and the «gate red unchecked» warning opens the Evaluation panel.
 - Structure: the «Security issues N» pill looks like a button (border and ↗), and the tour's Structure step says how to reach the security checks.
 - Session tools: the session strip stays on one line and scrolls sideways, with the picked session and Attention sessions first.
+- Session tools: the Hooks view no longer shows «Live»; every configured hook shows «Active», and «N runs · ago» still says when it last ran.
 
 ### Fixed
 
-- Session tools: an agent resumed with SendMessage keeps the «Live» mark while it runs; the mark used to drop 15 minutes after the agent's first dispatch.
 - Attention: a rail or activity-strip dot is red only when that session is in the red «Needs your response» count; a high-scoring FYI row (for example a conflict) shows amber instead of a second red dot.
 - Session tools: hooks, skills and agents this session does not use are greyed by text colour instead of faded, so they stay readable (about 2:1 contrast before, now at least 4.5:1 in every theme).
-- Session tools: MCP state labels such as «Login needed» wrap in the narrower side card instead of being cut off; a pi session's Hooks legend no longer lists «Live» and «No hook on this event», which that layout never draws.
+- Session tools: MCP state labels such as «Login needed» wrap in the narrower side card instead of being cut off; a pi session's Hooks legend no longer lists «No hook on this event», which that layout never draws.
 - Harness: the first report after a restart no longer waits twice on the session list for the project check.
 - Structure: the architecture overview's stack chips no longer cut the last item («J…») or split inside parentheses («RestTemplate)»); each item in «Head (a, b)» gets its own chip, and maps saved with the old 80-character limit show the full list.
 - Pipelines: only one panel opens at a time. «Ask AI for a draft», «Start from a template», «+ New pipeline», import, a Workflow pick, the arch-map chip and «Start with recommended setup» close each other; Save, Delete and Run previews no longer show two «Confirm» buttons at once; menus opened from the keyboard close like mouse-opened ones.

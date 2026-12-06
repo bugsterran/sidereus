@@ -34,10 +34,9 @@ function mcpcKindText(k, it){
 }
 // ⚠nc: a used/unused filter left over from a counted session would dim every unknown item, so it is ignored.
 function mcpcKindDim(it, nc){ return !nc && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
-// Live (R1-R3, shared by 47o hooks, 47p skills, 47q agents) = used and last call within MCPC_LIVE_S on the server clock (47k mcpcLive).
-// ⚠counts:false or n missing is never Live: an unknown count has no trustworthy last time.
-// `act` (agents only) = newest subagent-log write: an agent resumed by SendMessage logs no new dispatch, so `last` alone went stale while it ran.
-function mcpcKindLive(it, ctx){ const c = ctx || {}; return !c.nc && !!it && mcpcKindSt(it) === 'st-used' && typeof mcpcLive === 'function' && mcpcLive(Math.max(+it.last || 0, +it.act || 0), c.now); }
+// Live (47q agents only) = the server says an agent of this type is running now (`run` >= 1, sent only when > 0).
+// ⚠Not a recency window: a «last call within N min» rule marked finished agents Live; counts:false or n missing is never Live.
+function mcpcKindLive(it, ctx){ const c = ctx || {}; return !c.nc && !!it && it.n != null && +it.run > 0; }
 // Green pulsing «Live» mark (41d .mcpchst.live; the pulse stops under prefers-reduced-motion in 41c); title says what Live means.
 function mcpcKindLiveMark(title, word){ return '<span class="mcpchst live" title="' + esc(title) + '">' + (word ? esc(word) : '') + '</span>'; }
 function mcpcKindEmpty(k){
@@ -87,7 +86,7 @@ function mcpcKindSum(d, k){
 function mcpcKindLegend(k, d){
   const c = (cls, t) => '<span><i class="mcpclk ' + cls + '">' + mcpcIcon(MCPC_KIND_ICON[k]) + '</i>' + esc(t) + '</span>', o = '<div class="mcpcleg k-' + k + '">';
   const nc = mcpcKindNoCount(mcpcKindBlock(d, k));
-  const x = k === 'hook' && typeof mcpcHookLegend === 'function' ? mcpcHookLegend({plat: d && d.plat, nc}) : '';   // 47o: Active / Live / no hook
+  const x = k === 'hook' && typeof mcpcHookLegend === 'function' ? mcpcHookLegend({plat: d && d.plat, nc}) : '';   // 47o: Active / no hook
   if(nc) return o + c('st-unknown', T('not recorded')) + x + '</div>';
   return o + c('st-used', T('Used by this session')) + c('st-unused', T('Not used by this session (dimmed)')) + x + '</div>';
 }

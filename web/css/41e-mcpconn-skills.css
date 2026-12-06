@@ -39,9 +39,6 @@ html[data-ui=next] .mcpcskc.st-unused .mcpcskn{color:var(--nx-t3)}
 html[data-ui=next] .mcpcskc.dim{opacity:.22}
 html[data-ui=next] .mcpcskc.dim:hover,html[data-ui=next] .mcpcskc.dim.sel{opacity:1}
 html[data-ui=next] .mcpcskc.sel,html[data-ui=next] .mcpcskc:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
-/* Live card (R1): a third column for the 41d .mcpchst mark, only on .live so other cards keep the full name width. */
-html[data-ui=next] .mcpcskc.live{grid-template-columns:28px minmax(0,1fr) auto}
-html[data-ui=next] .mcpcskc .mcpchst{align-self:start}
 html[data-ui=next] .mcpcski{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:var(--mcpc-skc);background:color-mix(in srgb,var(--mcpc-skc) 14%,var(--nx-panel))}
 html[data-ui=next] .mcpcski svg{width:16px;height:16px}
 html[data-ui=next] .mcpcskc.st-unused .mcpcski,html[data-ui=next] .mcpcskc.st-unknown .mcpcski{color:var(--nx-t2);background:var(--nx-hover)}

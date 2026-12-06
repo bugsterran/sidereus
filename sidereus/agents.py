@@ -94,26 +94,6 @@ def _agent_meta(sess_dir, ttl=20):
     return out
 
 
-def agent_act(sess_dirs):
-    """{agent:<type>: newest write of that type's subagent log} for the given session dirs.
-    ⚠A resumed agent (SendMessage) appends to its old log and writes no new Agent tool_use, so the dispatch time
-      alone dropped a still-running agent from «Live» 15 min after its first dispatch. Reads the meta sidecar's
-      agentType and the log mtime only — never log content."""
-    out = {}
-    for d in sess_dirs:
-        for m in _agent_meta(d).values():
-            ty = m.get("agentType")
-            if not (isinstance(ty, str) and ty.strip()):
-                continue
-            try:
-                mt = int(os.path.getmtime(m.get("_file") or ""))
-            except OSError:
-                continue
-            k = "agent:" + ty.strip()
-            out[k] = max(out.get(k, 0), mt)
-    return out
-
-
 _BOOT = [None]     # None = not computed yet; 0.0 = unavailable (cached so a failing sysctl runs once)
 
 

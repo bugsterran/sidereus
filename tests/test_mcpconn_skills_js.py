@@ -180,7 +180,7 @@ class McpConnSkillsJs(unittest.TestCase):
     def test_R5_filter_dim_and_selection(self):
         h = _shelf(pre="MCPC.filt = 'used'; MCPC.sel = 'zed';")
         st = {c[1]: (c[0].split(), c[2]) for c in _cards(h) + _chips(h)}
-        self.assertEqual(st["docs"], (["st-used", "live"], "false"))     # last 100 s ago = Live (R1)
+        self.assertEqual(st["docs"], (["st-used"], "false"))           # last 100 s ago: still no Live (R2)
         self.assertEqual(st["zed"], (["st-unused", "sel", "dim"], "true"))
         self.assertIn("dim", st["&lt;b&gt;x"][0])
 
@@ -207,39 +207,31 @@ class McpConnSkillsJs(unittest.TestCase):
             self.assertGreaterEqual(float(n), 12)
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,6}\b")                    # colours from --nx-* only
 
-    def _live(self, items, nc=False, lang="en"):
-        h = _shelf(items, nc=nc, lang=lang)
-        return {n: ("live" in c.split()) for c, n, _ in _cards(h)}, h
+    def test_R2_no_live_mark_on_skill_cards(self):
+        # A call 10 s ago (now = 10000) draws no Live mark and no .live class; the usage row stays «N calls · ago».
+        items = [{"name": "fresh", "kind": "skill", "scope": "user", "n": 3, "last": 9990},
+                 {"name": "cmd", "kind": "cmd", "scope": "user", "n": 1, "last": 9990, "run": 1}]
+        for lang in ("en", "ko"):
+            h = _shelf(items, lang=lang)
+            self.assertNotIn("mcpchst", h)
+            self.assertEqual([c for c, _, _ in _cards(h) if "live" in c.split()], [])
+        h = _shelf(items[:1], lang="en")
+        self.assertRegex(h, r'<span class=mcpcskv>3 calls · [^<]+</span></span></button>')
+        css = re.sub(r"/\*.*?\*/", "", _read(_CSS), flags=re.S)
+        self.assertNotIn(".mcpcskc.live", css)
+        self.assertNotIn("Live", _read(_I18N))
 
-    def test_R1_live_mark_within_900s_only(self):
-        # now = 10000 (server clock): 900 s ago is Live, 901 s is not; an unused item with a fresh time never is.
-        items = [{"name": "fresh", "kind": "skill", "scope": "user", "n": 3, "last": 9100},
-                 {"name": "stale", "kind": "skill", "scope": "user", "n": 7, "last": 9099},
-                 {"name": "idle", "kind": "skill", "scope": "user", "n": 0, "last": 9990}]
-        live, h = self._live(items)
-        self.assertEqual(live, {"fresh": True, "stale": False})          # unused sits folded, not a card
-        self.assertEqual(h.count('class="mcpchst live"'), 1)
-        self.assertRegex(h, r'data-mcpcn="fresh".*?<span class="mcpchst live" title="Live — used in the last 15 min">Live</span><span class=mcpcsku>')
-        self.assertNotIn("mcpchst", _shelf([items[2]], lang="en"))       # unfolded unused chip: no mark
+    def test_R4_shared_live_rule_needs_run_and_known_count(self):
+        out = _js("console.log(JSON.stringify([mcpcKindLive({n: 1, run: 1}, {now: 10000}), mcpcKindLive({n: 1, run: 1}, {now: 10000, nc: true}),"
+                  " mcpcKindLive({run: 1}, {now: 10000}), mcpcKindLive({n: 1, last: 9990, act: 9990}, {now: 10000}),"
+                  " mcpcKindLive(null, {now: 10000}), mcpcKindLive({n: 0, run: 0}, {now: 10000})]))")
+        self.assertEqual(out, [True, False, False, False, False, False])
 
-    def test_R3_no_live_when_counts_off_or_n_missing(self):
-        fresh = {"name": "a", "kind": "skill", "scope": "user", "n": 3, "last": 9990}
-        self.assertNotIn("mcpchst", self._live([fresh], nc=True)[1])
-        self.assertNotIn("mcpchst", self._live([{"name": "b", "kind": "skill", "scope": "user", "last": 9990}])[1])
-        out = _js("console.log(JSON.stringify([mcpcKindLive({n: 1, last: 9100}, {now: 10000}), mcpcKindLive({n: 1, last: 9100}, {now: 10000, nc: true}),"
-                  " mcpcKindLive({last: 9990}, {now: 10000}), mcpcKindLive({n: 1, last: 9990}, {now: 0}), mcpcKindLive(null, {now: 10000}),"
-                  " mcpcHookLive({n: 1, last: 9100}, {now: 10000}), mcpcHookLive({n: 1, last: 9100}, {now: 10000, nc: true})]))")
-        self.assertEqual(out, [True, False, False, False, False, True, False])   # 47o delegates to the same rule
-
-    def test_R4_live_title_ko_and_reduced_motion(self):
-        h = self._live([{"name": "a", "kind": "skill", "scope": "user", "n": 3, "last": 9990}], lang="ko")[1]
-        self.assertIn('<span class="mcpchst live" title="실시간 — 15분 안에 사용됨">실시간</span>', h)
+    def test_reduced_motion_kept_for_agent_live_mark(self):
         base = _read(os.path.join(ROOT, "web", "css", "41d-mcpconn-hooks.css"))
         self.assertRegex(base, r"\.mcpchst\.live::before\{[^}]*animation:mcpchpulse")
         self.assertRegex(re.sub(r"\s+", "", _read(os.path.join(ROOT, "web", "css", "41c-mcpconn.css"))),
                          r"@media\(prefers-reduced-motion:reduce\)\{html\[data-ui=next\]\.mcpchst\.live::before\{animation:none\}\}")
-        css = re.sub(r"/\*.*?\*/", "", _read(_CSS), flags=re.S)
-        self.assertIn(".mcpcskc.live{grid-template-columns:28px minmax(0,1fr) auto}", css)
 
     def test_i18n_keys_carry_ctx(self):
         src = _read(_I18N)

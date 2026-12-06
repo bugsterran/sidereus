@@ -5,7 +5,5 @@ Object.assign(I18N.ko, {
   'Other|hook': '기타',
   'Extensions|hook': '확장',
   'Active|hook': '활성',
-  'Live|hook': '실시간',
   'Active — this hook is set up|hook': '활성 — 설정돼 있는 훅',
-  'Live — ran in the last 15 min|hook': '실시간 — 15분 안에 실행됨',
 });

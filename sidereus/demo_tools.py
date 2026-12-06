@@ -430,7 +430,8 @@ def _demo_kinds(now, k):
         sk += [{"name": "toolkit:task-%02d" % i, "kind": "skill", "scope": "plugin", "plug": "toolkit", "n": int(i % 7 == 0),
                 "last": last(i % 7 == 0, i), "path": plug % "toolkit" + "/skills/task-%02d/SKILL.md" % i} for i in range(1, 49)]
     ag = [{"name": nm, "scope": sc, "plug": "", "path": "" if sc == "seen" else proj + "/agents/%s.md" % nm, "n": n,
-           "last": last(n, ago)} for nm, sc, n, ago in DEMO_KIND_AG]
+           "last": last(n, ago), **({"run": 1} if nm == "code-reviewer" else {})} for nm, sc, n, ago in DEMO_KIND_AG]
+    # code-reviewer runs now with a ~20 min old dispatch: «Live» reads `run`, not a time window
     hk = []
     for ev, sc, ms, subs, ago in DEMO_KIND_HK:
         p = base(sc, "guard") + ("/hooks/hooks.json" if sc == "plugin" else "/settings.json")
