@@ -157,11 +157,13 @@ function tlgRailSt(st){
   return st === 'wait' ? T('Not fetched yet') : st === 'none' ? T('No changes') : st === 'nogit' ? T('No git', 'repo') : st === 'err' ? T('Could not fetch the changes') : '';
 }
 function tlgRailGroupHtml(g){
-  const fs = g.files.slice(0, TLG_RAIL_FMAX), multi = g.links.length > 1 || g.files.some(x => x.e.ck !== g.files[0].e.ck);
+  // multi = the listed files come from 2+ repos (not the link count: a session linked to 3 repos with changes in one read as a
+  // lone sub-header, and a linked group with no changes lost its branch).
+  const fs = g.files.slice(0, TLG_RAIL_FMAX), multi = g.files.some(x => x.e.ck !== g.files[0].e.ck);
   const more = [];   // hidden files per repo: one «+N more» per ck, so each opens its own repo
   g.files.slice(TLG_RAIL_FMAX).forEach(x => { const m = more.find(o => o.e.ck === x.e.ck); if(m) m.n++; else more.push({e: x.e, n: 1}); });
   const nf = TV({msg: g.files.length === 1 ? '{n} file' : '{n} files', vars: {n: g.files.length}});
-  const fold = tlgRailFold.indexOf(g.key) >= 0, own = g.links.find(e => e.cwd === g.cwd) || g.links[0];
+  const fold = tlgRailFold.indexOf(g.key) >= 0, own = g.files.length ? g.files[0].e : g.links.find(e => e.cwd === g.cwd) || g.links[0];
   // Rows per repo (files arrive grouped by repo): sub-header when the group spans repos, then that repo's folder tree.
   let rows = '';
   for(let i = 0; i < fs.length;){

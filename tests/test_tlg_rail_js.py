@@ -138,6 +138,15 @@ class TlgRail(unittest.TestCase):
                 ".map(x => x.match(/--d:(\\d+)/)[1] + ' ' + x.replace(/^.*>/, ''));")
         self.assertEqual(r["rows"], ["0 src/", "1 cart/", "2 total.ts", "2 fmt.ts", "1 ui/a/b/", "2 Btn.tsx", "0 README.md"])
 
+    def test_linked_repos_with_changes_in_one_keep_branch_on_header(self):
+        r = run("SESS[0].repos = ['/r/w']; tlgC['/r/a'].d.branch = 'dev'; tlgC['/r/w'] = {d: {ok: true, branch: 'wt', files: []}};"
+                "R.h = tlgRailBody(); R.hd = txt((R.h.match(/<button[^>]*data-k=\"S\\|\\/r\\/a\"[^>]*>.*?<\\/button>/) || [''])[0]);"
+                "tlgC['/r/a'].d.files = []; R.h2 = tlgRailBody();"
+                "R.hd2 = txt((R.h2.match(/<button[^>]*data-k=\"S\\|\\/r\\/a\"[^>]*>.*?<\\/button>/) || [''])[0]);")
+        self.assertNotIn("tlgrsub", r["h"])                            # two links, files from one repo: no sub-header
+        self.assertIn("dev", r["hd"])
+        self.assertIn("dev", r["hd2"])                                 # no changes: own repo's branch on the header
+
     def test_fold_group_and_all(self):
         r = run("tlgRailFoldSet(['S|/r/a'], true); R.s1 = R.saved['sidereus.tlgRailFold']; R.h = tlgRailBody();"
                 "tlgRailFoldSet(tlgRailSess().map(s => s.key), true); R.all = tlgRailAllFolded();"
