@@ -44,7 +44,7 @@ html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
 /* Branch chip (group header for one repo, sub-header per repo when the group spans repos). */
 /* Label on the right of the header (count follows it). ⚠flex-shrink 0 up to 45%: shrinking with the project name read «m…». */
 .tlgrbr{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;max-width:45%;min-width:0;margin-left:auto;padding:0 5px;
-  font-size:10px;line-height:15px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-rule,#252629);border-radius:4px}
+  font-size:10px;line-height:15px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-field,#6a6d74);border-radius:4px}
 .tlgrbr + .tlgrgn{margin-left:4px}
 .tlgrbr svg{flex:none}
 .tlgrbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -67,7 +67,8 @@ html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tlgrcf{flex:none;color:var(--nx-warn,var(--nx-err))}
 .tlgred{flex:1 1 100%;display:flex;gap:4px;min-width:0;overflow:hidden}
-.tlgred i{font-style:normal;font-size:10px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-rule,#252629);border-radius:4px;padding:0 4px;
+/* Labels use the control-border token: --nx-rule (#252629 dark) is a divider colour and read as no border. */
+.tlgred i{font-style:normal;font-size:10px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-field,#6a6d74);border-radius:4px;padding:0 4px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60%}
 .tlgred:empty{display:none}
 .tlgrs{font-size:10.5px;color:var(--nx-t3,#8d8f95);padding:2px 4px}
