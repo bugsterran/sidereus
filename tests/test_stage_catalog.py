@@ -62,6 +62,21 @@ class Shipped(unittest.TestCase):
             else:
                 self.assertGreater(len(t.get("task") or ""), 40, t["id"])
 
+    def test_r4_security_review_has_spring_api_exposure_checklist(self):
+        t = next(t for t in stage_catalog.load()["templates"] if t["id"] == "security-review")
+        task = t["task"]
+        for w in ("Spring API exposure", "pom.xml", "build.gradle", "application*", "bootstrap*", "Kotlin", "@PreAuthorize",
+                  "security filter chain", "actuator", "Swagger", "keys", "Gateway", "Zuul", "predicates", "untrusted input"):
+            self.assertIn(w, task)
+        self.assertEqual(stage_catalog.errors(t), [])
+        self.assertLessEqual(len(task), 1000)
+        self.assertNotIn("{sidereus}", task)                                # a {sidereus} task is dropped on pipx/uv installs
+        with open(os.path.join(ROOT, "templates/oss-scanner/threat_model.md"), encoding="utf-8") as fh:
+            tm = fh.read()
+        sec = tm[tm.index("- Spring API exposure"):]
+        for w in ("@PreAuthorize", "actuator", "Swagger", "application*", "predicates"):
+            self.assertIn(w, sec)
+
     def test_std_stage_without_task_takes_catalog_task(self):
         from sidereus import pipeline_std
         old = pipeline_std.STD

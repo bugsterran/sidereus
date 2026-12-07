@@ -1,0 +1,575 @@
+{
+ "rules": [
+  {
+   "id": "sidereus-spring-actuator-exposed",
+   "languages": [
+    "yaml"
+   ],
+   "severity": "ERROR",
+   "message": "Actuator exposes all or sensitive endpoints over HTTP (env, heapdump, threaddump, gateway, ...)",
+   "metadata": {
+    "why": "Actuator exposes all or sensitive endpoints over HTTP (env, heapdump, threaddump, gateway, ...)",
+    "source": "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml"
+    ]
+   },
+   "patterns": [
+    {
+     "pattern": "management:\n  ...\n  endpoints:\n    ...\n    web:\n      ...\n      exposure:\n        ...\n        include: $V\n        ...\n      ...\n    ...\n  ...\n"
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$V",
+      "regex": "^(?![\\\"']?\\$\\{)[\\s\\S]*?(?<![\\w-])(\\*|env|heapdump|threaddump|gateway|jolokia|beans|mappings|configprops|logfile)(?![\\w-])"
+     }
+    },
+    {
+     "focus-metavariable": "$V"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-actuator-exposed-flat",
+   "languages": [
+    "regex"
+   ],
+   "severity": "ERROR",
+   "message": "Actuator exposes all or sensitive endpoints over HTTP (env, heapdump, threaddump, gateway, ...)",
+   "metadata": {
+    "why": "Actuator exposes all or sensitive endpoints over HTTP (env, heapdump, threaddump, gateway, ...)",
+    "source": "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml",
+     "application*.properties",
+     "bootstrap*.properties"
+    ]
+   },
+   "pattern-regex": "(?m)^[ \\t]*(management\\.)?endpoints\\.web\\.exposure\\.include[ \\t]*[:=][ \\t]*(?![\\\"']?\\$\\{)[^#\\n]*?(?<![\\w-])(\\*|env|heapdump|threaddump|gateway|jolokia|beans|mappings|configprops|logfile)(?![\\w-])"
+  },
+  {
+   "id": "sidereus-spring-gateway-endpoint",
+   "languages": [
+    "yaml"
+   ],
+   "severity": "WARNING",
+   "message": "Gateway actuator endpoint enabled: if exposed it can add routes (CVE-2022-22947 class)",
+   "metadata": {
+    "why": "Gateway actuator endpoint enabled: if exposed it can add routes (CVE-2022-22947 class)",
+    "source": "https://spring.io/security/cve-2022-22947"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml"
+    ]
+   },
+   "patterns": [
+    {
+     "pattern": "management:\n  ...\n  endpoint:\n    ...\n    gateway:\n      ...\n      enabled: $V\n      ...\n    ...\n  ...\n"
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$V",
+      "regex": "^[\\\"']?true[\\\"']?$"
+     }
+    },
+    {
+     "focus-metavariable": "$V"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-gateway-endpoint-flat",
+   "languages": [
+    "regex"
+   ],
+   "severity": "WARNING",
+   "message": "Gateway actuator endpoint enabled: if exposed it can add routes (CVE-2022-22947 class)",
+   "metadata": {
+    "why": "Gateway actuator endpoint enabled: if exposed it can add routes (CVE-2022-22947 class)",
+    "source": "https://spring.io/security/cve-2022-22947"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml",
+     "application*.properties",
+     "bootstrap*.properties"
+    ]
+   },
+   "pattern-regex": "(?m)^[ \\t]*management\\.endpoint\\.gateway\\.enabled[ \\t]*[:=][ \\t]*[\\\"']?true\\b"
+  },
+  {
+   "id": "sidereus-spring-api-docs-enabled",
+   "languages": [
+    "yaml"
+   ],
+   "severity": "WARNING",
+   "message": "Swagger / OpenAPI docs explicitly enabled in config: the API map is public unless a profile turns it off",
+   "metadata": {
+    "why": "Swagger / OpenAPI docs explicitly enabled in config: the API map is public unless a profile turns it off",
+    "source": "https://springdoc.org/#disabling-the-springdoc-openapi-endpoints"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml"
+    ]
+   },
+   "pattern-either": [
+    {
+     "patterns": [
+      {
+       "pattern": "springdoc:\n  ...\n  api-docs:\n    ...\n    enabled: $V\n    ...\n  ...\n"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$V",
+        "regex": "^[\\\"']?true[\\\"']?$"
+       }
+      },
+      {
+       "focus-metavariable": "$V"
+      }
+     ]
+    },
+    {
+     "patterns": [
+      {
+       "pattern": "springdoc:\n  ...\n  swagger-ui:\n    ...\n    enabled: $V\n    ...\n  ...\n"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$V",
+        "regex": "^[\\\"']?true[\\\"']?$"
+       }
+      },
+      {
+       "focus-metavariable": "$V"
+      }
+     ]
+    },
+    {
+     "patterns": [
+      {
+       "pattern": "springfox:\n  ...\n  documentation:\n    ...\n    enabled: $V\n    ...\n  ...\n"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$V",
+        "regex": "^[\\\"']?true[\\\"']?$"
+       }
+      },
+      {
+       "focus-metavariable": "$V"
+      }
+     ]
+    },
+    {
+     "patterns": [
+      {
+       "pattern": "springfox:\n  ...\n  documentation:\n    ...\n    swagger-ui:\n      ...\n      enabled: $V\n      ...\n    ...\n  ...\n"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$V",
+        "regex": "^[\\\"']?true[\\\"']?$"
+       }
+      },
+      {
+       "focus-metavariable": "$V"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-api-docs-enabled-flat",
+   "languages": [
+    "regex"
+   ],
+   "severity": "WARNING",
+   "message": "Swagger / OpenAPI docs explicitly enabled in config: the API map is public unless a profile turns it off",
+   "metadata": {
+    "why": "Swagger / OpenAPI docs explicitly enabled in config: the API map is public unless a profile turns it off",
+    "source": "https://springdoc.org/#disabling-the-springdoc-openapi-endpoints"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml",
+     "application*.properties",
+     "bootstrap*.properties"
+    ]
+   },
+   "pattern-regex": "(?m)^[ \\t]*(springdoc\\.(api-docs|swagger-ui)|springfox\\.documentation(\\.swagger-ui)?)\\.enabled[ \\t]*[:=][ \\t]*[\\\"']?true\\b"
+  },
+  {
+   "id": "sidereus-spring-openapi-unguarded",
+   "languages": [
+    "java"
+   ],
+   "severity": "WARNING",
+   "message": "springdoc OpenAPI bean without @Profile / @ConditionalOnProperty: API docs are served in every profile",
+   "metadata": {
+    "why": "springdoc OpenAPI bean without @Profile / @ConditionalOnProperty: API docs are served in every profile",
+    "source": "https://springdoc.org/#disabling-the-springdoc-openapi-endpoints"
+   },
+   "patterns": [
+    {
+     "pattern-either": [
+      {
+       "pattern": "@Bean\nGroupedOpenApi $M(...) { ... }\n"
+      },
+      {
+       "pattern": "@Bean\nOpenAPI $M(...) { ... }\n"
+      },
+      {
+       "pattern": "@OpenAPIDefinition(...)\nclass $C { ... }\n"
+      }
+     ]
+    },
+    {
+     "pattern-not-inside": "@Profile(...)\nclass $GC { ... }\n"
+    },
+    {
+     "pattern-not": "@Profile(...)\n$GR $GM(...) { ... }\n"
+    },
+    {
+     "pattern-not-inside": "@ConditionalOnProperty(...)\nclass $GC { ... }\n"
+    },
+    {
+     "pattern-not": "@ConditionalOnProperty(...)\n$GR $GM(...) { ... }\n"
+    },
+    {
+     "pattern-not-inside": "@ConditionalOnExpression(...)\nclass $GC { ... }\n"
+    },
+    {
+     "pattern-not": "@ConditionalOnExpression(...)\n$GR $GM(...) { ... }\n"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-springfox-unguarded",
+   "languages": [
+    "java"
+   ],
+   "severity": "WARNING",
+   "message": "springfox Swagger enabled without @Profile / @ConditionalOnProperty: API docs are served in every profile",
+   "metadata": {
+    "why": "springfox Swagger enabled without @Profile / @ConditionalOnProperty: API docs are served in every profile",
+    "source": "https://springfox.github.io/springfox/docs/current/"
+   },
+   "patterns": [
+    {
+     "pattern-either": [
+      {
+       "pattern": "@EnableSwagger2\nclass $C { ... }\n"
+      },
+      {
+       "pattern": "@EnableSwagger2WebMvc\nclass $C { ... }\n"
+      },
+      {
+       "pattern": "@EnableOpenApi\nclass $C { ... }\n"
+      },
+      {
+       "pattern": "@Bean\nDocket $M(...) { ... }\n"
+      }
+     ]
+    },
+    {
+     "pattern-not-inside": "@Profile(...)\nclass $GC { ... }\n"
+    },
+    {
+     "pattern-not": "@Profile(...)\n$GR $GM(...) { ... }\n"
+    },
+    {
+     "pattern-not-inside": "@ConditionalOnProperty(...)\nclass $GC { ... }\n"
+    },
+    {
+     "pattern-not": "@ConditionalOnProperty(...)\n$GR $GM(...) { ... }\n"
+    },
+    {
+     "pattern-not-inside": "@ConditionalOnExpression(...)\nclass $GC { ... }\n"
+    },
+    {
+     "pattern-not": "@ConditionalOnExpression(...)\n$GR $GM(...) { ... }\n"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-permitall-actuator",
+   "languages": [
+    "java"
+   ],
+   "severity": "ERROR",
+   "message": "Spring Security permitAll() on all or sensitive actuator endpoints: no login needed",
+   "metadata": {
+    "why": "Spring Security permitAll() on all or sensitive actuator endpoints: no login needed",
+    "source": "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.security"
+   },
+   "pattern-either": [
+    {
+     "patterns": [
+      {
+       "pattern": "$X.$M(..., \"$P\", ...).permitAll()"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$M",
+        "regex": "^(requestMatchers|antMatchers|mvcMatchers|pathMatchers|regexMatchers)$"
+       }
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$P",
+        "regex": "^\\\"?/actuator(/\\*{1,2}|/?\\\"?$|/(env|heapdump|threaddump|gateway|jolokia|beans|mappings|configprops|logfile|shutdown|loggers)(\\b|/))"
+       }
+      },
+      {
+       "focus-metavariable": "$P"
+      }
+     ]
+    },
+    {
+     "patterns": [
+      {
+       "pattern": "$X.$M(..., $E, ...).permitAll()"
+      },
+      {
+       "metavariable-pattern": {
+        "metavariable": "$E",
+        "pattern-either": [
+         {
+          "pattern": "EndpointRequest.toAnyEndpoint()"
+         },
+         {
+          "pattern": "EndpointRequest.toAnyEndpoint().excluding(...)"
+         }
+        ]
+       }
+      },
+      {
+       "focus-metavariable": "$E"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-permitall-api-docs",
+   "languages": [
+    "java"
+   ],
+   "severity": "WARNING",
+   "message": "Spring Security permitAll() on Swagger / OpenAPI paths: the API map is public",
+   "metadata": {
+    "why": "Spring Security permitAll() on Swagger / OpenAPI paths: the API map is public",
+    "source": "https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html"
+   },
+   "patterns": [
+    {
+     "pattern": "$X.$M(..., \"$P\", ...).permitAll()"
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$M",
+      "regex": "^(requestMatchers|antMatchers|mvcMatchers|pathMatchers|regexMatchers)$"
+     }
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$P",
+      "regex": "^\\\"?/(swagger-ui|swagger-resources|v2/api-docs|v3/api-docs)\\b"
+     }
+    },
+    {
+     "focus-metavariable": "$P"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-permitall-any",
+   "languages": [
+    "java"
+   ],
+   "severity": "WARNING",
+   "message": "Spring Security anyRequest() / anyExchange() permitAll(): every remaining path needs no login",
+   "metadata": {
+    "why": "Spring Security anyRequest() / anyExchange() permitAll(): every remaining path needs no login",
+    "source": "https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html"
+   },
+   "patterns": [
+    {
+     "pattern": "$X.$A().permitAll()"
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$A",
+      "regex": "^(anyRequest|anyExchange)$"
+     }
+    },
+    {
+     "focus-metavariable": "$A"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-ignoring-exposed",
+   "languages": [
+    "java"
+   ],
+   "severity": "ERROR",
+   "message": "web.ignoring() of actuator, Swagger or all paths: Spring Security skips them entirely",
+   "metadata": {
+    "why": "web.ignoring() of actuator, Swagger or all paths: Spring Security skips them entirely",
+    "source": "https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html"
+   },
+   "pattern-either": [
+    {
+     "patterns": [
+      {
+       "pattern": "$W.ignoring().$M(..., \"$P\", ...)"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$M",
+        "regex": "^(requestMatchers|antMatchers|mvcMatchers|pathMatchers|regexMatchers)$"
+       }
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$P",
+        "regex": "(^\\\"?/actuator(/\\*{1,2}|/?\\\"?$|/(env|heapdump|threaddump|gateway|jolokia|beans|mappings|configprops|logfile|shutdown|loggers)(\\b|/)))|(^\\\"?/(swagger-ui|swagger-resources|v2/api-docs|v3/api-docs)\\b)"
+       }
+      },
+      {
+       "focus-metavariable": "$P"
+      }
+     ]
+    },
+    {
+     "patterns": [
+      {
+       "pattern": "$W.ignoring().$M(..., $E, ...)"
+      },
+      {
+       "metavariable-pattern": {
+        "metavariable": "$E",
+        "pattern-either": [
+         {
+          "pattern": "EndpointRequest.toAnyEndpoint()"
+         },
+         {
+          "pattern": "EndpointRequest.toAnyEndpoint().excluding(...)"
+         }
+        ]
+       }
+      },
+      {
+       "focus-metavariable": "$E"
+      }
+     ]
+    },
+    {
+     "patterns": [
+      {
+       "pattern": "$W.ignoring().$A()"
+      },
+      {
+       "metavariable-regex": {
+        "metavariable": "$A",
+        "regex": "^anyRequest$"
+       }
+      },
+      {
+       "focus-metavariable": "$A"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-error-detail",
+   "languages": [
+    "yaml"
+   ],
+   "severity": "WARNING",
+   "message": "Error responses always include the stack trace or exception message (CWE-209)",
+   "metadata": {
+    "why": "Error responses always include the stack trace or exception message (CWE-209)",
+    "source": "https://cwe.mitre.org/data/definitions/209.html"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml"
+    ]
+   },
+   "patterns": [
+    {
+     "pattern": "server:\n  ...\n  error:\n    ...\n    $K: $V\n    ...\n  ...\n"
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$K",
+      "regex": "^include[-_]?(stacktrace|message|Stacktrace|Message)$"
+     }
+    },
+    {
+     "metavariable-regex": {
+      "metavariable": "$V",
+      "regex": "^[\\\"']?always[\\\"']?$"
+     }
+    },
+    {
+     "focus-metavariable": "$V"
+    }
+   ]
+  },
+  {
+   "id": "sidereus-spring-error-detail-flat",
+   "languages": [
+    "regex"
+   ],
+   "severity": "WARNING",
+   "message": "Error responses always include the stack trace or exception message (CWE-209)",
+   "metadata": {
+    "why": "Error responses always include the stack trace or exception message (CWE-209)",
+    "source": "https://cwe.mitre.org/data/definitions/209.html"
+   },
+   "paths": {
+    "include": [
+     "application*.yml",
+     "application*.yaml",
+     "bootstrap*.yml",
+     "bootstrap*.yaml",
+     "application*.properties",
+     "bootstrap*.properties"
+    ]
+   },
+   "pattern-regex": "(?m)^[ \\t]*server\\.error\\.include[-_]?([sS]tacktrace|[mM]essage)[ \\t]*[:=][ \\t]*[\\\"']?always\\b"
+  }
+ ]
+}

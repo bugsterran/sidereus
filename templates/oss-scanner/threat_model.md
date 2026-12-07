@@ -6,6 +6,11 @@
 - List each entry point and who controls it: network requests, files it parses, environment, other processes, data fetched from elsewhere.
 - e.g. "a compression library; we assume all input is untrusted"
 - e.g. "a local web server bound to 127.0.0.1; any web page the user visits can send it requests"
+- Spring API exposure (Spring Boot / Spring Cloud Gateway / Zuul services only; delete otherwise):
+  - every endpoint has authn/authz (`@PreAuthorize` or a security filter chain rule); none is open by default
+  - actuator and Swagger/OpenAPI (springdoc, springfox) paths are off or behind auth in the deployed profile
+  - no keys, passwords or tokens in `application*` / `bootstrap*` `.yml` / `.properties`
+  - gateway route predicates and filters are never built from request input
 
 ## Components that matter most / least
 - In scope: the code paths where a bug crosses a trust boundary.

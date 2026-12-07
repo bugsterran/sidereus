@@ -77,6 +77,8 @@ WHY_GRADLE = "Gradle without lockfile: gradle dependencies --write-locks"   # �
 WHY_NO_DEPS = "no dependency manifest"
 _SEMGREP_CFG = (".semgrep.yml", ".semgrep.yaml", ".semgrep")
 SEMGREP_PACKS = ("p/python", "p/javascript", "p/secrets")   # registry packs used online when no local config
+SG_TAIL = ("--json", "--metrics=off", "--disable-version-check", "--quiet", ".")   # sec_spring builds its run from it
+WHY_SG_OFFLINE = "no local rules; registry packs offline"   # ⚠sec_spring turns this exact row into a Spring-only run
 _SKIP = {".git", "node_modules", "build", "target", ".gradle", "dist", "out", ".venv", "venv", "__pycache__", ".idea",
          ".mvn", ".tox", ".mypy_cache", ".ruff_cache"}
 _WALK_DIRS, _WALK_DEPTH = 5000, 6
@@ -148,7 +150,7 @@ def detect(repo, which, net=False):
         out.append(_tool("osv-scanner", "default", status="skipped", why=WHY_GRADLE if s["build"] else WHY_NO_DEPS))
     exe = which("semgrep")
     cfg = next((c for c in _SEMGREP_CFG if os.path.exists(os.path.join(repo, c))), None)
-    tail = ["--json", "--metrics=off", "--disable-version-check", "--quiet", "."]
+    tail = list(SG_TAIL)
     # ⚠not `--config auto`: semgrep refuses auto with --metrics=off, so name registry packs explicitly.
     reg = [a for p in SEMGREP_PACKS for a in ("--config", p)]
     out.append(_tool("semgrep", "project", status="missing", why=install_hint("semgrep")) if not exe else
@@ -156,7 +158,7 @@ def detect(repo, which, net=False):
                      ok_rc=(0, 1)) if cfg else
                _tool("semgrep", "default", argv=[exe, "scan"] + reg + tail, cwd=repo, src="stdout", ok_rc=(0, 1),
                      net=True) if net else
-               _tool("semgrep", "project", status="skipped", why="no local rules; registry packs offline"))
+               _tool("semgrep", "project", status="skipped", why=WHY_SG_OFFLINE))
     if s["py"]:
         exe = which("bandit")
         own = bool(re.search(r"^\[tool\.bandit\]", _read(os.path.join(repo, "pyproject.toml")), re.M))
@@ -319,13 +321,19 @@ def parse_semgrep(text):
     j = _json(text)
     if not isinstance(j, dict):
         raise ValueError("semgrep: not an object")
-    out = []
-    for x in j.get("results") or ():
+    out, seen = [], set()
+    for x in j.get("results") or ():   # ⚠extra.lines / extra.message (source and tool text) are never read
         if isinstance(x, dict):
             ex = x.get("extra") if isinstance(x.get("extra"), dict) else {}
             md = ex.get("metadata") if isinstance(ex.get("metadata"), dict) else {}
-            out.append(_it(x.get("path"), (x.get("start") or {}).get("line"), x.get("check_id"),
-                           _lv("semgrep", ex.get("severity")), None, md.get("source")))
+            cid = x.get("check_id") if isinstance(x.get("check_id"), str) else ""
+            # ⚠semgrep prefixes a local config's path to the id (a home path on the page): keep our rule's own name
+            own = cid.rsplit(".", 1)[-1] if cid.rsplit(".", 1)[-1].startswith("sidereus-") else ""   # ⚠ids hold no dots; folders may be sidereus-*
+            it = _it(x.get("path"), (x.get("start") or {}).get("line"), own or cid, _lv("semgrep", ex.get("severity")),
+                     None, md.get("source"), md.get("why") if own else None)
+            if not own or (it["file"], it["line"], it["rule"]) not in seen:   # two paths in one call: one finding
+                seen.add((it["file"], it["line"], it["rule"]))
+                out.append(it)
     return out
 
 

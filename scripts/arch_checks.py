@@ -17,6 +17,8 @@ usage: arch_checks.py (--repo <path> | --last | --verify --last) --category secu
                     semgrep registry packs, grype DB, syft's Maven Central POM lookup for pom.xml) run by default after
                     one reachability probe; unreachable or --offline = skipped (syft runs without network).
                     No build tool (mvn, gradle) is ever run.
+                    Spring repo (sidereus/sec_spring.py): semgrep also reads templates/semgrep/spring-rules.json
+                    (offline too); a Spring build osv-scanner read no dependencies for is a «not checked» row.
                     --net is accepted as a no-op (older callers).
   --no-tests        gitleaks, semgrep and bandit read a copy without test code (sidereus/sec_testpaths.py); npm audit,
                     osv-scanner and trivy still read the full tree. Default = include (older callers pass no flag).
@@ -49,6 +51,7 @@ from sidereus import sec_checks as SC  # noqa: E402
 from sidereus import sec_report as SR  # noqa: E402
 from sidereus import sec_runtime as SRT  # noqa: E402
 from sidereus import sec_sbom as SB  # noqa: E402
+from sidereus import sec_spring as SP  # noqa: E402
 from sidereus import sec_testpaths as TP  # noqa: E402
 from sidereus import sec_trivy as ST  # noqa: E402
 from sidereus.bus import _atomic_write  # noqa: E402
@@ -297,8 +300,9 @@ def _plans(src, net, only, images, code=None, ident=("", "")):
                 out.append(_tool_skip(p, WHY_NO_PY))
         base = out
     want = set(only) | ({"syft"} if "grype" in only else set()) if only else None   # grype needs syft's SBOM
-    return [p for p in base + ST.detect(src, _which, net, images) + SB.detect(src, _which, net, ident[0], ident[1])
-            if not want or p["id"] in want]
+    plans = [p for p in base + ST.detect(src, _which, net, images) + SB.detect(src, _which, net, ident[0], ident[1])
+             if not want or p["id"] in want]
+    return SP.amend(plans, src, _which)   # Spring repo: the shipped offline semgrep rules join every semgrep run
 
 
 def _tool_skip(p, why):
@@ -378,6 +382,8 @@ def run(repo, only=None, offline=False, dev=False, images=False, no_tests=False)
             elif p["id"] == "grype" and st == "ok":
                 row["db_built"] = SB.db_built(res.get("out"))
             tools.append(row)
+            if p["id"] == "osv-scanner" and st == "ok":   # ⚠a Spring build it read nothing for is «not checked», not 0
+                tools += SP.unread_rows(src, res)
             items += its
         items = ST.merge(items)   # one finding per (CVE, package) across images
         items = OU.apply(src, items)   # ⚠full export, as osv-scanner saw it: a test-only use under --no-tests is still a use

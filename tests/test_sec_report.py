@@ -130,6 +130,16 @@ class Render(unittest.TestCase):
         self.assertNotIn("Grype DB built", SR.render(dict(_j(T_ALL[:1], []), summary={"cat": {}, "sev": {}, "db_built": "1970"}),
                                                      {}, None, None, None))
 
+    def test_target_in_tools_table(self):   # R2: a per-build row names its build file beside the tool id
+        z = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+        t = {"id": "osv-scanner", "rules": "default", "status": "skipped", "why": "not checked: no dependency source read",
+             "ms": 0, "files": 0, "n": z, "target": "svc/pom.xml"}
+        md = SR.render(_j(T_ALL[:1] + [t, dict(t, target=None, why="not checked: +2 more Spring build files")], []),
+                       {}, None, None, None)
+        self.assertIn("| osv-scanner svc/pom.xml | skipped — not checked: no dependency source read | 0 |", md)
+        self.assertIn("| osv-scanner | skipped — not checked: +2 more Spring build files | 0 |", md)
+        self.assertIn("| gitleaks | ok | 12 |", md)
+
     def test_pipes_escaped(self):
         md = SR.render(_j(T_ALL[:1], [dict(ITEMS[0], file="a|b`c.py")]), {}, None, None, None)
         self.assertIn("a\\|b'c.py:3", md)

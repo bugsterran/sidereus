@@ -64,6 +64,12 @@ Each run writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.m
 - No build tool (Maven, Gradle) is ever run: it would execute the repo's build code. For a `pom.xml`, syft looks up parent and BOM POMs on Maven Central (online only, after the same reachability probe) to fill in managed versions. Offline, syft still runs and the row says the Maven versions were not resolved. A Gradle build without `gradle.lockfile` shows «transitive dependencies not resolved».
 - grype needs its vulnerability DB: offline, or when the DB cannot be loaded, it is «skipped», never «0 issues».
 
+### Spring Boot and Spring Cloud
+
+- When a `pom.xml` or `build.gradle(.kts)` names spring-boot or spring-cloud, semgrep also runs the rules shipped in `templates/semgrep/spring-rules.json` — offline too, with no registry. They flag actuator endpoints exposed over HTTP (`*`, env, heapdump, gateway, …), the gateway actuator endpoint, Swagger / springdoc / springfox left on, Spring Security `permitAll()` or `web.ignoring()` on actuator, Swagger or every path, and error responses that always include the stack trace or message. Each finding is `file:line` · rule id · one-line reason.
+- Not covered: springdoc left on only because no key turns it off, values set through environment variables, and the Kotlin security DSL.
+- A Spring build file that osv-scanner read no dependencies for gets its own «not checked» row, never a silent 0. API keys in `application*.yml` / `.properties` are found by gitleaks.
+
 ### Container images (trivy)
 
 - By default trivy only checks Dockerfiles (`trivy config`). Base images are scanned only with `--images`, or with «Include images» ticked in the run-request preview.

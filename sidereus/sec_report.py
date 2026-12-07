@@ -143,8 +143,9 @@ def render(j, view, prev_items, cur_items, deps):
         out += ["| Tool | Status | Files | Critical | High | Medium | Low | Time |", "|---|---|---|---|---|---|---|---|"]
         for t in tools:
             n = t.get("n") if isinstance(t.get("n"), dict) else {}
+            tg = t.get("target") if isinstance(t.get("target"), str) and t["target"] else ""   # which build / image the row is for
             out.append("| %s | %s | %d | %d | %d | %d | %d | %.1f s |" % (
-                (_cell(t.get("id")), status_label(t), int(t.get("files") or 0))
+                (_cell("%s %s" % (t.get("id"), tg) if tg else t.get("id")), status_label(t), int(t.get("files") or 0))
                 + tuple(int(n.get(k) or 0) for k in SEVS) + (int(t.get("ms") or 0) / 1000.0,)))
     else:
         out.append("The repo configures no scanner this runner knows.")

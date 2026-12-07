@@ -69,6 +69,8 @@ This repo's `review` pipeline ends with a review-confirm stage (`sidereus-review
 
 This repo's `security-checks` pipeline follows the same idea: its threat-model review stage runs on the project's own security-review agent when the session has one (declared with `[pl-agent:]`), and falls back to a default lens (authz bypass, injection, secrets, SSRF, unsafe files) when the target repo has no threat model.
 
+The catalog's Security review stage also checks Spring API exposure when the diff touches Spring files (pom.xml, build.gradle, application/bootstrap config, Spring Java/Kotlin): endpoint authn/authz, actuator and Swagger exposure, keys in config, gateway routes built from untrusted input.
+
 ## Per CLI
 
 | | Claude Code | Codex CLI | Gemini CLI |

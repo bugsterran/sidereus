@@ -63,6 +63,12 @@
 - 빌드 도구(Maven, Gradle)는 실행하지 않는다 — 저장소의 빌드 코드를 실행하게 된다. `pom.xml` 이면 syft 가 관리 버전을 채우려고 부모·BOM POM 을 Maven Central 에서 조회한다(온라인일 때만, 같은 도달성 확인 뒤). 오프라인이면 syft 는 그대로 돌고, 그 줄에 Maven 버전을 풀지 못했다고 적는다. `gradle.lockfile` 이 없는 Gradle 빌드는 «전이 의존성 미해결» 로 표시한다.
 - grype 는 취약점 DB 가 있어야 한다. 오프라인이거나 DB 를 읽지 못하면 «0건» 이 아니라 «건너뜀» 이다.
 
+### Spring Boot · Spring Cloud
+
+- `pom.xml` 이나 `build.gradle(.kts)` 에 spring-boot · spring-cloud 가 있으면 semgrep 이 `templates/semgrep/spring-rules.json` 규칙도 함께 돌린다. 오프라인에서도 돌고 레지스트리는 쓰지 않는다. HTTP 로 열린 actuator 엔드포인트(`*`·env·heapdump·gateway 등), gateway actuator 엔드포인트, 꺼지지 않은 Swagger·springdoc·springfox, actuator·Swagger·전체 경로에 건 Spring Security `permitAll()`·`web.ignoring()`, 스택 트레이스·메시지를 항상 담는 오류 응답을 잡는다. 결과마다 `파일:줄` · 규칙 id · 한 줄 이유가 붙는다.
+- 잡지 않는 것: 끄는 키가 없어서 켜져 있는 springdoc, 환경 변수로 넣은 값, Kotlin 보안 DSL.
+- osv-scanner 가 의존성을 하나도 읽지 못한 Spring 빌드 파일은 «검사 안 됨» 줄로 따로 나오고, 조용히 0건이 되지 않는다. `application*.yml`·`.properties` 의 API 키는 gitleaks 가 잡는다.
+
 ### 컨테이너 이미지 (trivy)
 
 - 기본으로는 Dockerfile 만 검사한다(`trivy config`). 베이스 이미지는 `--images` 를 주거나 실행 요청 미리보기에서 «이미지 포함» 을 켰을 때만 검사한다.

@@ -259,7 +259,7 @@
     },
     {
       "id": "security-review", "group": "security", "title": { "ko": "보안 리뷰", "en": "Security review" }, "role": "review",
-      "task": "Review the change for injection, path traversal, secrets in code and unchecked input; report findings with file:line. Change nothing.",
+      "task": "Review the change for injection, path traversal, secrets in code and unchecked input; report findings with file:line. Change nothing. Spring API exposure: when the diff touches pom.xml, build.gradle*, application*/bootstrap* .yml/.properties or Spring Java/Kotlin code, also check authn/authz on every new or changed endpoint (@PreAuthorize or the security filter chain), actuator and Swagger/OpenAPI (springdoc, springfox) exposure, keys or passwords in config, and Spring Cloud Gateway/Zuul route predicates or filters built from untrusted input.",
       "gate": "", "gateHint": "", "asserts": "", "loop": { "to": ["구현", "수정"], "max": 1 }, "tools": []
     },
     {

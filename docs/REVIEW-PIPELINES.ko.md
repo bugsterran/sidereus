@@ -69,6 +69,8 @@
 
 이 저장소의 `security-checks` 파이프라인도 같은 생각이다. 위협 모델 리뷰 단계는 세션에 그 프로젝트의 보안 리뷰 에이전트가 있으면 그것으로 돌리고(`[pl-agent:]` 로 선언), 대상 저장소에 위협 모델이 없으면 기본 관점(권한 우회, 주입, 비밀값, SSRF, 위험한 파일 처리)으로 본다.
 
+카탈로그의 보안 리뷰 단계는 diff 가 Spring 파일(pom.xml, build.gradle, application/bootstrap 설정, Spring Java/Kotlin)을 건드리면 Spring API 노출도 본다. 엔드포인트 인증·인가, actuator·Swagger 노출, 설정 안의 키, 신뢰할 수 없는 입력으로 만든 게이트웨이 라우트.
+
 ## CLI 별
 
 | | Claude Code | Codex CLI | Gemini CLI |
