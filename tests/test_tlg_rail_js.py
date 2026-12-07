@@ -44,8 +44,8 @@ def run(body, store=None, fix=True):
     consts = re.search(r"^const TLG_RAIL_TRACK_MIN = .*$", src, re.M).group(0)
     fns = ("esc", "plStrip", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgNum", "tlgNoGit", "tlgRepoName",
            "tlgRailFits", "tlgRailWClamp", "tlgRailItemSid", "tlgRailSess", "tlgRailLinks", "tlgRailRepos", "tlgRailD",
-           "tlgRailGroups", "tlgRailCount", "tlgRailEds", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
-           "tlgRailTree", "tlgRailBr", "tlgRailBrHtml", "tlgRailRepoHead", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
+           "tlgRailGroups", "tlgRailEmptySt", "tlgRailCount", "tlgRailEds", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
+           "tlgRailTree", "tlgRailBr", "tlgRailBrHtml", "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
            "tlgRailTab", "tlgRailClose", "tlgRailOpen", "tlgRailHi")
     esc = re.search(r"^const esc = .*?;$", src, re.M | re.S).group(0)
     js = (PRE + "STORE = " + json.dumps(store or {}) + ";\n" + esc + "\n" + consts + "\n" + lets + "\n"
@@ -60,20 +60,20 @@ def run(body, store=None, fix=True):
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class TlgRail(unittest.TestCase):
     def test_r1_groups_by_own_sid(self):
-        r = run("R.g = tlgRailGroups().map(g => ({k: g.key, f: g.files.map(x => x.f.path), o: g.other.map(o => o.e.ck + ':' + o.n), st: g.st}));"
+        r = run("R.g = tlgRailGroups().map(g => ({k: g.key, f: g.files.map(x => x.f.path)}));"
                 "R.n = tlgRailCount(); R.h = tlgRailBody(); R.rp = tlgRailRepos();")
         self.assertEqual(r["g"], [
-            {"k": "S|/r/a", "f": ["src/x.js"], "o": ["/r/a:1"], "st": "files"},      # z.md has no owner -> «other files»
-            {"k": "S|pi|/r/b", "f": ["lib/<b>y.py"], "o": [], "st": "files"},        # pi row joins by sid across repos
-            {"k": "S|/r/c", "f": [], "o": [], "st": "wait"}])
-        self.assertEqual(r["n"], 3)                                                  # new.txt (untracked) left out
+            {"k": "S|/r/a", "f": ["src/x.js"]},                                      # z.md has no owner -> not listed
+            {"k": "S|pi|/r/b", "f": ["lib/<b>y.py"]}])                               # pi row joins by sid; /r/c edited nothing
+        self.assertEqual(r["n"], 2)                                                  # listed rows only: new.txt, z.md left out
         self.assertEqual(r["rp"], [{"ck": "/r/a", "cwd": "/r/a", "sid": "s1"}, {"ck": "/r/b", "cwd": "/r/b", "sid": ""},
                                    {"ck": "/r/c", "cwd": "/r/c", "sid": "s3"}])
         h = r["h"]
         self.assertIn("<i>Main session</i><i>Fix rail</i>", h)
         self.assertIn("<i>worker</i>", h)
-        self.assertIn("+1 other files in a", h)
-        self.assertIn("Not fetched yet", h)
+        self.assertNotIn("z.md", h)
+        self.assertNotIn("other files", h)
+        self.assertNotIn('data-k="S|/r/c"', h)                         # a session with no edited file has no group
         self.assertNotIn("new.txt", h)
         self.assertIn("lib/&lt;b&gt;y.py", h)
         self.assertNotIn("<b>y", h)
@@ -88,7 +88,7 @@ class TlgRail(unittest.TestCase):
         self.assertEqual(r["f"], [True, True, False, False])
         self.assertEqual(r["w"], [306, 240, 480])
         self.assertEqual(1368 - 340 - 12 - r["w"][0] - 10, 700)
-        self.assertIn("Changes 3", r["h"])
+        self.assertIn("Changes 2", r["h"])
         self.assertEqual((r["cls"], r["cls2"]), ("tlgr tlgrf", "tlgr tlgrd"))
 
     def test_r3_click_opens_diff_and_hover_marks_one_group(self):
@@ -145,7 +145,7 @@ class TlgRail(unittest.TestCase):
                 "R.hd2 = txt((R.h2.match(/<button[^>]*data-k=\"S\\|\\/r\\/a\"[^>]*>.*?<\\/button>/) || [''])[0]);")
         self.assertNotIn("tlgrsub", r["h"])                            # two links, files from one repo: no sub-header
         self.assertIn("dev", r["hd"])
-        self.assertIn("dev", r["hd2"])                                 # no changes: own repo's branch on the header
+        self.assertNotIn('data-k="S|/r/a"', r["h2"])                   # no edited file: the group is gone
 
     def test_fold_group_and_all(self):
         r = run("tlgRailFoldSet(['S|/r/a'], true); R.s1 = R.saved['sidereus.tlgRailFold']; R.h = tlgRailBody();"
@@ -163,7 +163,7 @@ class TlgRail(unittest.TestCase):
                 "for(let i = 0; i < 12; i++) tlgC['/r/a'].d.files.push({path: 'f' + i, add: 1, del: 0, own});"
                 "tlgC['/r/w'] = {d: {ok: true, files: [{path: 'g1', add: 1, del: 0, own}, {path: 'g2', add: 1, del: 0, own}]}};"
                 "R.m = (tlgRailBody().match(/<button[^>]*data-tlgrm[^>]*>[^<]*/g) || []).map(s => [s.match(/data-ck=\"([^\"]*)\"/)[1], s.replace(/^.*>/, '')]);")
-        self.assertEqual(r["m"], [["/r/a", "+1 more in a"], ["/r/w", "+2 more in w"], ["/r/a", "+1 other files in a"]])
+        self.assertEqual(r["m"], [["/r/a", "+1 more in a"], ["/r/w", "+2 more in w"]])
 
     def test_unknown_is_not_zero(self):
         r = run("delete tlgC['/r/a']; R.n = tlgRailCount(); R.h = txt(tlgRailHtml()); R.b = tlgRailBody();")
@@ -171,8 +171,12 @@ class TlgRail(unittest.TestCase):
         self.assertNotRegex(r["h"], r"Changes \d")
         self.assertIn("Not fetched yet", r["b"])
         self.assertNotIn("No changes", r["b"])
-        r = run("tlgC['/r/a'].d.files = []; tlgC['/r/c'] = {d: {ok: false, msg: 'Not a git repository.'}}; R.g = tlgRailGroups().map(g => g.st);")
-        self.assertEqual(r["g"], ["none", "wait", "nogit"])
+        r = run("tlgC['/r/a'].d.files = []; tlgC['/r/c'] = {d: {ok: false, msg: 'Not a git repository.'}}; R.a = tlgRailEmptySt();"
+                "tlgC['/r/b'] = {d: {ok: true, files: [{path: 'q', add: 1, del: 0}]}}; R.b = tlgRailEmptySt(); R.h = tlgRailBody(); R.n = tlgRailCount();"
+                "tlgC['/r/a'] = tlgC['/r/b'] = tlgC['/r/c']; R.c = tlgRailEmptySt();")
+        self.assertEqual((r["a"], r["b"], r["c"]), ("wait", "none", "nogit"))
+        self.assertIn("No changes", r["h"])                            # unowned dirty files read as no changes, count 0
+        self.assertEqual(r["n"], 0)
 
 
 if __name__ == "__main__":

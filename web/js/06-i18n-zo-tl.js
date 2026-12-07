@@ -25,7 +25,7 @@ Object.assign(I18N.ko, {
 // Timeline light «Changes» rail (77b-timeline-rail.js).
 Object.assign(I18N.ko, {
   'Not fetched yet': '아직 가져오지 않음', 'Could not fetch the changes': '변경을 가져오지 못했습니다',
-  '+{n} other files in {r}': '{r}의 다른 파일 {n}개', '+{n} more in {r}': '{r}에 {n}개 더', 'No sessions with a repository on the timeline': '타임라인에 저장소가 있는 세션이 없습니다',
+  '+{n} more in {r}': '{r}에 {n}개 더', 'No sessions with a repository on the timeline': '타임라인에 저장소가 있는 세션이 없습니다',
   'Hide the Changes rail': '변경 패널 숨기기', 'Close the Changes overlay': '변경 패널 닫기', 'Show the Changes rail': '변경 패널 보기',
   'Drag to resize the Changes rail · double-click for default': '드래그로 변경 패널 너비 조절 · 더블클릭하면 기본값',
   'Files changed by the sessions on the timeline': '타임라인 세션들이 바꾼 파일',

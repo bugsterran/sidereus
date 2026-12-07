@@ -53,54 +53,41 @@ function tlgRailRepos(){
   return out;
 }
 function tlgRailD(ck){ return (tlgC[ck] || {}).d || null; }
-// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f,own}],other:[{e,n}],st}]; st = 'files'|'none'|'wait'|'nogit'|'err'.
-// A tracked file joins every group whose sids contain one of its own[].sid; untracked (`new`) files are left out like the chip;
-// a file no group claims = one «+N other files» line under the first group linked to its repo.
+// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f,own}]}], only sessions that edited a listed file.
+// A tracked file joins every group whose sids contain one of its own[].sid; untracked (`new`) files are left out like the chip.
+// ⚠A file no session claims is not listed: a linked repo is also one a session only read, so its dirty files read as that
+// session's changes.
 function tlgRailGroups(){
   const repos = typeof tlgRepos === 'function' ? tlgRepos() : [];
-  const gs = tlgRailSess().map(s => Object.assign(s, {links: tlgRailLinks(s, repos), files: [], other: []}));
+  const gs = tlgRailSess().map(s => Object.assign(s, {links: tlgRailLinks(s, repos), files: []}));
   const seen = {}, rs = [];
   gs.forEach(g => g.links.forEach(e => { if(!seen[e.ck]){ seen[e.ck] = 1; rs.push(e); } }));
   for(const e of rs){
     const d = tlgRailD(e.ck);
     if(!d || !d.ok) continue;
-    let nOther = 0;
     for(const f of (d.files || [])){
       if(!f || f.new) continue;
       const own = Array.isArray(f.own) ? f.own : [];
-      let hit = false;
       for(const g of gs){
         const mine = own.filter(o => o && g.sids.indexOf(o.sid) >= 0);
-        if(mine.length){ g.files.push({e, f, own: mine}); hit = true; }
+        if(mine.length) g.files.push({e, f, own: mine});
       }
-      if(!hit) nOther++;
     }
-    const first = gs.find(g => g.links.indexOf(e) >= 0);
-    if(nOther && first) first.other.push({e, n: nOther});
   }
-  gs.forEach(g => {
-    const ds = g.links.map(e => tlgRailD(e.ck));
-    g.st = g.files.length || g.other.length ? 'files'
-      : ds.some(d => !d) ? 'wait'                                   // ⚠unknown is not «No changes»
-      : ds.some(d => d.ok) ? 'none' : ds.every(d => tlgNoGit(d)) ? 'nogit' : 'err';
-  });
-  return gs.filter(g => g.links.length || g.files.length);
+  return gs.filter(g => g.files.length);
 }
-// Tracked changed files over the rail's repos, deduped by repo + path; null before any ok reply (the tab then shows no N).
+// Body line when no group lists a file: 'none'|'wait'|'nogit'|'err', or '' when no session links a repo.
+function tlgRailEmptySt(){
+  const ds = tlgRailRepos().map(r => tlgRailD(r.ck));
+  return !ds.length ? '' : ds.some(d => !d) ? 'wait'                // ⚠unknown is not «No changes»
+    : ds.some(d => d.ok) ? 'none' : ds.every(d => tlgNoGit(d)) ? 'nogit' : 'err';
+}
+// Listed files (the groups' rows), deduped by repo + path; null before any ok reply (the tab then shows no N).
 function tlgRailCount(){
+  if(!tlgRailRepos().some(r => (tlgRailD(r.ck) || {}).ok)) return null;
   const seen = {};
-  let ok = false, n = 0;
-  for(const r of tlgRailRepos()){
-    const d = tlgRailD(r.ck);
-    if(!d || !d.ok) continue;
-    ok = true;
-    for(const f of (d.files || [])){
-      const k = r.ck + '\n' + (f && f.path);
-      if(!f || f.new || seen[k]) continue;
-      seen[k] = 1; n++;
-    }
-  }
-  return ok ? n : null;
+  tlgRailGroups().forEach(g => g.files.forEach(x => { seen[x.e.ck + '\n' + x.f.path] = 1; }));
+  return Object.keys(seen).length;
 }
 // Editor labels of one file: main = «Main session», else the Agent description, else the agent type; 2 then «+n».
 function tlgRailEds(own){
@@ -163,7 +150,7 @@ function tlgRailGroupHtml(g){
   const more = [];   // hidden files per repo: one «+N more» per ck, so each opens its own repo
   g.files.slice(TLG_RAIL_FMAX).forEach(x => { const m = more.find(o => o.e.ck === x.e.ck); if(m) m.n++; else more.push({e: x.e, n: 1}); });
   const nf = TV({msg: g.files.length === 1 ? '{n} file' : '{n} files', vars: {n: g.files.length}});
-  const fold = tlgRailFold.indexOf(g.key) >= 0, own = g.files.length ? g.files[0].e : g.links.find(e => e.cwd === g.cwd) || g.links[0];
+  const fold = tlgRailFold.indexOf(g.key) >= 0, own = g.files[0].e;
   // Rows per repo (files arrive grouped by repo): sub-header when the group spans repos, then that repo's folder tree.
   let rows = '';
   for(let i = 0; i < fs.length;){
@@ -178,22 +165,23 @@ function tlgRailGroupHtml(g){
     + '<span class=tlgrgc aria-hidden=true>' + (fold ? '\u25B8' : '\u25BE') + '</span>'
     + (typeof aiLogo === 'function' ? aiLogo(g.plat) : '') + '<i class="tlp c' + (typeof repoHue === 'function' ? repoHue(g.cwd) : 0) + '">' + esc(g.proj) + '</i>'
     + (!multi && own ? tlgRailBrHtml(own.ck) : '')
-    + (g.files.length ? '<span class=tlgrgn>' + esc(nf) + '</span>' : '') + '</button>';
+    + '<span class=tlgrgn>' + esc(nf) + '</span></button>';
   if(fold) return '<div class="tlgrg tlgrgz" data-k="' + esc(g.key) + '">' + head + '</div>';
   return '<div class=tlgrg data-k="' + esc(g.key) + '">' + head
     + rows
     + more.map(o => '<button type=button class=tlgrm data-tlgrm data-ck="' + esc(o.e.ck) + '" title="' + esc(o.e.ck) + '">'
       + esc(multi ? TV({msg: '+{n} more in {r}', vars: {n: o.n, r: tlgRepoName(o.e.ck)}}) : TV({msg: '+{n} more', vars: {n: o.n}})) + '</button>').join('')
-    + g.other.map(o => '<button type=button class=tlgrm data-tlgrm data-ck="' + esc(o.e.ck) + '" title="' + esc(o.e.ck) + '">'
-      + esc(TV({msg: '+{n} other files in {r}', vars: {n: o.n, r: tlgRepoName(o.e.ck)}})) + '</button>').join('')
-    + (g.st !== 'files' ? '<div class=tlgrs>' + esc(tlgRailSt(g.st)) + '</div>' : '') + '</div>';
+    + '</div>';
 }
 function tlgRailBody(){
   const gs = tlgRailGroups();
-  return gs.length ? gs.map(tlgRailGroupHtml).join('') : '<div class=tlgrs>' + esc(T('No sessions with a repository on the timeline')) + '</div>';
+  if(gs.length) return gs.map(tlgRailGroupHtml).join('');
+  const st = tlgRailEmptySt();
+  return '<div class=tlgrs>' + esc(st ? tlgRailSt(st) : T('No sessions with a repository on the timeline')) + '</div>';
 }
 // Fold state: one group (header click) or every group on the rail (header button); saved, unlike the overlay.
-function tlgRailAllFolded(){ const ks = tlgRailSess().map(s => s.key); return ks.length > 0 && ks.every(k => tlgRailFold.indexOf(k) >= 0); }
+function tlgRailKeys(){ return tlgRailGroups().map(g => g.key); }
+function tlgRailAllFolded(){ const ks = tlgRailKeys(); return ks.length > 0 && ks.every(k => tlgRailFold.indexOf(k) >= 0); }
 function tlgRailFoldSet(keys, on){
   keys.forEach(k => { const i = tlgRailFold.indexOf(k); if(on && i < 0) tlgRailFold.push(k); if(!on && i >= 0) tlgRailFold.splice(i, 1); });
   tlgRailFold = tlgRailFold.slice(-100);
@@ -343,7 +331,7 @@ document.addEventListener('click', e => {
   if(t.closest('#tlgrx')) return tlgRailClose();
   const gf = t.closest('[data-tlgrgf]');
   if(gf){ tlgRailFoldSet([gf.dataset.k], tlgRailFold.indexOf(gf.dataset.k) < 0); return tlgRailPaint(); }
-  if(t.closest('#tlgrfa')){ tlgRailFoldSet(tlgRailSess().map(s => s.key), !tlgRailAllFolded()); return tlgRailPaint(); }
+  if(t.closest('#tlgrfa')){ tlgRailFoldSet(tlgRailKeys(), !tlgRailAllFolded()); return tlgRailPaint(); }
   const f = t.closest('[data-tlgrf],[data-tlgrm]');
   if(f) tlgRailOpen(f.dataset.ck, 'tlgrf' in f.dataset ? f.dataset.p : '');
 });
