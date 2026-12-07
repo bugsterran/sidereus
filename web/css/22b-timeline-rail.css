@@ -1,0 +1,54 @@
+/* Timeline light «Changes» rail (77b-timeline-rail.js). Theme tokens only, so light (91-light.css) follows.
+   ⚠Grid only while #tlgr exists: rows keep the 20-timeline.css rule (height from #feed, rows scroll in .tlscr); the rail cell
+   spans the axis + rows rows and its panel is absolute, so rail content never sizes the grid (a tall rail once scrolled #feed). */
+html[data-mv=time] #feed:has(> .tlscr):has(> #tlgr){display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:10px}
+html[data-mv=time] #feed:has(> #tlgr) > *{grid-column:1 / -1}
+html[data-mv=time] #feed:has(> #tlgr) > .tlaxr{grid-column:1;grid-row:2}
+html[data-mv=time] #feed:has(> #tlgr) > .tlscr{grid-column:1;grid-row:3}
+html[data-mv=time] #feed:has(> #tlgr) > #tlgr{grid-column:2;grid-row:2 / 4}
+html[data-mv=time] #feed:has(> #tlgr) > .tlnote{grid-row:4}
+html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
+/* Cell: docked = --tlgr-w, folded = the 22px tab. */
+#tlgr{position:relative;min-height:0;width:22px}
+#tlgr.tlgrd{width:var(--tlgr-w,280px)}
+.tlgrt{display:none}
+#tlgr.tlgrf .tlgrt{display:flex;align-items:center;gap:6px;width:22px;padding:10px 0;writing-mode:vertical-rl;
+  background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:6px;color:var(--nx-t2,#a3a4ab);
+  font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+#tlgr.tlgrf .tlgrt:hover{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-t3,#8d8f95)}
+.tlgrtn{font-weight:600;color:var(--nx-t1,#dfe5ee)}
+/* Panel: header + grip fixed, list scrolls (#tlgrb). Folded without overlay = hidden. */
+.tlgrp{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:8px}
+#tlgr.tlgrf .tlgrp{display:none}
+/* ⚠z-index above the name-column grip .tlnmgl (7) and the cursor panel .tlcurp (8). */
+#tlgr.tlgrf.tlgro .tlgrp{display:flex;left:auto;right:0;width:var(--tlgr-w,280px);z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.tlgrgp{position:absolute;left:-3px;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:1}
+.tlgrgp:hover,html.tlgrdrag .tlgrgp{background:var(--nx-info,#3f6ea8);opacity:.5}
+.tlgrh{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--nx-rule,#252629);
+  font-size:11px;color:var(--nx-t2,#a3a4ab);min-width:0}
+.tlgrh > b{color:var(--nx-t1,#dfe5ee);font-weight:600}
+.tlgrhn{color:var(--nx-t2,#a3a4ab)}
+.tlgrx{margin-left:auto;background:none;border:none;color:var(--nx-t3,#8d8f95);font:inherit;font-size:14px;line-height:1;cursor:pointer;padding:0 2px}
+.tlgrx:hover{color:var(--nx-t1,#dfe5ee)}
+#tlgrb{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* Session group; .tlghi = the hovered Gantt session row's group. */
+.tlgrg{padding:5px 8px 6px;border-bottom:1px solid var(--nx-rule,#252629)}
+.tlgrg.tlghi{background:var(--nx-hover,#1b1d20);box-shadow:inset 2px 0 0 var(--nx-info,#3f6ea8)}
+.tlgrgh{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;margin-bottom:2px}
+.tlgrgh .tlp{font-style:normal;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tlgrgn{margin-left:auto;flex:none;font-size:10px;color:var(--nx-t3,#8d8f95)}
+/* File row: name · dim dir · +a −d · ⚠ · editor labels (wrap under the name when narrow). */
+.tlgri,.tlgrm{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;width:100%;min-width:0;padding:2px 4px;margin:0;
+  background:none;border:none;border-radius:4px;color:var(--nx-t1,#dfe5ee);font:inherit;font-size:11px;text-align:left;cursor:pointer}
+.tlgri:hover,.tlgrm:hover,.tlgri:focus-visible,.tlgrm:focus-visible{background:var(--nx-hover,#1b1d20)}
+.tlgrm{color:var(--nx-t2,#a3a4ab)}
+.tlgrfn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlgrfd{flex:1 1 40px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-t3,#8d8f95);font-size:10px}
+.tlgrcf{flex:none;color:var(--nx-warn,var(--nx-err))}
+.tlgred{flex:1 1 100%;display:flex;gap:4px;min-width:0;overflow:hidden}
+.tlgred i{font-style:normal;font-size:10px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-rule,#252629);border-radius:4px;padding:0 4px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60%}
+.tlgred:empty{display:none}
+.tlgrs{font-size:10.5px;color:var(--nx-t3,#8d8f95);padding:2px 4px}

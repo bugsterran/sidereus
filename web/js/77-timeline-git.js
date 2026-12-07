@@ -1,8 +1,10 @@
 // ── Timeline toolbar «Changes» chip: files changed vs the chosen baseline in the followed session's repo (view only, metadata only) ──
 // Data: /api/git/diff?view=rail&base=<tlgBase> (numstat + base, no patch). Fetched by tlgTick only while the Timeline tab is shown.
 // Click opens the diff window at the same baseline; file tree, other baselines, untracked files and repo tabs live there (35c diffShow).
-// ★The right rail was removed: at 1100 it left the Gantt ~386px and hid most bar labels; one chip keeps the count at every width.
+// ★The old 400px right rail was removed: at 1100 it left the Gantt ~386px and hid most bar labels. The light «Changes» rail
+// (files of the sessions on the timeline) lives in 77b; this file feeds it through tlgC (tlgNext) and repaints it (tlgPaint).
 const TLG_TTL_S = 30;
+const TLG_RAIL_TTL_S = 60;   // repos only the 77b rail lists (not the followed session's): refreshed half as often
 let tlgSel = '';   // 's:'/'c:' cpKey (row click) or 'r:<repo>' (combo pick); '' = auto, latest active; kept across refresh by 97b (sidereus.tlgsel)
 const tlgC = {};   // repo (session root, else cwd, or a `repos` path) -> {at, d, busy}
 // ⚠★24 live repos measured, 0.07–0.13 s per rail fetch: every repo is fetched one at a time (tlgNext), so cap the list.
@@ -206,6 +208,7 @@ function tlgRestore(k){
   tlgWire();
 }
 function tlgPaint(){
+  if(typeof tlgRailPaint === 'function') tlgRailPaint();   // ⚠before the early returns: an open picker must not freeze the rail
   const el = document.getElementById('tlgb');
   if(!el) return;
   if(popIsOpen('ppop')) return;   // ⚠a repaint would replace the session picker's opener under its popover
@@ -222,14 +225,20 @@ function tlgFetch(tg, force){
     .then(j => { c.d = j; }, () => { if(!c.d) c.d = {ok: false}; })
     .then(() => { c.at = Date.now(); c.busy = false; tlgPaint(); tlgNext(); });
 }
-// One rail fetch in flight at a time: the followed repo first, then the followed session's other repos older than TLG_TTL_S.
+// One rail fetch in flight at a time: the followed repo, the followed session's other repos (TLG_TTL_S), then the 77b
+// rail's other repos (TLG_RAIL_TTL_S); deduped by ck, capped at TLG_MAX_REPOS.
 function tlgNext(){
   if(mainView !== 'time' || document.hidden) return;
   if(Object.keys(tlgC).some(k => tlgC[k].busy)) return;
   const tg = tlgTarget();
   if(!tg) return;
-  const now = Date.now(), e = [tg].concat(tg.mine).find(r => { const c = tlgC[r.ck]; return !c || now - c.at >= (tlgNoGit(c.d) ? TLG_NOGIT_TTL_S : TLG_TTL_S) * 1000; });
-  if(e) tlgFetch(e);
+  const seen = {}, q = [], nf = 1 + tg.mine.length;
+  [tg].concat(tg.mine, typeof tlgRailRepos === 'function' ? tlgRailRepos() : []).forEach((r, i) => {
+    if(!r || !r.ck || seen[r.ck]) return;
+    seen[r.ck] = 1; q.push({r, ttl: i < nf ? TLG_TTL_S : TLG_RAIL_TTL_S});
+  });
+  const now = Date.now(), e = q.slice(0, TLG_MAX_REPOS).find(x => { const c = tlgC[x.r.ck]; return !c || now - c.at >= (tlgNoGit(c.d) ? TLG_NOGIT_TTL_S : x.ttl) * 1000; });
+  if(e) tlgFetch(e.r);
 }
 // Called from poll() (2.5 s) and the tab switch; fetches at most once per TLG_TTL_S per repo, only while the Timeline is shown and visible.
 function tlgTick(){

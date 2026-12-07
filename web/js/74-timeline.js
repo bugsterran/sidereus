@@ -164,6 +164,7 @@ function paintTl(){
   tbSet('time', tlCtlHtml());
   const gk = tlgKeep(box);   // ⚠the head (with the «Changes» group) is rebuilt below; tlgRestore keeps the open picker's opener and focus
   const sc0 = box.querySelector('.tlscr'), scTop = sc0 ? sc0.scrollTop : 0;   // ⚠the rows scroller is rebuilt every repaint — keep its position
+  const rk = typeof tlgRailKeep === 'function' ? tlgRailKeep(box) : null;   // light «Changes» rail (77b): scroll/focus kept across the rebuild
   box.innerHTML = tlHead
     // ★No bands on the axis row (2026-09-18: mark spans only on bar rows, leave the time band alone
     // · it hurt visibility). Before, bands were laid in four places incl. the axis row and top graph row, and hatching covered
@@ -180,6 +181,7 @@ function paintTl(){
         + '<div class=tlfut id=tlfut hidden></div>'
         + '<div class=tlcur id=tlcur hidden></div>'
         + '<div class=tlcurp id=tlcurp hidden></div></div></div>'
+      + (typeof tlgRailHtml === 'function' ? tlgRailHtml() : '')
       + '<div class=tlnote>'
       + T('The end is <b>when the last record was written</b>, so it is slightly earlier than the real finish.') + ' '
       + T('Below is a <b>summary</b> of this window; click a bar to open its work log in a new window.') + ' '
@@ -189,6 +191,7 @@ function paintTl(){
   const sc1 = box.querySelector('.tlscr'); if(sc1 && scTop) sc1.scrollTop = scTop;
   tlWireCtl(apFo);
   tlgRestore(gk);
+  if(typeof tlgRailRestore === 'function') tlgRailRestore(rk);
   if(typeof tlPlKeyFit === 'function') tlPlKeyFit(box);   // after the group is back: its width decides the fold
   tlAxFit(box);
   tlAgeTick();

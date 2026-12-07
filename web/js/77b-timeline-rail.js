@@ -1,0 +1,310 @@
+// ── Timeline light «Changes» rail: files changed vs the chip's baseline, grouped by the session rows on the Gantt (metadata only) ──
+// Data = 77's rail replies (tlgC[ck].d: files[].own[{sid,main,lab,agent}] · conflict); 77 tlgNext fetches tlgRailRepos() and tlgPaint calls tlgRailPaint.
+// ★Docked right of the Gantt only while the track keeps TLG_RAIL_TRACK_MIN px (the old 400px rail left ~386px at 1100 and hid bar labels);
+// otherwise it folds to a 22px «Changes N» tab whose click opens an overlay. No diff body, commit list or pickers here.
+const TLG_RAIL_TRACK_MIN = 700, TLG_RAIL_WMIN = 240, TLG_RAIL_WMAX = 480, TLG_RAIL_WDEF = 280, TLG_RAIL_FMAX = 12;
+// Prefs: sidereus.tlgRail ('0' = closed, default open) · sidereus.tlgRailW. ⚠The old rail's tlgit/tlgw/tlgUntr are never read.
+let tlgRailOn = lsGet('sidereus.tlgRail', '1') !== '0';
+let tlgRailW = (v => v >= TLG_RAIL_WMIN && v <= TLG_RAIL_WMAX ? Math.round(v) : TLG_RAIL_WDEF)(+lsGet('sidereus.tlgRailW', TLG_RAIL_WDEF) || 0);
+let tlgRailFit = true;    // last measured fold check (tlgRailFitNow); paintTl rebuilds with it, the ResizeObserver corrects it
+let tlgRailOv = false;    // folded overlay open — survives repaints, never saved
+let tlgRailHk = '';       // hovered session key (tlgRailHi)
+let tlgRailRO = null;
+// feedW - name column - gap 12 - rail - gap 10 must leave the Gantt track TLG_RAIL_TRACK_MIN px.
+function tlgRailFits(feedW, nmW, railW){ return feedW - nmW - 12 - railW - 10 >= TLG_RAIL_TRACK_MIN; }
+// Rail width in [240, 480], never so wide the track drops under the limit (then 240 and the fold check fails).
+function tlgRailWClamp(w, feedW, nmW){
+  const lim = (feedW || 0) - (nmW || 0) - 22 - TLG_RAIL_TRACK_MIN;
+  return Math.round(Math.max(TLG_RAIL_WMIN, Math.min(TLG_RAIL_WMAX, lim, +w || TLG_RAIL_WDEF)));
+}
+// Session id of one timeline item: its own sid, else the `sess:`/`ext:` tid tail (same rule as 77 tlgFollow).
+function tlgRailItemSid(x){
+  if(x && x.sid) return String(x.sid);
+  const m = /^(?:sess|ext):.*\|([^|]+)$/.exec(String((x && x.tid) || ''));
+  return m ? m[1] : '';
+}
+// Session row groups drawn on the Gantt, in tlCurRows order, deduped by the 74 tlGroups key.
+function tlgRailSess(){
+  const out = [], seen = {};
+  for(const g of (tlCurRows || [])){
+    if(!g || !g.sess || !g.cwd) continue;
+    const key = 'S|' + (g.plat ? g.plat + '|' : '') + g.cwd;
+    if(seen[key]) continue;
+    seen[key] = 1;
+    const sids = [];
+    (g.items || []).forEach(x => { const s = tlgRailItemSid(x); if(s && sids.indexOf(s) < 0) sids.push(s); });
+    out.push({key, cwd: g.cwd, plat: g.plat || '', proj: g.proj || g.cwd.split('/').pop() || g.cwd, sids});
+  }
+  return out;
+}
+// tlgRepos entries a session group owns: its SESS row matched by sid, else by cwd + platform.
+function tlgRailLinks(s, repos){
+  return repos.filter(e => e.ss.some(x => (x.sid && s.sids.indexOf(x.sid) >= 0) || (x.cwd === s.cwd && (x.plat || '') === s.plat)));
+}
+// Repos the rail needs fetched ({ck,cwd,sid}, group order); 77 tlgNext queues them after the followed session's.
+function tlgRailRepos(){
+  const repos = typeof tlgRepos === 'function' ? tlgRepos() : [], out = [], seen = {};
+  for(const s of tlgRailSess()) for(const e of tlgRailLinks(s, repos)){
+    if(seen[e.ck]) continue;
+    seen[e.ck] = 1; out.push({ck: e.ck, cwd: e.cwd, sid: e.sid});
+  }
+  return out;
+}
+function tlgRailD(ck){ return (tlgC[ck] || {}).d || null; }
+// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f,own}],other:[{e,n}],st}]; st = 'files'|'none'|'wait'|'nogit'|'err'.
+// A tracked file joins every group whose sids contain one of its own[].sid; untracked (`new`) files are left out like the chip;
+// a file no group claims = one «+N other files» line under the first group linked to its repo.
+function tlgRailGroups(){
+  const repos = typeof tlgRepos === 'function' ? tlgRepos() : [];
+  const gs = tlgRailSess().map(s => Object.assign(s, {links: tlgRailLinks(s, repos), files: [], other: []}));
+  const seen = {}, rs = [];
+  gs.forEach(g => g.links.forEach(e => { if(!seen[e.ck]){ seen[e.ck] = 1; rs.push(e); } }));
+  for(const e of rs){
+    const d = tlgRailD(e.ck);
+    if(!d || !d.ok) continue;
+    let nOther = 0;
+    for(const f of (d.files || [])){
+      if(!f || f.new) continue;
+      const own = Array.isArray(f.own) ? f.own : [];
+      let hit = false;
+      for(const g of gs){
+        const mine = own.filter(o => o && g.sids.indexOf(o.sid) >= 0);
+        if(mine.length){ g.files.push({e, f, own: mine}); hit = true; }
+      }
+      if(!hit) nOther++;
+    }
+    const first = gs.find(g => g.links.indexOf(e) >= 0);
+    if(nOther && first) first.other.push({e, n: nOther});
+  }
+  gs.forEach(g => {
+    const ds = g.links.map(e => tlgRailD(e.ck));
+    g.st = g.files.length || g.other.length ? 'files'
+      : ds.some(d => !d) ? 'wait'                                   // ⚠unknown is not «No changes»
+      : ds.some(d => d.ok) ? 'none' : ds.every(d => tlgNoGit(d)) ? 'nogit' : 'err';
+  });
+  return gs.filter(g => g.links.length || g.files.length);
+}
+// Tracked changed files over the rail's repos, deduped by repo + path; null before any ok reply (the tab then shows no N).
+function tlgRailCount(){
+  const seen = {};
+  let ok = false, n = 0;
+  for(const r of tlgRailRepos()){
+    const d = tlgRailD(r.ck);
+    if(!d || !d.ok) continue;
+    ok = true;
+    for(const f of (d.files || [])){
+      const k = r.ck + '\n' + (f && f.path);
+      if(!f || f.new || seen[k]) continue;
+      seen[k] = 1; n++;
+    }
+  }
+  return ok ? n : null;
+}
+// Editor labels of one file: main = «Main session», else the Agent description, else the agent type; 2 then «+n».
+function tlgRailEds(own){
+  const ls = [];
+  own.forEach(o => { const l = o.main ? T('Main session', 'git') : (plStrip(o.lab || '') || o.agent || ''); if(l && ls.indexOf(l) < 0) ls.push(l); });
+  return ls.slice(0, 2).map(l => '<i>' + esc(l) + '</i>').join('') + (ls.length > 2 ? '<i class=tlgrem>+' + (ls.length - 2) + '</i>' : '');
+}
+// `multi` = the group spans 2+ repos: the repo name joins the folder text and title (same path in two repos read as one row twice).
+function tlgRailFile(x, multi){
+  const p = String(x.f.path || ''), i = p.lastIndexOf('/'), cf = !!x.f.conflict, rn = multi ? tlgRepoName(x.e.ck) : '';
+  const dir = [rn, i > 0 ? p.slice(0, i) : ''].filter(Boolean).join(' · ');
+  const tip = (rn ? rn + ' · ' : '') + p + (cf ? '\n⚠ ' + T('Also edited by another live session within 30 min:') : '');
+  return '<button type=button class=tlgri data-tlgrf data-ck="' + esc(x.e.ck) + '" data-p="' + esc(p) + '" title="' + esc(tip) + '">'
+    + '<span class=tlgrfn>' + esc(p.slice(i + 1)) + '</span><span class=tlgrfd>' + esc(dir) + '</span>'
+    + tlgNum(Math.max(0, +x.f.add || 0), Math.max(0, +x.f.del || 0))
+    + (cf ? '<span class=tlgrcf title="' + esc(T('Also edited by another live session within 30 min:') + '\n' + p) + '">⚠</span>' : '') + '<span class=tlgred>' + tlgRailEds(x.own) + '</span></button>';
+}
+// Group status line when it lists no file; ⚠no reply yet is «Not fetched yet», never «No changes».
+function tlgRailSt(st){
+  return st === 'wait' ? T('Not fetched yet') : st === 'none' ? T('No changes') : st === 'nogit' ? T('No git', 'repo') : st === 'err' ? T('Could not fetch the changes') : '';
+}
+function tlgRailGroupHtml(g){
+  const fs = g.files.slice(0, TLG_RAIL_FMAX), multi = g.links.length > 1 || g.files.some(x => x.e.ck !== g.files[0].e.ck);
+  const more = [];   // hidden files per repo: one «+N more» per ck, so each opens its own repo
+  g.files.slice(TLG_RAIL_FMAX).forEach(x => { const m = more.find(o => o.e.ck === x.e.ck); if(m) m.n++; else more.push({e: x.e, n: 1}); });
+  const nf = TV({msg: g.files.length === 1 ? '{n} file' : '{n} files', vars: {n: g.files.length}});
+  return '<div class=tlgrg data-k="' + esc(g.key) + '"><div class=tlgrgh title="' + esc(g.cwd) + '">'
+    + (typeof aiLogo === 'function' ? aiLogo(g.plat) : '') + '<i class="tlp c' + (typeof repoHue === 'function' ? repoHue(g.cwd) : 0) + '">' + esc(g.proj) + '</i>'
+    + (g.files.length ? '<span class=tlgrgn>' + esc(nf) + '</span>' : '') + '</div>'
+    + fs.map(x => tlgRailFile(x, multi)).join('')
+    + more.map(o => '<button type=button class=tlgrm data-tlgrm data-ck="' + esc(o.e.ck) + '" title="' + esc(o.e.ck) + '">'
+      + esc(multi ? TV({msg: '+{n} more in {r}', vars: {n: o.n, r: tlgRepoName(o.e.ck)}}) : TV({msg: '+{n} more', vars: {n: o.n}})) + '</button>').join('')
+    + g.other.map(o => '<button type=button class=tlgrm data-tlgrm data-ck="' + esc(o.e.ck) + '" title="' + esc(o.e.ck) + '">'
+      + esc(TV({msg: '+{n} other files in {r}', vars: {n: o.n, r: tlgRepoName(o.e.ck)}})) + '</button>').join('')
+    + (g.st !== 'files' ? '<div class=tlgrs>' + esc(tlgRailSt(g.st)) + '</div>' : '') + '</div>';
+}
+function tlgRailBody(){
+  const gs = tlgRailGroups();
+  return gs.length ? gs.map(tlgRailGroupHtml).join('') : '<div class=tlgrs>' + esc(T('No sessions with a repository on the timeline')) + '</div>';
+}
+function tlgRailTabInner(n){
+  return '<span class=tlgrtl>' + esc(T('Changes', 'chip')) + '</span>' + (n == null ? '' : ' <b class=tlgrtn>' + n + '</b>');
+}
+function tlgRailCls(){ return 'tlgr' + (tlgRailOn && tlgRailFit ? ' tlgrd' : ' tlgrf' + (tlgRailOv ? ' tlgro' : '')); }
+// Whole rail cell (74 paintTl puts it after .tlscr; 22b-timeline-rail.css places it in grid column 2).
+function tlgRailHtml(){
+  tlgRailFit = tlgRailFitNow(tlgRailFit);
+  const n = tlgRailCount(), CH = T('Changes', 'chip'), dk = tlgRailOn && tlgRailFit;
+  const xt = dk ? T('Hide the Changes rail') : T('Close the Changes overlay');
+  return '<div id=tlgr class="' + tlgRailCls() + '" style="--tlgr-w:' + tlgRailW + 'px">'
+    + '<button type=button class=tlgrt id=tlgrt aria-controls=tlgrp aria-expanded="' + (dk || tlgRailOv) + '" aria-label="' + esc(CH + (n == null ? '' : ' ' + n)) + '" title="' + esc(T('Show the Changes rail')) + '">' + tlgRailTabInner(n) + '</button>'
+    + '<div class=tlgrp id=tlgrp role=region aria-label="' + esc(CH) + '">'
+    + '<div class=tlgrgp id=tlgrgp role=separator aria-orientation=vertical title="' + esc(T('Drag to resize the Changes rail · double-click for default')) + '"></div>'
+    + '<div class=tlgrh title="' + esc(T('Files changed by the sessions on the timeline')) + '"><b>' + esc(CH) + '</b><span class=tlgrhn id=tlgrhn>' + (n == null ? '' : n) + '</span>'
+    + (typeof tlgBaseLabel === 'function' ? tlgBaseLabel(null) : '') + '<button type=button class=tlgrx id=tlgrx aria-label="' + esc(xt) + '" title="' + esc(xt) + '">×</button></div>'
+    + '<div id=tlgrb>' + tlgRailBody() + '</div></div></div>';
+}
+// Poll/fetch repaint: body + counts only (the cell, its scroll and classes stay); focus restored by dataset match.
+function tlgRailPaint(){
+  const b = document.getElementById('tlgrb');
+  if(!b) return;
+  const k = tlgRailKeep(document.getElementById('feed') || document);
+  const n = tlgRailCount(), t = document.getElementById('tlgrt'), hn = document.getElementById('tlgrhn');
+  if(t){ setHtml(t, tlgRailTabInner(n)); t.setAttribute('aria-label', T('Changes', 'chip') + (n == null ? '' : ' ' + n)); }
+  if(hn) hn.textContent = n == null ? '' : String(n);
+  if(setHtml(b, tlgRailBody())) tlgRailRestore(k, true);
+}
+// Scroll and focused control of the rail, matched later by dataset values (⚠never a selector built from a path).
+function tlgRailKeep(box){
+  const p = box && box.querySelector ? box.querySelector('#tlgrb') : null, ae = document.activeElement;
+  const r = box && box.querySelector ? box.querySelector('#tlgr') : null, inR = !!(r && ae && r.contains && r.contains(ae));
+  return {top: p ? p.scrollTop : 0, id: inR && ae.id ? ae.id : '', ck: inR && ae.dataset ? ae.dataset.ck : undefined,
+    p: inR && ae.dataset ? ae.dataset.p : undefined, f: inR && ae.dataset ? ('tlgrf' in ae.dataset ? 'f' : 'tlgrm' in ae.dataset ? 'm' : '') : ''};
+}
+function tlgRailRestore(k, bodyOnly){
+  const p = document.getElementById('tlgrb');
+  if(p && k && k.top && !bodyOnly) p.scrollTop = k.top;
+  if(k && (k.f || k.id)){
+    let el = null;
+    if(k.f) el = [].slice.call(document.querySelectorAll('#tlgr [data-tlgr' + k.f + ']')).find(x => x.dataset.ck === k.ck && (k.f === 'm' || x.dataset.p === k.p)) || null;
+    else el = document.getElementById(k.id);
+    if(el && el.focus) el.focus({preventScroll: true});
+  }
+  if(tlgRailHk) tlgRailHi(tlgRailHk);   // the rebuilt groups lost .tlghi
+  if(!bodyOnly) tlgRailWatch();
+}
+function tlgRailNmW(){
+  const c = document.querySelector('#feed .tlaxr > .tlnm');
+  if(c && c.offsetWidth) return c.offsetWidth;
+  if(typeof tlNmW === 'number' && tlNmW) return tlNmW;
+  return Math.min(340, Math.max(260, (window.innerWidth || 0) * 0.24));   // 20-timeline.css default clamp
+}
+function tlgRailFeedW(){
+  const f = document.getElementById('feed');
+  if(!f || !f.clientWidth) return 0;
+  const cs = getComputedStyle(f);
+  return f.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+}
+// Fold check from the live layout; `dflt` when #feed has no width yet (hidden tab).
+function tlgRailFitNow(dflt){
+  const fw = tlgRailFeedW();
+  if(!fw) return dflt;
+  const nm = tlgRailNmW();
+  return tlgRailFits(fw, nm, tlgRailWClamp(tlgRailW, fw, nm));
+}
+// Classes + width only (no rebuild): docked when the pref is open and it fits; a dock closes the overlay.
+function tlgRailApply(){
+  const r = document.getElementById('tlgr');
+  if(!r) return;
+  const fw = tlgRailFeedW();
+  if(fw){ const nm = tlgRailNmW(), w = tlgRailWClamp(tlgRailW, fw, nm); tlgRailFit = tlgRailFits(fw, nm, w); r.style.setProperty('--tlgr-w', w + 'px'); }
+  if(tlgRailOn && tlgRailFit) tlgRailOv = false;
+  const c = tlgRailCls();
+  if(r.className !== c) r.className = c;
+  const t = document.getElementById('tlgrt'), x = document.getElementById('tlgrx');
+  if(t) t.setAttribute('aria-expanded', String(!!((tlgRailOn && tlgRailFit) || tlgRailOv)));
+  if(x){ const xt = tlgRailOn && tlgRailFit ? T('Hide the Changes rail') : T('Close the Changes overlay'); x.title = xt; x.setAttribute('aria-label', xt); }
+}
+// ⚠One observer: #feed (viewport, pinned columns) + the name cell (column drag); class toggles never resize #feed, so no loop.
+function tlgRailWatch(){
+  tlgRailApply();
+  if(typeof ResizeObserver === 'undefined') return;
+  if(tlgRailRO) tlgRailRO.disconnect();
+  tlgRailRO = new ResizeObserver(() => tlgRailApply());
+  const f = document.getElementById('feed'), c = f && f.querySelector('.tlaxr > .tlnm');
+  if(f) tlgRailRO.observe(f);
+  if(c) tlgRailRO.observe(c);
+}
+// Tab: docks (and saves the pref) when it fits, else toggles the overlay. ⚠The overlay state is never saved.
+function tlgRailTab(){
+  if(tlgRailOv){ tlgRailOv = false; tlgRailApply(); return; }
+  if(tlgRailFitNow(tlgRailFit)){ tlgRailOn = true; lsSet('sidereus.tlgRail', '1'); }
+  else tlgRailOv = true;
+  tlgRailApply();
+}
+function tlgRailClose(){
+  if(tlgRailOn && tlgRailFit){ tlgRailOn = false; lsSet('sidereus.tlgRail', '0'); }
+  tlgRailOv = false;
+  tlgRailApply();
+  const t = document.getElementById('tlgrt');
+  if(t && t.focus) t.focus({preventScroll: true});
+}
+// File (path) or repo ('') -> the diff window at the baseline that repo's rail reply used; ck must be a rail repo.
+function tlgRailOpen(ck, path){
+  const r = tlgRailRepos().find(e => e.ck === ck);
+  if(!r) return;
+  const d = tlgRailD(ck);
+  loadDiff(r.cwd, path || '', d && d.ok && d.base ? 'b:' + d.base : 'work', '', r.sid);
+}
+// Marks the group of one session key (.tlghi); '' clears. Returns how many groups are marked.
+function tlgRailHi(key, root){
+  let n = 0;
+  [].slice.call((root || document).querySelectorAll('#tlgr .tlgrg')).forEach(el => {
+    const on = !!key && el.dataset.k === key;
+    el.classList.toggle('tlghi', on);
+    if(on) n++;
+  });
+  return n;
+}
+function tlgRailRowKey(t){
+  const r = t && t.closest ? t.closest('#feed .tlr[data-tlc]') : null;
+  return r ? 'S|' + (r.dataset.tlp ? r.dataset.tlp + '|' : '') + r.dataset.tlc : '';
+}
+document.addEventListener('mouseover', e => {
+  if(!document.getElementById('tlgr')) return;
+  const k = tlgRailRowKey(e.target);
+  if(k !== tlgRailHk){ tlgRailHk = k; tlgRailHi(k); }
+});
+document.addEventListener('mouseout', e => {
+  if(e.relatedTarget || !tlgRailHk) return;   // left the window
+  tlgRailHk = ''; tlgRailHi('');
+});
+document.addEventListener('click', e => {
+  const t = e.target, rail = t && t.closest ? t.closest('#tlgr') : null;
+  if(!rail){ if(tlgRailOv){ tlgRailOv = false; tlgRailApply(); } return; }   // outside click closes the overlay
+  if(t.closest('#tlgrt')) return tlgRailTab();
+  if(t.closest('#tlgrx')) return tlgRailClose();
+  const f = t.closest('[data-tlgrf],[data-tlgrm]');
+  if(f) tlgRailOpen(f.dataset.ck, 'tlgrf' in f.dataset ? f.dataset.p : '');
+});
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape' || !tlgRailOv) return;
+  tlgRailOv = false; tlgRailApply();
+  const t = document.getElementById('tlgrt');
+  if(t && t.focus) t.focus({preventScroll: true});
+});
+// Width grip on the panel's left edge (dragTrack ends on ev.buttons 0); double-click = default width.
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest && e.target.closest('#tlgrgp');
+  if(!g || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  document.documentElement.classList.add('tlgrdrag');
+  dragTrack(e, g, ev => {
+    const r = document.getElementById('tlgr'), p = r && r.querySelector('#tlgrp');
+    if(!p) return;
+    tlgRailW = tlgRailWClamp(p.getBoundingClientRect().right - ev.clientX, tlgRailFeedW(), tlgRailNmW());
+    tlgRailApply();
+  }, () => {
+    document.documentElement.classList.remove('tlgrdrag');
+    lsSet('sidereus.tlgRailW', String(tlgRailW));
+  });
+});
+document.addEventListener('dblclick', e => {
+  if(!(e.target.closest && e.target.closest('#tlgrgp'))) return;
+  e.stopPropagation();
+  tlgRailW = TLG_RAIL_WDEF;
+  lsDel('sidereus.tlgRailW');
+  tlgRailApply();
+});

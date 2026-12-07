@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Timeline: a light «Changes» rail on the right lists each session's changed files with +/- counts and who edited them. It is docked at wide screens and folds to a «Changes N» tab when the Gantt would get too narrow. Hovering a session row highlights its files, and clicking a file opens the diff window on it.
 - Security checks: Spring Boot / Spring Cloud repos also run a Spring rule set shipped with Sidereus (offline): actuator endpoints exposed, the gateway actuator endpoint on, Swagger/springdoc/springfox left on, `permitAll` on actuator/API-docs paths or every request, and error responses with stack traces. A Spring build file whose dependencies osv-scanner did not read shows «not checked» instead of a silent 0.
 - Pipelines: the «Security review» stage template checks Spring diffs for authentication/authorisation on every new or changed endpoint, actuator/Swagger exposure, keys in config, and gateway routes built from untrusted input.
 - The search palette (⌘K or «/») finds pipelines, tools and projects as well as sessions; «/» now opens it instead of focusing the current tab's search box (those boxes stay reachable by click or Tab), and does nothing while you type in a field or compose with an IME.

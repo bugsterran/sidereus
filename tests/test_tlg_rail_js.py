@@ -1,0 +1,142 @@
+"""Timeline light «Changes» rail (77b tlgRail*): files grouped by the Gantt's session rows via own[].sid, untracked left out,
+editor labels, fold check / width clamp, file click -> loadDiff at the reply's baseline, hover mark, prefs, unknown state."""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+
+from tests._load import js_all, js_fn
+from tests._node import node_e
+
+PRE = r"""
+const T = s => s, TV = j => j.msg.replace(/\{(\w+)\}/g, (a, k) => String(j.vars[k]));
+const R = {saved: {}, del: [], diff: []};
+let STORE = {}, SESS = [], tlCurRows = [];
+const tlgC = {}, TLG_MAX_REPOS = 30;
+const lsGet = (k, d) => k in STORE ? STORE[k] : d, lsSet = (k, v) => { R.saved[k] = v; }, lsDel = k => { R.del.push(k); };
+const document = {activeElement: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener(){}};
+const window = {innerWidth: 1920};
+function loadDiff(){ R.diff.push([].slice.call(arguments)); }
+function setHtml(){ return false; }
+function dragTrack(){}
+const txt = h => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+"""
+FIX = r"""
+SESS = [{sid: 's1', cwd: '/r/a', project: 'a', ageSec: 5}, {sid: 's2', cwd: '/r/b', project: 'b', ageSec: 9, plat: 'pi'},
+        {sid: 's3', cwd: '/r/c', project: 'c', ageSec: 20}];
+tlCurRows = [{sess: true, cwd: '/r/a', proj: 'a', items: [{tid: 'sess:/r/a|s1'}]},
+             {sess: false, cwd: '/r/a', type: 'Explore', items: [{tid: 'x', aid: 'a1'}]},
+             {sess: true, cwd: '/r/b', plat: 'pi', proj: 'b', items: [{tid: 'ext:pi|s2', sid: 's2'}]},
+             {sess: true, cwd: '/r/c', proj: 'c', items: [{tid: 'sess:/r/c|s3'}]}];
+tlgC['/r/a'] = {d: {ok: true, base: 'abc1234', files: [
+  {path: 'src/x.js', add: 3, del: 1, patch: 'SECRETPATCH', msg: 'SECRETMSG',
+   own: [{sid: 's1', main: true}, {sid: 's1', main: false, lab: '[pl:p/impl] Fix rail', agent: 'impl'}]},
+  {path: 'new.txt', new: true, add: 9, del: 0, own: [{sid: 's1', main: true}]},
+  {path: 'lib/<b>y.py', add: 1, del: 0, conflict: true, own: [{sid: 's2', main: false, lab: '', agent: 'worker'}]},
+  {path: 'z.md', add: 2, del: 2}]}};
+"""
+
+
+def run(body, store=None, fix=True):
+    src = js_all()
+    lets = "\n".join(m.group(0) for m in re.finditer(r"^let tlgRail\w+ = .*$", src, re.M))
+    consts = re.search(r"^const TLG_RAIL_TRACK_MIN = .*$", src, re.M).group(0)
+    fns = ("esc", "plStrip", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgNum", "tlgNoGit", "tlgRepoName",
+           "tlgRailFits", "tlgRailWClamp", "tlgRailItemSid", "tlgRailSess", "tlgRailLinks", "tlgRailRepos", "tlgRailD",
+           "tlgRailGroups", "tlgRailCount", "tlgRailEds", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
+           "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
+           "tlgRailTab", "tlgRailClose", "tlgRailOpen", "tlgRailHi")
+    esc = re.search(r"^const esc = .*?;$", src, re.M | re.S).group(0)
+    js = (PRE + "STORE = " + json.dumps(store or {}) + ";\n" + esc + "\n" + consts + "\n" + lets + "\n"
+          + "\n".join(js_fn(n) for n in fns[1:]) + "\n" + (FIX if fix else "") + body
+          + "\nprocess.stdout.write(JSON.stringify(R));")
+    r = subprocess.run(node_e(js), capture_output=True, text=True, timeout=20, encoding="utf-8")
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class TlgRail(unittest.TestCase):
+    def test_r1_groups_by_own_sid(self):
+        r = run("R.g = tlgRailGroups().map(g => ({k: g.key, f: g.files.map(x => x.f.path), o: g.other.map(o => o.e.ck + ':' + o.n), st: g.st}));"
+                "R.n = tlgRailCount(); R.h = tlgRailBody(); R.rp = tlgRailRepos();")
+        self.assertEqual(r["g"], [
+            {"k": "S|/r/a", "f": ["src/x.js"], "o": ["/r/a:1"], "st": "files"},      # z.md has no owner -> «other files»
+            {"k": "S|pi|/r/b", "f": ["lib/<b>y.py"], "o": [], "st": "files"},        # pi row joins by sid across repos
+            {"k": "S|/r/c", "f": [], "o": [], "st": "wait"}])
+        self.assertEqual(r["n"], 3)                                                  # new.txt (untracked) left out
+        self.assertEqual(r["rp"], [{"ck": "/r/a", "cwd": "/r/a", "sid": "s1"}, {"ck": "/r/b", "cwd": "/r/b", "sid": ""},
+                                   {"ck": "/r/c", "cwd": "/r/c", "sid": "s3"}])
+        h = r["h"]
+        self.assertIn("<i>Main session</i><i>Fix rail</i>", h)
+        self.assertIn("<i>worker</i>", h)
+        self.assertIn("+1 other files in a", h)
+        self.assertIn("Not fetched yet", h)
+        self.assertNotIn("new.txt", h)
+        self.assertIn("lib/&lt;b&gt;y.py", h)
+        self.assertNotIn("<b>y", h)
+        for leak in ("SECRETPATCH", "SECRETMSG", "[pl:"):
+            self.assertNotIn(leak, h)
+        self.assertIn("Also edited by another live session within 30 min:", h)
+
+    def test_r2_fold_and_clamp(self):
+        r = run("R.f = [[1708, 340], [1368, 340], [1092, 264], [892, 260]].map(a => tlgRailFits(a[0], a[1], 280));"
+                "R.w = [tlgRailWClamp(480, 1368, 340), tlgRailWClamp(100, 1708, 340), tlgRailWClamp(900, 1708, 340)];"
+                "tlgRailFit = false; R.h = txt(tlgRailHtml()); R.cls = tlgRailCls(); tlgRailFit = true; R.cls2 = tlgRailCls();")
+        self.assertEqual(r["f"], [True, True, False, False])
+        self.assertEqual(r["w"], [306, 240, 480])
+        self.assertEqual(1368 - 340 - 12 - r["w"][0] - 10, 700)
+        self.assertIn("Changes 3", r["h"])
+        self.assertEqual((r["cls"], r["cls2"]), ("tlgr tlgrf", "tlgr tlgrd"))
+
+    def test_r3_click_opens_diff_and_hover_marks_one_group(self):
+        r = run("tlgRailOpen('/r/a', 'src/x.js'); tlgC['/r/a'].d.base = ''; tlgRailOpen('/r/a', ''); tlgRailOpen('/etc', 'passwd');"
+                "const mk = k => ({dataset: {k}, on: false, classList: {toggle(c, v){ this.o.on = v; }}});"
+                "const els = ['S|/r/a', 'S|pi|/r/b'].map(mk); els.forEach(e => e.classList.o = e);"
+                "R.n = tlgRailHi('S|pi|/r/b', {querySelectorAll: () => els}); R.on = els.map(e => e.on);"
+                "tlgRailHi('', {querySelectorAll: () => els}); R.off = els.map(e => e.on);")
+        self.assertEqual(r["diff"], [["/r/a", "src/x.js", "b:abc1234", "", "s1"], ["/r/a", "", "work", "", "s1"]])
+        self.assertEqual((r["n"], r["on"], r["off"]), (1, [False, True], [False, False]))
+        self.assertIn('data-tlgrf data-ck="/r/a" data-p="src/x.js"', run("R.h = tlgRailBody();")["h"])
+
+    def test_r4_prefs(self):
+        r = run("R.on = tlgRailOn; R.w = tlgRailW;", {"sidereus.tlgit": "1", "sidereus.tlgw": "420", "sidereus.tlgUntr": "1"})
+        self.assertEqual((r["on"], r["w"]), (True, 280))
+        r = run("R.on = tlgRailOn; R.w = tlgRailW;", {"sidereus.tlgRail": "0", "sidereus.tlgRailW": "350"})
+        self.assertEqual((r["on"], r["w"]), (False, 350))
+        self.assertEqual(run("R.w = tlgRailW;", {"sidereus.tlgRailW": "9999"})["w"], 280)
+        r = run("tlgRailClose(); R.a = Object.assign({}, R.saved); tlgRailTab(); R.b = Object.assign({}, R.saved);"
+                "tlgRailFit = false; R.saved = {}; tlgRailTab(); R.ov = tlgRailOv; R.c = R.saved; tlgRailTab(); R.ov2 = tlgRailOv;")
+        self.assertEqual((r["a"], r["b"]), ({"sidereus.tlgRail": "0"}, {"sidereus.tlgRail": "1"}))
+        self.assertEqual((r["ov"], r["c"], r["ov2"]), (True, {}, False))   # overlay state is never saved
+
+    def test_two_repos_same_path_named_by_repo(self):
+        r = run("SESS[0].repos = ['/r/w']; const own = [{sid: 's1', main: true}];"
+                "tlgC['/r/a'].d.files.push({path: 'src/t.ts', add: 1, del: 0, own});"
+                "tlgC['/r/w'] = {d: {ok: true, base: '', files: [{path: 'src/t.ts', add: 2, del: 0, own}]}};"
+                "R.h = tlgRailBody(); R.d = (R.h.match(/class=tlgrfd>[^<]*/g) || []).map(s => s.slice(13));")
+        self.assertIn("a · src", r["d"])
+        self.assertIn("w · src", r["d"])
+        self.assertIn('title="w · src/t.ts"', r["h"])
+
+    def test_more_button_per_repo(self):
+        r = run("SESS[0].repos = ['/r/w']; const own = [{sid: 's1', main: true}];"
+                "for(let i = 0; i < 12; i++) tlgC['/r/a'].d.files.push({path: 'f' + i, add: 1, del: 0, own});"
+                "tlgC['/r/w'] = {d: {ok: true, files: [{path: 'g1', add: 1, del: 0, own}, {path: 'g2', add: 1, del: 0, own}]}};"
+                "R.m = (tlgRailBody().match(/<button[^>]*data-tlgrm[^>]*>[^<]*/g) || []).map(s => [s.match(/data-ck=\"([^\"]*)\"/)[1], s.replace(/^.*>/, '')]);")
+        self.assertEqual(r["m"], [["/r/a", "+1 more in a"], ["/r/w", "+2 more in w"], ["/r/a", "+1 other files in a"]])
+
+    def test_unknown_is_not_zero(self):
+        r = run("delete tlgC['/r/a']; R.n = tlgRailCount(); R.h = txt(tlgRailHtml()); R.b = tlgRailBody();")
+        self.assertIsNone(r["n"])
+        self.assertNotRegex(r["h"], r"Changes \d")
+        self.assertIn("Not fetched yet", r["b"])
+        self.assertNotIn("No changes", r["b"])
+        r = run("tlgC['/r/a'].d.files = []; tlgC['/r/c'] = {d: {ok: false, msg: 'Not a git repository.'}}; R.g = tlgRailGroups().map(g => g.st);")
+        self.assertEqual(r["g"], ["none", "wait", "nogit"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,7 +9,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: the keep rule for connected sessions lived only in the browser (`sessShown`), which can only keep groups the server sent; the server dropped live sessions idle past the window by mtime / in-window activity.
   - ⇒ the server emits an empty-segs row for every live sid (`timeline.py` `_tl_pick`/`_tl_sess_row`, `timeline_ext.py` `_ext_sess`/`_ext_tl`; test `tests/test_timeline_idle_live.py`).
   - ⚠Do not reintroduce an mtime cut that drops live sids.
-- ★**The right «Changes» rail is gone; a toolbar chip replaces it** (2026-10-17). Cause: at 1100 the 400px rail left the Gantt ~386px and hid most bar labels; the rail entries below are history.
+- ★**Light «Changes» rail: grid cell + fold, never a squeeze** (2026-12-08, 77b-timeline-rail.js · 22b-timeline-rail.css).
+  - Cause: a docked side panel takes width from the Gantt track, and a panel sized by its content sizes the rows area.
+  - ⇒ `#feed` is a 2-column grid only while `#tlgr` exists; the rail cell spans the axis + rows rows with an absolute panel, and docks only while `tlgRailFits` leaves the track ≥ 700px (else a 22px «Changes N» tab → overlay). A ResizeObserver on `#feed` + the name cell toggles classes only.
+  - ⚠Do not let rail content set a height, and do not dock below the 700px track — fold instead (1100/900 bar labels stay as before).
+- ★**The old 400px «Changes» rail was replaced by a toolbar chip** (2026-10-17); a light rail returned in 77b (entry above) that folds instead of squeezing. Cause: at 1100 the 400px rail left the Gantt ~386px and hid most bar labels; the old-rail entries below are history.
   - ⇒ `tlgChipHtml` (77, on the head line since 6cc16573) «[baseline badge] N files +a −d» (the word «Changes» is in aria-label/tooltip only), untracked excluded; «· ⚠ n shared» = rail files with `conflict` (tooltip lists paths only). Click = `loadDiff(cwd, '', b:<base>|work, '', sid)`; tree, baselines, untracked and repo tabs live in the diff window.
   - ⚠`tlgPaint` rewrites only `#tlgb` and clears the toolbar slot's `_sh`; without that, the next `tbSet` would compare against stale markup and skip a needed rewrite.
   - ⚠Fetch only from `tlgTick` while `mainView === 'time'` and the tab is visible, 30 s per cwd (`TLG_TTL_S`). Saved snapshot is `{sel}` only; old `sidereus.tlgit`/`tlgw`/`tlgUntr` prefs are ignored.
