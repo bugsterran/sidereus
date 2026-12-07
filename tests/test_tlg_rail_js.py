@@ -14,7 +14,7 @@ const T = s => s, TV = j => j.msg.replace(/\{(\w+)\}/g, (a, k) => String(j.vars[
 const R = {saved: {}, del: [], diff: []};
 let STORE = {}, SESS = [], tlCurRows = [];
 const tlgC = {}, TLG_MAX_REPOS = 30;
-const lsGet = (k, d) => k in STORE ? STORE[k] : d, lsSet = (k, v) => { R.saved[k] = v; }, lsDel = k => { R.del.push(k); };
+const lsGet = (k, d) => k in STORE ? STORE[k] : d, lsJson = (k, d) => k in STORE ? JSON.parse(STORE[k]) : d, lsSet = (k, v) => { R.saved[k] = v; }, lsDel = k => { R.del.push(k); };
 const document = {activeElement: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener(){}};
 const window = {innerWidth: 1920};
 function loadDiff(){ R.diff.push([].slice.call(arguments)); }
@@ -45,7 +45,7 @@ def run(body, store=None, fix=True):
     fns = ("esc", "plStrip", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgNum", "tlgNoGit", "tlgRepoName",
            "tlgRailFits", "tlgRailWClamp", "tlgRailItemSid", "tlgRailSess", "tlgRailLinks", "tlgRailRepos", "tlgRailD",
            "tlgRailGroups", "tlgRailCount", "tlgRailEds", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
-           "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
+           "tlgRailTree", "tlgRailBr", "tlgRailBrHtml", "tlgRailRepoHead", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
            "tlgRailTab", "tlgRailClose", "tlgRailOpen", "tlgRailHi")
     esc = re.search(r"^const esc = .*?;$", src, re.M | re.S).group(0)
     js = (PRE + "STORE = " + json.dumps(store or {}) + ";\n" + esc + "\n" + consts + "\n" + lets + "\n"
@@ -114,12 +114,40 @@ class TlgRail(unittest.TestCase):
 
     def test_two_repos_same_path_named_by_repo(self):
         r = run("SESS[0].repos = ['/r/w']; const own = [{sid: 's1', main: true}];"
-                "tlgC['/r/a'].d.files.push({path: 'src/t.ts', add: 1, del: 0, own});"
-                "tlgC['/r/w'] = {d: {ok: true, base: '', files: [{path: 'src/t.ts', add: 2, del: 0, own}]}};"
-                "R.h = tlgRailBody(); R.d = (R.h.match(/class=tlgrfd>[^<]*/g) || []).map(s => s.slice(13));")
-        self.assertIn("a · src", r["d"])
-        self.assertIn("w · src", r["d"])
+                "tlgC['/r/a'].d.files.push({path: 'src/t.ts', add: 1, del: 0, own}); tlgC['/r/a'].d.branch = 'main';"
+                "tlgC['/r/w'] = {d: {ok: true, base: '', branch: 'fix/<w>', files: [{path: 'src/t.ts', add: 2, del: 0, own}]}};"
+                "R.h = tlgRailBody(); R.sub = (R.h.match(/<div class=tlgrsub[^>]*>.*?<\\/div>/g) || []).map(txt);"
+                "R.hd = txt((R.h.match(/<button[^>]*data-tlgrgf[^>]*>.*?<\\/button>/) || [''])[0]);")
+        self.assertEqual(r["sub"], ["amain", "wfix/&lt;w&gt;"])              # each repo sub-header carries its own branch
+        self.assertNotIn("main", r["hd"])                              # multi-repo: no branch on the group header
+        self.assertIn("fix/&lt;w&gt;", r["h"])
         self.assertIn('title="w · src/t.ts"', r["h"])
+
+    def test_single_repo_branch_on_header(self):
+        r = run("tlgC['/r/a'].d.branch = 'feat/x'; R.h = tlgRailBody();"
+                "R.hd = txt((R.h.match(/<button[^>]*data-tlgrgf[^>]*data-k=\"S\\|\\/r\\/a\"[^>]*>.*?<\\/button>/) || [''])[0]);"
+                "tlgC['/r/a'].d.branch = ''; R.h2 = tlgRailBody();")
+        self.assertIn("feat/x", r["hd"])
+        self.assertNotIn("tlgrbr", r["h2"])                            # detached / unborn: nothing shown
+
+    def test_files_as_folder_tree(self):
+        r = run("const own = [{sid: 's1', main: true}]; tlgC['/r/a'].d.files = ["
+                "{path: 'src/cart/total.ts', add: 1, del: 0, own}, {path: 'src/cart/fmt.ts', add: 1, del: 0, own},"
+                "{path: 'src/ui/a/b/Btn.tsx', add: 1, del: 0, own}, {path: 'README.md', add: 1, del: 0, own}];"
+                "R.rows = (tlgRailBody().match(/class=(tlgrdir|tlgri)[^>]*style=\"--d:\\d+\"[^>]*>(<span class=tlgrfn>)?[^<]*/g) || [])"
+                ".map(x => x.match(/--d:(\\d+)/)[1] + ' ' + x.replace(/^.*>/, ''));")
+        self.assertEqual(r["rows"], ["0 src/", "1 cart/", "2 total.ts", "2 fmt.ts", "1 ui/a/b/", "2 Btn.tsx", "0 README.md"])
+
+    def test_fold_group_and_all(self):
+        r = run("tlgRailFoldSet(['S|/r/a'], true); R.s1 = R.saved['sidereus.tlgRailFold']; R.h = tlgRailBody();"
+                "tlgRailFoldSet(tlgRailSess().map(s => s.key), true); R.all = tlgRailAllFolded();"
+                "tlgRailFoldSet(tlgRailSess().map(s => s.key), false); R.none = tlgRailFold.length;",
+                {"sidereus.tlgRailFold": "[\"S|/r/c\", 3]"})
+        self.assertEqual(r["s1"], '["S|/r/c","S|/r/a"]')                # stored pref kept, non-strings dropped
+        self.assertIn('data-k="S|/r/a" aria-expanded="false"', r["h"])
+        self.assertNotIn("src/x.js", r["h"])                            # folded group hides its rows
+        self.assertIn("lib/&lt;b&gt;y.py", r["h"])                      # other groups stay open
+        self.assertEqual((r["all"], r["none"]), (True, 0))
 
     def test_more_button_per_repo(self):
         r = run("SESS[0].repos = ['/r/w']; const own = [{sid: 's1', main: true}];"

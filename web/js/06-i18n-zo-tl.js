@@ -29,4 +29,5 @@ Object.assign(I18N.ko, {
   'Hide the Changes rail': '변경 패널 숨기기', 'Close the Changes overlay': '변경 패널 닫기', 'Show the Changes rail': '변경 패널 보기',
   'Drag to resize the Changes rail · double-click for default': '드래그로 변경 패널 너비 조절 · 더블클릭하면 기본값',
   'Files changed by the sessions on the timeline': '타임라인 세션들이 바꾼 파일',
+  'Branch|git': '브랜치',
 });

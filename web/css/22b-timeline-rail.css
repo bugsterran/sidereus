@@ -36,7 +36,23 @@ html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
 /* Session group; .tlghi = the hovered Gantt session row's group. */
 .tlgrg{padding:5px 8px 6px;border-bottom:1px solid var(--nx-rule,#252629)}
 .tlgrg.tlghi{background:var(--nx-hover,#1b1d20);box-shadow:inset 2px 0 0 var(--nx-info,#3f6ea8)}
-.tlgrgh{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;margin-bottom:2px}
+.tlgrgh{display:flex;align-items:center;gap:5px;width:100%;min-width:0;font:inherit;font-size:11px;margin:0 0 2px;padding:1px 2px;
+  background:none;border:none;border-radius:4px;color:inherit;text-align:left;cursor:pointer}
+.tlgrgh:hover,.tlgrgh:focus-visible{background:var(--nx-hover,#1b1d20)}
+.tlgrgz .tlgrgh{margin-bottom:0}
+.tlgrgc{flex:none;width:9px;font-size:9px;color:var(--nx-t3,#8d8f95)}
+/* Branch chip (group header for one repo, sub-header per repo when the group spans repos). */
+/* Label on the right of the header (count follows it). ⚠flex-shrink 0 up to 45%: shrinking with the project name read «m…». */
+.tlgrbr{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;max-width:45%;min-width:0;margin-left:auto;padding:0 5px;
+  font-size:10px;line-height:15px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-rule,#252629);border-radius:4px}
+.tlgrbr + .tlgrgn{margin-left:4px}
+.tlgrbr svg{flex:none}
+.tlgrbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tlgrsub{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 4px 1px 16px;font-size:10.5px}
+.tlgrsn{flex:none;font-weight:600;color:var(--nx-t2,#a3a4ab)}
+.tlgrfa{flex:none;margin-left:auto;padding:0 6px;height:20px;font:inherit;font-size:10.5px;color:var(--nx-t2,#a3a4ab);
+  background:none;border:1px solid var(--nx-rule,#252629);border-radius:4px;cursor:pointer}
+.tlgrfa:hover,.tlgrfa:focus-visible{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-t3,#8d8f95)}
 .tlgrgh .tlp{font-style:normal;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tlgrgn{margin-left:auto;flex:none;font-size:10px;color:var(--nx-t3,#8d8f95)}
 /* File row: name · dim dir · +a −d · ⚠ · editor labels (wrap under the name when narrow). */
@@ -45,10 +61,14 @@ html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
 .tlgri:hover,.tlgrm:hover,.tlgri:focus-visible,.tlgrm:focus-visible{background:var(--nx-hover,#1b1d20)}
 .tlgrm{color:var(--nx-t2,#a3a4ab)}
 .tlgrfn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tlgrfd{flex:1 1 40px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-t3,#8d8f95);font-size:10px}
+.tlgri{padding-left:calc(4px + var(--d,0) * 12px)}
+/* Folder row of the file tree: depth via --d, dim, not clickable. */
+.tlgrdir{padding:2px 4px 0 calc(4px + var(--d,0) * 12px);font-size:10.5px;color:var(--nx-t3,#8d8f95);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tlgrcf{flex:none;color:var(--nx-warn,var(--nx-err))}
 .tlgred{flex:1 1 100%;display:flex;gap:4px;min-width:0;overflow:hidden}
 .tlgred i{font-style:normal;font-size:10px;color:var(--nx-t2,#a3a4ab);border:1px solid var(--nx-rule,#252629);border-radius:4px;padding:0 4px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60%}
 .tlgred:empty{display:none}
 .tlgrs{font-size:10.5px;color:var(--nx-t3,#8d8f95);padding:2px 4px}
+.tlgrfa + .tlgrx{margin-left:0}
