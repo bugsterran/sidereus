@@ -192,6 +192,12 @@ html[data-ui=next][data-ui] #strmd button.on:hover{background:color-mix(in srgb,
 /* Sent request: one status line in place of the request form (84j archSentHtml); spinner once the session is working */
 .archsent{display:inline-flex;align-items:center;gap:8px;margin:6px auto 0;padding:6px 12px;font-size:12.5px;color:var(--nx-t1,#dfe5ee);
   border:1px solid color-mix(in srgb,var(--nx-info,#5aa0ff) 45%,var(--nx-rule,#2a3442));border-radius:8px;background:color-mix(in srgb,var(--nx-info,#5aa0ff) 7%,var(--nx-panel,#12161d))}
+/* Requested map arrived (84jc archDoneHtml): stays above the map until × · tab dot (92) is ok-green and still, not the running pulse */
+.archdone{display:inline-flex;align-items:center;gap:8px;margin:6px 0 0;padding:6px 12px;font-size:12.5px;color:var(--nx-t1,#dfe5ee);
+  border:1px solid color-mix(in srgb,var(--nx-ok,#71c269) 45%,var(--nx-rule,#2a3442));border-radius:8px;background:color-mix(in srgb,var(--nx-ok,#71c269) 7%,var(--nx-panel,#12161d))}
+.archdonex{border:0;background:none;padding:0 2px;font-size:14px;line-height:1;cursor:pointer;color:var(--nx-t2,#909298)}
+.archdonex:hover{color:var(--nx-t1,#dfe5ee)}
+.mvdot.archdot{background:var(--nx-ok,#71c269);animation:none}
 /* Stop on a running request (84l2): error colour so the one destructive action on the line stands out; selector matches 05-controls' .wkrgb specificity */
 html[data-ui] .archsent .wkrgb.archstop{color:var(--nx-err,#e5534b);border-color:color-mix(in srgb,var(--nx-err,#e5534b) 60%,transparent);
   background:color-mix(in srgb,var(--nx-err,#e5534b) 12%,transparent);font-weight:600}

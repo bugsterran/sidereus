@@ -16,6 +16,6 @@ Object.assign(I18N.ko, {
   'In': '들어옴', 'Out': '나감', 'External': '외부', 'Include tests': '테스트 포함',
   'Click a module to see only its edges': '모듈을 누르면 그 모듈의 연결만 봅니다', 'Click again to open the code': '다시 누르면 코드 열기',
   'All edges': '모든 연결', '{n} indirect edges hidden — click a module for all': '간접 연결 {n}개 생략 — 모듈을 누르면 전부',
-  'Analysis requested': '분석 요청됨', 'Analysing': '분석 중', '{p} architecture diagram ready': '{p} 아키텍처 구조도 완성',
+  'Analysis requested': '분석 요청됨', 'Analysing': '분석 중', '{p} architecture diagram ready': '{p} 아키텍처 구조도 완성', 'Architecture diagram ready': '아키텍처 구조도 완성',
   'Stage {n}/{m}': '{n}/{m} 단계', 'Sidereus pipeline — read-only': '시데레우스 파이프라인 — 보기 전용', 'A diagram run is in progress for this project — session {s}': '이 프로젝트의 구조도 생성이 진행 중입니다 — 세션 {s}',
 });

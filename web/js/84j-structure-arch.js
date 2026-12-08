@@ -3,7 +3,7 @@
 // ⚠Evidence is file:line:symbol only (metadata); code opens on click through the existing popup (81 strPopOpenRel).
 // ⚠The request button never sends by itself: preview → a person presses confirm → /api/dm relay (AGENTS.md rule 7).
 const ARCH_PL = 'arch-map';
-const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', ly0: null, lyz: 1 };   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
+const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', ly0: null, lyz: 1 };   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
 const ARCH_DIR = 'TB';   // ★live map, 17 modules · 46 pairs: TB 917x1146px, 85 crossings · LR 2870x328px, 88 crossings
 
 // Fetch through fetch(), not getJSON: an allow-list refusal is a non-2xx whose JSON message must reach the screen.
@@ -251,17 +251,17 @@ function archPaint(box, head){
   if(!p){ box.innerHTML = '<div class="strtab archtab">' + head('') + '<div class=strload>' + esc(T('Pick a project.')) + '</div></div>'; return; }
   archFetch(p, false);
   const d = ARCH.cache[p], home = archHome(d), cands = archCands(home, SESS, p);
-  archSentFin(p, d);
+  archSentFin(p, d); archDoneSeen(p);
   if(ARCH.req && ARCH.req.p !== p) ARCH.req = null; if(typeof archXFix === 'function') archXFix(p, cands);   // 84m: export menu / brief preview follow the shown project
   const run = archRunOf(p);
   if(run && !ARCH.rsig) ARCH.rsig = [p, run.stage, run.n, run.sid].join('\t');   // first paint: a run ending before archTick's first look still refetches
   if(run) ARCH.req = null;   // ⚠one run per project: a live run closes the preview so no second request goes out
   if(ARCH.req && !cands.some(c => c.sid === ARCH.req.sid) && cands.length) ARCH.req.sid = cands[0].sid;
   // Poll repaints on every session change: same response + same view state keeps the drawing (no flicker, select keeps focus).
-  const sig = [p, LANG, ARCH.op, JSON.stringify(ARCH.req), typeof archXSig === 'function' ? archXSig(p) : '', ARCH.msg, archSentPh(p), run ? [run.stage, run.n, run.sid].join('/') : '', JSON.stringify(ARCH.sel), JSON.stringify(ARCH.flow || null), JSON.stringify([ARCH.scope, ARCH.lit, ARCH.nx, ARCH.ifx, ARCH.et, ARCH.dvf]), ARCH.tests, ARCH.full, typeof archReqSig === 'function' ? archReqSig(p) : '', cands.map(c => c.sid + (c.login ? '+' : '')).join(',')].join('\t');
+  const sig = [p, LANG, ARCH.op, JSON.stringify(ARCH.req), typeof archXSig === 'function' ? archXSig(p) : '', ARCH.msg, JSON.stringify(ARCH.done), archSentPh(p), run ? [run.stage, run.n, run.sid].join('/') : '', JSON.stringify(ARCH.sel), JSON.stringify(ARCH.flow || null), JSON.stringify([ARCH.scope, ARCH.lit, ARCH.nx, ARCH.ifx, ARCH.et, ARCH.dvf]), ARCH.tests, ARCH.full, typeof archReqSig === 'function' ? archReqSig(p) : '', cands.map(c => c.sid + (c.login ? '+' : '')).join(',')].join('\t');
   if(d && box._arj === d && box._arsig === sig && box.querySelector('.archtab')) return;
   box._arj = d; box._arsig = sig;
-  const msg = ARCH.msg ? '<div class=archmsg role=status>' + esc(ARCH.msg) + '</div>' : '';
+  const msg = archDoneHtml(p) + (ARCH.msg ? '<div class=archmsg role=status>' + esc(ARCH.msg) + '</div>' : '');   // «ready» line sits above .archbody in every branch
   if(!d){ box.innerHTML = '<div class="strtab archtab">' + head(esc(T('Loading…'))) + '' + archWaitHtml() + '</div>'; return; }
   const req = archReqHtml(ARCH.req, p, home, cands, ARCH.req && ARCH.req.busy, d);
   const pre = archReqBtn(p, home, cands, d) + (typeof archXBtn === 'function' ? archXBtn(d, p) : ''), pre0 = pre + (typeof archChkEntry === 'function' ? archChkEntry(d) : '');   // no-map states: security check entry too (84l)
@@ -403,6 +403,7 @@ document.addEventListener('click', ev => {
     if(hadF) kbHold('.archtab [data-arq]');
     return; }
   if(t.closest('[data-arx]')){ ARCH.req = null; paintStruct(); return; }
+  if(t.closest('[data-ardx]')){ ARCH.done = null; paintStruct(); buildMv(); return; }
   if(t.closest('[data-arifx]')){ ARCH.ifx = null; paintStruct(); return; }
   if(t.closest('[data-argo]')){ archSend(); return; }
   if(t.closest('[data-arf]')){ ARCH.msg = ''; archFetch(p, true); return; }

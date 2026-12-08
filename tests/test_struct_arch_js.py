@@ -20,6 +20,7 @@ FNS = ["mboxIn", "strHdBadge", "archRate", "archHeadNote", "archProvNote", "arch
 FNS.append("plCxHint")   # 48b: Codex recipient hint (archReqHtml calls it)
 FNS.append("archDevListHtml")   # deviation filter list (archPaint calls it)
 FNS += ["archLyHtml", "archLyZoomPut", "archLyZoom", "archLyClose"]   # focus layer (archPaint / click / Esc call them)
+FNS += ["archDoneHere", "archDoneSeen", "archDoneHtml", "archDoneDot"]   # 84jc: «ready» mark (tab dot + line above the map)
 def _read(p):
     with open(p, encoding="utf-8") as fh:
         return fh.read()
@@ -33,7 +34,8 @@ SEND = re.search(r"^async function archSend\(.*?^}", _REQ, re.S | re.M).group(0)
 PRE = "\n".join([
     "const LANG = 'ko';", i18n_prelude("LANG", ("T", "KE", "U", "TV")), "function sid8(s){ return String(s).slice(0, 8); }",
     "const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));",
-    "const ARCH_PL = 'arch-map', ARCH_DIR = 'TB'; const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, svg: {} };",
+    "const ARCH_PL = 'arch-map', ARCH_DIR = 'TB'; const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, svg: {}, done: null };",
+    "let MVS = 0; function buildMv(){ MVS++; }",
     "let ARCHRUN = {}, SESS = [], strOn = ['/r'], mainView = 'struct', strMode = 'arch', POSTS = [], PAINTS = 0;",
     "const ARCH_STAGES = ['읽기 계획', '모듈 그리기', '흐름 그리기', '검증', '개요 그리기', '개요 검증'], TLPL_ICON = {done: '✓', run: '◉', wait: '·', fail: '✕'};",
     "function plStepper(st, ci, mod){ return '<STEP ' + mod + ' ci=' + ci + '>' + st.map(x => x.st + ':' + x.nm).join(',') + '</STEP>'; }",
@@ -315,7 +317,7 @@ class StructArch(unittest.TestCase):
         self.assertEqual(r, [True, True])
 
     def test_sent_one_line_states(self):
-        # 요청됨 -> 분석 중 (spinner) once the session works -> line gone and one notice when a new map arrives.
+        # requested -> analysing (spinner) once the session works -> line gone and one «ready» line (no notice) when a new map arrives.
         r = run("const box = {innerHTML: '', querySelector(){ return null; }}, out = [];"
                 "ARCH.cache['/r'] = {ok: false, msg: 'none', empty: true}; ARCH.sent = {p: '/r', sid: 's1', id: 'Sidereus', at: 1000e3, base: ''};"
                 "SESS = [{sid: 's1', state: 'idle'}]; archPaint(box, head); out.push(box.innerHTML);"
@@ -333,8 +335,9 @@ class StructArch(unittest.TestCase):
         self.assertIn("분석 중", r[2])          # sticky through an idle gap between stages
         self.assertNotIn("archsent", r[3])
         self.assertIsNone(r[4])
-        self.assertEqual(r[5], ["r 아키텍처 구조도 완성"])
-        self.assertEqual(r[6], 1)               # exactly one alarm per request
+        self.assertEqual(r[5], [])              # no toast/note: the line above the map is the signal
+        self.assertEqual(r[3].count("class=archdone "), 1)
+        self.assertEqual(r[6], 0)
 
     def test_request_button_says_it_sends_and_no_home_says_what_to_do(self):
         # The header button relays to a session (not a local redraw); an installed package has no repo to run the pipeline from.
@@ -386,12 +389,81 @@ class StructArch(unittest.TestCase):
                 "ARCH.sent = {p: '/r', sid: 's1', id: 'x', at: 1000, base: '', ph: 'sent'}; const out = [];"
                 "out.push(archTick(1000 + 5000));"                        # too soon
                 "ARCH.load['/r'] = 1; out.push(archTick(1000 + 31000)); delete ARCH.load['/r'];"   # one in flight
-                "mainView = 'tl'; out.push(archTick(1000 + 31000)); mainView = 'struct';"          # tab not visible
-                "document.hidden = true; out.push(archTick(1000 + 31000)); document.hidden = false;"
-                "out.push(archTick(1000 + 31000));"                       # fetch -> map -> request closed
-                "out.push(archTick(1000 + 90000), FETCHES.length, NOTES.length, ARCH.sent);"
+                "document.hidden = true; out.push(archTick(1000 + 31000)); document.hidden = false;"   # hidden browser tab
+                "mainView = 'tl'; out.push(archTick(1000 + 31000));"      # another view still polls: fetch -> map -> request closed
+                "out.push(archTick(1000 + 90000), FETCHES.length, NOTES.length, ARCH.sent, POSTS.length);"
                 "console.log(JSON.stringify(out));")
-        self.assertEqual(r, [False, False, False, False, True, False, 1, 1, None])
+        self.assertEqual(r, [False, False, False, True, False, 1, 0, None, 0])
+
+    # A map whose arrival the test controls: archFetch marks the load in flight, done() lands it like 84j's .then.
+    LAND = ("let land = null; archFetch = (p, f) => { FETCHES.push([p, f]); ARCH.load[p] = 1;"
+            " land = () => { delete ARCH.load[p]; ARCH.cache[p] = Object.assign({ok: true, commit: 'c1'}, " + json.dumps({"modules": MODS, "edges": EDGES}) + ");"
+            " archSentFin(p, ARCH.cache[p]); }; };"
+            "globalThis.archMmd = s => '<M/>'; const box = {innerHTML: '', querySelector(){ return null; }}, AT = 1000e3;"
+            "ARCH.sent = {p: '/r', sid: 's1', id: 'x', at: AT, base: '', ph: 'sent'};"
+            "SESS = [{sid: 's1', state: 'idle', plrun: [{name: 'arch-map', t1: AT / 1000 + 10, end: 1}]}];")
+
+    def test_R1_offtab_request_closes(self):
+        r = run(self.LAND + "mainView = 'pipe'; const out = [];"
+                "document.hidden = true; out.push(archTick(AT + 5000), FETCHES.length); document.hidden = false;"   # hidden: nothing
+                "out.push(archTick(AT + 5000), FETCHES.length);"         # run end in SESS plrun pulls at once, off-tab
+                "out.push(archTick(AT + 40000), FETCHES.length);"        # poll due but the load is in flight
+                "land(); out.push(ARCH.sent, ARCH.done && ARCH.done.p, ARCH.done && ARCH.done.seen);"
+                "out.push(archTick(AT + 80000), FETCHES.length, PAINTS, NOTES.length, POSTS.length);"
+                "console.log(JSON.stringify(out));")
+        self.assertEqual(r[:6], [False, 0, True, 1, False, 1])
+        self.assertEqual(r[6:9], [None, "/r", 0])                   # closed as done, not seen
+        self.assertEqual(r[9:], [False, 1, 0, 0, 0])                # no more fetches, Structure never painted, no notice, no POST
+
+    def test_R2_tab_dot_until_view_opened(self):
+        r = run(self.LAND + "mainView = 'pipe'; archTick(AT + 5000); land(); const out = [archDoneDot(), MVS];"
+                "mainView = 'struct'; strOn = ['/o']; ARCH.cache['/o'] = {ok: false, msg: 'none', empty: true}; archPaint(box, head);"
+                "out.push(archDoneDot(), box.innerHTML.includes('archdone'));"   # another project: the dot survives, no line there
+                "strOn = ['/r']; archPaint(box, head); out.push(archDoneDot(), MVS, box.innerHTML, NOTES.length, POSTS.length);"
+                "ARCH.done = {p: '/x/<b>', at: AT, seen: 0}; out.push(archDoneDot());"
+                "console.log(JSON.stringify(out));")
+        self.assertIn('class="mvdot archdot"', r[0])
+        self.assertIn('title="r 아키텍처 구조도 완성"', r[0])
+        self.assertEqual(r[1], 1)                                     # tab bar rebuilt once on completion
+        self.assertIn("archdot", r[2])
+        self.assertFalse(r[3])
+        self.assertEqual(r[4], "")                                    # opened that project's architecture view: dot clears
+        self.assertEqual(r[5], 2)
+        self.assertIn("아키텍처 구조도 완성 · 15:00", r[6])
+        self.assertEqual(r[7:9], [0, 0])
+        self.assertIn('title="&lt;b&gt; 아키텍처 구조도 완성"', r[9])   # project name escaped, never through T()
+
+    def test_R3_line_until_dismiss_or_other_project(self):
+        r = run("globalThis.archMmd = s => '<M/>'; const box = {innerHTML: '', querySelector(){ return null; }}, out = [];"
+                "ARCH.cache['/r'] = Object.assign({ok: true, commit: 'c1'}, " + json.dumps({"modules": MODS, "edges": EDGES}) + ");"
+                "ARCH.cache['/o'] = {ok: false, msg: 'none', empty: true}; ARCH.done = {p: '/r', at: 1000e3, seen: 0};"
+                "archPaint(box, head); out.push(box.innerHTML); archPaint(box, head); out.push(box.innerHTML);"   # repaint: still there
+                "strOn = ['/o']; archPaint(box, head); out.push(ARCH.done); strOn = ['/r']; archPaint(box, head); out.push(box.innerHTML);"
+                "ARCH.done = {p: '/r', at: 1000e3, seen: 1}; archPaint(box, head); out.push(box.innerHTML);"
+                "ARCH.done = null; archPaint(box, head); out.push(box.innerHTML, NOTES.length, POSTS.length);"   # what the × handler does
+                "console.log(JSON.stringify(out));")
+        h = r[0]
+        self.assertIn("<div class=archdone role=status><span>아키텍처 구조도 완성 · 15:00</span>", h)
+        self.assertIn('data-ardx title="닫기" aria-label="닫기">×</button>', h)
+        self.assertLess(h.index("class=archdone "), h.index("<div class=archbody"))   # above the map
+        self.assertIn("class=archdone ", r[1])
+        self.assertIsNone(r[2])                                       # another project picked: gone
+        self.assertNotIn("archdone", r[3])
+        self.assertIn("archdone", r[4])
+        self.assertNotIn("archdone", r[5])
+        self.assertEqual(r[6:], [0, 0])
+        self.assertIn("if(t.closest('[data-ardx]')){ ARCH.done = null; paintStruct(); buildMv(); return; }", _SRC)
+
+    def test_R4_on_view_no_dot(self):
+        r = run(self.LAND + "archTick(AT + 5000); land(); const out = [ARCH.done.seen, archDoneDot(), MVS];"
+                "archPaint(box, head); out.push(box.innerHTML.includes('class=archdone '), MVS, NOTES.length, POSTS.length);"
+                "console.log(JSON.stringify(out));")
+        self.assertEqual(r, [1, "", 0, True, 0, 0, 0])
+
+    def test_R2_tab_dot_wired_in_buildmv(self):
+        tabs = _read(_SRC_P.replace("84j-structure-arch.js", "92-mainview-tabs.js"))
+        self.assertIn("(k === 'struct' && typeof archDoneDot === 'function' ? archDoneDot() : '')", tabs)
+        self.assertNotIn("note(", re.search(r"^function archSentFin\(.*?^}", _REQ, re.S | re.M).group(0))
 
     def test_server_message_shown(self):
         r = run("ARCH.cache['/r'] = {ok: false, msg: '<허용 목록에 없는 저장소>'}; const box = {innerHTML: '', querySelector(){ return null; }};"

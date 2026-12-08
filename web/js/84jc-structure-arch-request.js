@@ -108,30 +108,59 @@ function archSentHtml(p, now){
   return '<div class="archsent run" role=status><i class=archspin></i><span>' + esc(T('Analysing') + ' · ')
     + '<span data-arel>' + esc(archEl(q, now || Date.now())) + '</span></span></div>';
 }
-// The map arrived for the open request: close it and raise one in-page notice.
-// ⚠note() (40b), not toast(): card toasts are server bell history and their click posts a read key.
+// The map arrived for the open request: close it and mark it done (ARCH.done) — a tab dot until seen, a line above the map until dismissed.
+// ⚠No toast, no bell entry, no OS/browser notification: the dot and the line are the whole signal.
 function archSentFin(p, d){
   const q = ARCH.sent;
   if(!q || q.p !== p || !archSentDone(d, q)) return false;
   ARCH.sent = null;
-  note(T('{p} architecture diagram ready').replace('{p}', archBase(p)));
+  const seen = archDoneHere(p) ? 1 : 0;
+  ARCH.done = { p, at: Date.now(), seen };
+  if(!seen && typeof buildMv === 'function') buildMv();   // 92: Structure tab dot
   return true;
 }
-// While a request is open and its project is on screen: re-read the map every ~30s (one in flight); a run end pulls at once.
-// ⚠No fetch for a hidden tab or another view; archSentFin clears ARCH.sent on the map, which ends the polling.
+// The person is looking at p's architecture view right now.
+function archDoneHere(p){ return mainView === 'struct' && strMode === 'arch' && strOn[0] === p; }
+// archPaint(p): p's done mark becomes seen (tab dot clears); a seen mark for another project is dropped, an unseen one survives other picks.
+function archDoneSeen(p){
+  const d = ARCH.done;
+  if(!d) return;
+  if(d.p !== p){ if(d.seen) ARCH.done = null; return; }
+  if(!d.seen){ d.seen = 1; if(typeof buildMv === 'function') buildMv(); }
+}
+// Line above the map until its × (data-ardx); '' when p has no done mark.
+function archDoneHtml(p){
+  const d = ARCH.done;
+  if(!d || d.p !== p) return '';
+  return '<div class=archdone role=status><span>' + esc(T('Architecture diagram ready') + ' · ' + CLK(new Date(d.at))) + '</span>'
+    + '<button type=button class=archdonex data-ardx title="' + esc(T('Dismiss')) + '" aria-label="' + esc(T('Dismiss')) + '">×</button></div>';
+}
+// Structure tab dot (92 buildMv) while the done mark is unseen; ⚠the project name is substituted after T(), never passed through it.
+function archDoneDot(){
+  const d = ARCH.done;
+  return d && !d.seen ? '<i class="mvdot archdot" title="' + esc(T('{p} architecture diagram ready').replace('{p}', archBase(d.p))) + '"></i>' : '';
+}
+// Server run: on the architecture view only. Open request: on any view — a run end seen in SESS plrun pulls the map once,
+// else one re-read per ARCH_POLL_MS, never while one is in flight; repaint and elapsed text only when its project is on screen.
+// ⚠At most one /api/arch per 30 s per open request, none while document.hidden; archSentFin clears ARCH.sent on the map, which ends the polling.
 const ARCH_POLL_MS = 30000;
 function archTick(now){
-  if(mainView !== 'struct' || strMode !== 'arch' || document.hidden) return false;
-  // Server run: repaint on a stage change, refresh elapsed in place; its end pulls the new map at once.
-  const p = strOn[0] || '', sr = archRunOf(p), rs = sr ? [p, sr.stage, sr.n, sr.sid].join('\t') : '', was = ARCH.rsig || '';
-  if(rs !== was){ ARCH.rsig = rs; paintStruct();
-    if(!rs && was.split('\t')[0] === p && !ARCH.load[p]){ archFetch(p, true); return true; } }
-  else if(sr){ const el = document.querySelector('.archrun [data-arel]'); if(el) el.textContent = archRunEl(sr, now); }
+  if(document.hidden) return false;
+  const on = mainView === 'struct' && strMode === 'arch';
+  let sr = null;
+  if(on){   // repaint on a stage change, refresh elapsed in place; the run's end pulls the new map at once
+    const p = strOn[0] || '', was = ARCH.rsig || '';
+    sr = archRunOf(p);
+    const rs = sr ? [p, sr.stage, sr.n, sr.sid].join('\t') : '';
+    if(rs !== was){ ARCH.rsig = rs; paintStruct();
+      if(!rs && was.split('\t')[0] === p && !ARCH.load[p]){ archFetch(p, true); return true; } }
+    else if(sr){ const el = document.querySelector('.archrun [data-arel]'); if(el) el.textContent = archRunEl(sr, now); }
+  }
   const q = ARCH.sent;
-  if(!q || strOn[0] !== q.p) return false;
-  const r = archSentRun(q.p), ph = archSentPh(q.p);
-  if(ph !== q.ph){ q.ph = ph; paintStruct(); }
-  else if(!sr){ const el = document.querySelector('.archsent [data-arel]'); if(el) el.textContent = archEl(q, now); }
+  if(!q) return false;
+  const here = on && strOn[0] === q.p, r = archSentRun(q.p), ph = archSentPh(q.p);   // phase is tracked off-view too
+  if(ph !== q.ph){ q.ph = ph; if(here) paintStruct(); }
+  else if(here && !sr){ const el = document.querySelector('.archsent [data-arel]'); if(el) el.textContent = archEl(q, now); }
   const end = !!(r && r.end) && !q.endF;
   if(ARCH.load[q.p] || !(end || now - (q.polled || q.at) >= ARCH_POLL_MS)) return false;
   q.polled = now; if(end) q.endF = 1;
@@ -150,6 +179,7 @@ async function archSend(){
       plreq: { kind: 'req', pipeline: ARCH_PL, repo: q.p } });   // server records who received it (state `plReq`)
     if(!j || !j.ok) throw new Error((j && (j.error || j.err)) || '?');   // ⚠ok first: nothing went out, remember nothing
     const m = plMem(); m[cur.sid] = { name: ARCH_PL, at: Date.now() }; lsSetJson('sidereus.plrun', m);   // same lighting memo as 48b plRunSend
+    if(ARCH.done && ARCH.done.p === q.p) ARCH.done = null;   // a new request replaces the last «ready» mark
     ARCH.req = null; ARCH.msg = ''; ARCH.sent = { p: q.p, sid: cur.sid, id: cur.id, at: Date.now(), ph: 'sent',
       base: d && d.ok && !d.empty ? String(d.commit || '') : '' };   // base: a map with another commit means done
   }catch(e){ q.busy = false; ARCH.msg = T('Could not send') + ': ' + T((e && e.message) || e); }

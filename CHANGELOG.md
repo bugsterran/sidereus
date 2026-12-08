@@ -51,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Status bar: a 5-hour or 7-day window with no reset time and no usage reads «left ?» in the bar, its tooltip and the quota layer, like the quota dialog (was «left 100%»); the 7-day used amount falls back to the measured weekly sum when the current-window body is missing.
 - Chat box, Attention reply and work-popup composer: the Enter that commits Korean/Japanese IME input in Safari no longer sends the message; a network failure in the chat box or composer shows the translated connection error instead of the browser's raw «Failed to fetch».
 - Participants: «Unread» counts only messages in the room or DM you are viewing, like the other columns.
+- Structure: a requested architecture analysis that finishes while you are on another tab now closes on its own, marks the Structure tab with a dot, and shows «Architecture diagram ready» above the map until dismissed.
 - Pipelines and the tour: the demo command for a cloned copy is `cd <dir> && python3 -m sidereus start --demo`, so it works when pasted in any folder.
 
 ## [0.25.0] - 2026-12-02

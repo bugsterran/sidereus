@@ -39,6 +39,7 @@ function buildMv(){
     +'" tabindex="'+(mainView===k?0:-1)+'" title="'+esc(lab+' — '+T('Shortcut')+' '+(++kbN)+' · ? '+T('help'))+'">'+tabIco(k)+'<span class=mvl>'+lab+'</span>'
     + (k === 'time' && (nRun || nWork) ? '<i class=mvdot title="'+esc([nRun ? T('{n} subagents running', 'tab').replace('{n}', nRun) : '', nWork ? T('{n} sessions working', 'tab').replace('{n}', nWork) : ''].filter(Boolean).join(' · '))+'"></i>' : '')
     + (k === 'pipe' && nPl ? plLiveDot(nPl) : '')
+    + (k === 'struct' && typeof archDoneDot === 'function' ? archDoneDot() : '')   // requested architecture map arrived, not yet seen (84jc)
     + (k === 'chat' && nMsg ? '<i class="mvnum mvmsg" title="'+T('{n} new unseen messages').replace('{n}', nMsg)+'">'+nMsg+'</i>' : '')
     + '</button>';
   // A tab whose feature is off falls back to the timeline (only once /api/state has said so) and is remembered for the next load (05 restore).

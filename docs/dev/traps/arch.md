@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **An «Architecture» request finished off-tab stayed open** (84jc `archTick` · `archSentFin` · `ARCH.done`).
+  - Cause: `archTick` re-read the map only on the architecture view, so a request finished while the person was on Pipelines never closed and nothing said it was ready.
+  - ⇒ The request part polls on any view (run end in SESS `plrun` → one fetch, else one per `ARCH_POLL_MS`, never while `ARCH.load`); `archSentFin` sets `ARCH.done` — Structure tab dot (92) until that view opens, then a line above the map until ×.
+  - ⚠No toast, bell entry or OS/browser notification — the dot and the line are the whole signal.
+  - ⚠No fetch while `document.hidden`; at most one `/api/arch` per 30 s per open request. Test: `tests/test_struct_arch_js.py` `test_R1_offtab_request_closes`.
+
 - **Switching project or tests filter closes the cell panel** (`web/js/81-structure-panel.js` `strPickProj` · `#strtf` onchange).
   - Cause: `strPan` holds the old snapshot's area/cell key; the new project or filter has no such key, so the panel stayed and read «This area does not exist at this point».
   - ⇒ Both reset `strPan = null` next to `strZoom = ''`.
@@ -346,7 +352,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Drill-down list starts folded, inside the map** (2026-10-05: the open list's 3/5 share cut the map 499 → 188px; a folded card as its own row still cost 73px). ⇒ `.strpnC` is rendered inside `.strwrap` on the zoomed area's 20px header band (80-structure.js) — map 575/535/531px before and after at 900/1100/1440; «Show list» (`sidereus.strpnl`). ⚠The `:has(.strpnL)` split rule must skip `.strpnC`, or the folded panel still takes 3/5.
 - **«Architecture» request done = a map with a new commit, not «a map exists»** (84j `archSentDone`).
   - Cause: a request sent from a «stale» map already has modules on screen; «has modules» would close it at once.
-  - ⇒ `ARCH.sent.base` keeps the commit on screen at send ('' when empty); done = modules + commit ≠ base. The completion notice is `note()`.
+  - ⇒ `ARCH.sent.base` keeps the commit on screen at send ('' when empty); done = modules + commit ≠ base. Completion sets `ARCH.done` (tab dot + line above the map), no notice.
   - ⚠Not `toast(c)`: card toasts are server bell history and their click posts a read key to `/api/cards/read`.
 - **arch-map runs from a project with its own pipelines leave no `plrun`** (`sidereus/arch_track.py` `runs`, `48h-pipeline-sidereus.js`).
   - Cause: `hooks/pl_flow.py:137` never borrows another project's pipelines when the cwd has its own, so arch-map (defined in the Sidereus repo) gets no runs.json entry.
