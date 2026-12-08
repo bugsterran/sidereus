@@ -14,6 +14,7 @@ from sidereus.live import (_MBOX_LAB_RE, _blocked, _ctx_window, _model_win, _par
 from sidereus.gitinfo import _git_state, _wt_of, git_branch, repos_wt, session_repos
 from sidereus.agents import _DESC_TOOLS, _bg_show, _subs_mt, _subs_newer, plm_of
 from sidereus.agents_wf import WF_HIST_N, WF_HIST_S, WF_KEEP_S, team_info, wf_public, wf_runs
+from sidereus.write_repos import merge_written, session_wrepos
 from sidereus.usage_index import _uidx, _uidx_lock
 from sidereus.cards import _WRECK_BY_CWD, _note_lock, _recent_transcripts, wreck_of
 from sidereus.usage import _sid_proj
@@ -333,6 +334,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
     # ⚠Key order and call order match the pre-split literal (helpers are splatted in place).
     win, win_src = _ctx_window(p.get("model"), p.get("ctx") or 0, fp)
     st0, o, got, dead = _row_state(mt, now, live, p, stale)
+    _rw = merge_written(session_repos(fp, mt, p.get("cwd")), session_wrepos(fp, mt, p.get("cwd")))
     return {
         "id": _sid8(p.get("sid") or os.path.basename(fp)),
         "sid": p.get("sid") or "",        # ★full session id — used to build the `claude --resume` command (8 chars is not enough)
@@ -358,7 +360,8 @@ def _session_row(fp, mt, now, live, p, stale=False):
         "humanAt": int(p.get("humanAt") or 0),   # newest real human prompt (time only): attention holds an unanswered «ask» card until it moves
         "tailAt": int(p.get("tailAt") or 0),     # oldest record time of the parsed tail (0 = unknown); attention no longer reads it — humanAt comes from a deep scan when the tail has no human line
         "bytes": (lambda: (os.path.getsize(fp) if os.path.exists(fp) else 0))(),  # transcript size
-        **_row_repos_wt(p.get("cwd"), session_repos(fp, mt, p.get("cwd"))),   # repos touched · wt {root, main, name}
+        # repos touched (+ roots written outside them) · wt {root, main, name} · wrepos = roots written, absent = unknown
+        **_row_repos_wt(p.get("cwd"), _rw[0]), **({"wrepos": _rw[1]} if _rw[1] is not None else {}),
         # mbox = this session's mailbox id (including guesses) · mboxSrc = its source (weak = not an invite target); one lookup per row
         **dict(zip(("mbox", "mboxSrc"), mbox_of(p.get("cwd")))),
         "cost": round(_projcost_of(p.get("cwd")), 2),   # ★project total (not per session — comment above)

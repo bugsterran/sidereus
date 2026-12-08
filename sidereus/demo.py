@@ -361,7 +361,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "sub": sub, "bgs": CART_BGS if s["k"] == "cart" else INV_BGS(now, a) if s["k"] == "inv" else [],
                 "mon": [], "wf": self.wf_runs(s["k"]),
                 "runmin": {"sub": len(sub), "bg": 0} if sub else {}, "kind": "system", "ageSec": age, "cmp": None, "humanAt": 0, "tailAt": 0,
-                "bytes": s["ctx"] * 40, "repos": [s["cwd"]],   # like git toplevel: a worktree session's repo is its worktree
+                "bytes": s["ctx"] * 40, "repos": [s["cwd"]], "wrepos": [s["cwd"]],   # like git toplevel: a worktree session's repo is its worktree
                 "wt": {"root": s["cwd"], "main": "" if s["cwd"] == REPOS[s["repo"]][0] else REPOS[s["repo"]][0],
                        "name": s["cwd"].rsplit("/", 1)[-1]},
                 "mbox": s["mbox"], "mboxSrc": "identity", "cost": s["cost"], "ctx": s["ctx"],

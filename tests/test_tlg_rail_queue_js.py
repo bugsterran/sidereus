@@ -1,7 +1,7 @@
 """Timeline light «Changes» rail wiring (77 tlgNext · tlgPaint, 74 paintTl): the fetch queue takes the followed repo, then its
 session's repos, then the 77b rail's repos (deduped by ck, TLG_RAIL_TTL_S for rail-only repos, one fetch in flight), tlgPaint
 repaints the rail even under an open picker, and paintTl keeps/inserts/restores the rail around its rebuild.
-The 77b functions are stubbed so this does not depend on that file."""
+The 77b functions are stubbed, except the wrepos tests (real=True) that load the 77/77b link chain."""
 import json
 import re
 import shutil
@@ -19,7 +19,6 @@ var document = {hidden: false, activeElement: null, getElementById: id => id ===
 Date.now = () => NOW;
 const TG = {cwd: '/r/a', ck: '/r/a', sid: 's1', mine: [{ck: '/r/a', cwd: '/r/a', sid: 's1'}, {ck: '/r/w', cwd: '/r/w', sid: 's1'}]};
 function tlgTarget(){ return TG; }
-function tlgRailRepos(){ return RAIL; }
 function tlgRailPaint(){ R.rail++; }
 function popIsOpen(id){ return POP && id === 'ppop'; }
 function tlgFocusId(){ return ''; } function tlgChipInner(){ return ''; } function tlgWire(){}
@@ -28,13 +27,20 @@ function getJSON(u){ R.urls.push(u); return {then: () => ({then: () => 0})}; }  
 """
 
 
-def run(body):
+STUB = "function tlgRailRepos(){ return RAIL; }\n"
+# Real 77/77b link chain (SESS rows -> written repos -> tlgRailRepos) for the wrepos tests.
+REAL = ("tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgReposAll", "tlgRepos", "tlgRailItemSid", "tlgRailSess", "tlgRailWrote",
+        "tlgRailLinks", "tlgRailRepos")
+
+
+def run(body, real=False):
     src = js_all()
     consts = "\n".join(re.search(p, src, re.M).group(0) for p in (
         r"^const TLG_TTL_S = .*$", r"^const TLG_RAIL_TTL_S = .*$", r"^const tlgC = .*$",
         r"^const TLG_MAX_REPOS = .*$", r"^const TLG_NOGIT_TTL_S = .*$"))
     fns = "\n".join(js_fn(n) for n in ("tlgNoGit", "tlgFetch", "tlgNext", "tlgPaint"))
-    js = PRE + consts + "\n" + fns + "\n" + body + "\nprocess.stdout.write(JSON.stringify(R));"
+    extra = ("let SESS = [], tlCurRows = [];\n" + "\n".join(js_fn(n) for n in REAL)) if real else STUB
+    js = PRE + extra + "\n" + consts + "\n" + fns + "\n" + body + "\nprocess.stdout.write(JSON.stringify(R));"
     r = subprocess.run(node_e(js), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:
         raise AssertionError(r.stderr)
@@ -79,6 +85,19 @@ class TlgRailQueue(unittest.TestCase):
         r = run("RAIL = Array.from({length: 40}, (_, i) => ({ck: '/r/x' + i, cwd: '/r/x' + i}));"
                 "for(let i = 0; i < 45; i++){ tlgNext();" + self.DONE + "} R.n = R.urls.length;")
         self.assertEqual(r["n"], 30)
+
+    def test_read_only_repo_not_in_rail_repos(self):
+        r = run("SESS = [{sid: 's1', cwd: '/r/a', ageSec: 1, repos: ['/r/a', '/r/ro'], wrepos: ['/r/a']}];"
+                "tlCurRows = [{sess: true, cwd: '/r/a', items: [{tid: 'sess:/r/a|s1'}]}]; R.rp = tlgRailRepos().map(e => e.ck);", real=True)
+        self.assertEqual(r["rp"], ["/r/a"])
+
+    def test_written_repo_past_the_cap_is_queued(self):
+        r = run("SESS = Array.from({length: 35}, (_, i) => ({sid: 's' + i, cwd: '/r/x' + i, ageSec: 10 + i, wrepos: ['/r/x' + i]}));"
+                "tlCurRows = [{sess: true, cwd: '/r/x34', items: [{sid: 's34'}]}];"
+                "R.capped = tlgRepos().some(e => e.ck === '/r/x34');"
+                "for(let i = 0; i < 4; i++){ tlgNext();" + self.DONE + "}", real=True)
+        self.assertFalse(r["capped"])                                # past TLG_MAX_REPOS in tlgRepos
+        self.assertEqual([cwd_of(u) for u in r["urls"]], ["/r/a", "/r/w", "/r/x34"])
 
     def test_paint_repaints_rail_even_with_picker_open(self):
         r = run("POP = true; tlgPaint(); R.c1 = R.chip; POP = false; tlgPaint();")

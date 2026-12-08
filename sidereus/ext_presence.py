@@ -17,6 +17,7 @@ from sidereus import ext_side
 from sidereus.ext import ROLL_WIN_S, ext_work
 from sidereus.adapter import adapter_scan
 from sidereus.gitinfo import cwd_git
+from sidereus.write_repos import row_wrepos
 from sidereus import live_probe, term   # module access: tests patch `_ps_snap_cache` / `_probe_cwd`
 
 PRES_MODS = {plat_cursor.PLAT: plat_cursor, plat_copilot.PLAT: plat_copilot, plat_pi.PLAT: plat_pi}
@@ -144,6 +145,8 @@ def _row(plat, c, now):
     })
     if pi:   # the pi mailbox id (`pi:<cwd>` or <folder>-pi), never the Claude id; "" made room members show the Claude logo
         row["mbox"], row["mboxSrc"] = mbox_pi(cwd)
+        if plat_pi.path_ok(c.get("path")):   # roots the pi session wrote in; no key = unknown
+            row.update(row_wrepos(row["repos"], c.get("path"), cwd))
         cr = plat_pi.credit(c.get("msgs"))   # Anthropic OAuth spend; tok is filled by state._who_pi
         if cr:
             row["credit"] = cr

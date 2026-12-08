@@ -39,13 +39,27 @@ function tlgRailSess(){
   }
   return out;
 }
-// tlgRepos entries a session group owns: its SESS row matched by sid, else by cwd + platform.
+// Repos a session group wrote in, over its SESS rows (sid in s.sids, else cwd + platform): Map ck -> true when a row's server
+// `wrepos` (git roots, same strings as `repos`) holds it, false = own-root fallback of a row without `wrepos` (no write
+// detector for that adapter, or its scan is pending); true wins over false.
+function tlgRailWrote(s){
+  const m = new Map();
+  tlgSessions().forEach(x => {
+    if(!((x.sid && s.sids.indexOf(x.sid) >= 0) || (x.cwd === s.cwd && (x.plat || '') === s.plat))) return;
+    if(Array.isArray(x.wrepos)) x.wrepos.forEach(p => { if(typeof p === 'string' && p) m.set(p, true); });
+    else { const p = x.root || x.cwd; if(p && !m.has(p)) m.set(p, false); }
+  });
+  return m;
+}
+// tlgReposAll entries a session group links (tlgRailWrote keys, written or fallback).
+// ⚠Never link by `repos`: it also holds repos the session only read, whose dirty files would read as its changes.
 function tlgRailLinks(s, repos){
-  return repos.filter(e => e.ss.some(x => (x.sid && s.sids.indexOf(x.sid) >= 0) || (x.cwd === s.cwd && (x.plat || '') === s.plat)));
+  const m = tlgRailWrote(s);
+  return repos.filter(e => m.has(e.ck));
 }
 // Repos the rail needs fetched ({ck,cwd,sid}, group order); 77 tlgNext queues them after the followed session's.
 function tlgRailRepos(){
-  const repos = typeof tlgRepos === 'function' ? tlgRepos() : [], out = [], seen = {};
+  const repos = typeof tlgReposAll === 'function' ? tlgReposAll() : [], out = [], seen = {};
   for(const s of tlgRailSess()) for(const e of tlgRailLinks(s, repos)){
     if(seen[e.ck]) continue;
     seen[e.ck] = 1; out.push({ck: e.ck, cwd: e.cwd, sid: e.sid});
@@ -53,30 +67,25 @@ function tlgRailRepos(){
   return out;
 }
 function tlgRailD(ck){ return (tlgC[ck] || {}).d || null; }
-// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f,own}]}], only sessions that edited a listed file.
-// A tracked file joins every group whose sids contain one of its own[].sid; untracked (`new`) files are left out like the chip.
-// ⚠A file no session claims is not listed: a linked repo is also one a session only read, so its dirty files read as that
-// session's changes.
+// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f,own}]}]; links = repos the group wrote in (tlgRailLinks), never read-only ones.
+// Every tracked file of a written (`wrepos`) repo joins the group (`own` = own[] of the group's sids, [] = no editor label);
+// ⚠a fallback link lists only files the group owns, or a read-only session without `wrepos` shows another session's edits.
+// Untracked (`new`) files are left out like the chip; a group with no listed file is dropped.
 function tlgRailGroups(){
-  const repos = typeof tlgRepos === 'function' ? tlgRepos() : [];
-  const gs = tlgRailSess().map(s => Object.assign(s, {links: tlgRailLinks(s, repos), files: []}));
-  const seen = {}, rs = [];
-  gs.forEach(g => g.links.forEach(e => { if(!seen[e.ck]){ seen[e.ck] = 1; rs.push(e); } }));
-  for(const e of rs){
-    const d = tlgRailD(e.ck);
+  const repos = typeof tlgReposAll === 'function' ? tlgReposAll() : [];
+  const gs = tlgRailSess().map(s => { const w = tlgRailWrote(s); return Object.assign(s, {w, links: repos.filter(e => w.has(e.ck)), files: []}); });
+  for(const g of gs) for(const e of g.links){
+    const d = tlgRailD(e.ck), all = g.w.get(e.ck) === true;
     if(!d || !d.ok) continue;
     for(const f of (d.files || [])){
       if(!f || f.new) continue;
-      const own = Array.isArray(f.own) ? f.own : [];
-      for(const g of gs){
-        const mine = own.filter(o => o && g.sids.indexOf(o.sid) >= 0);
-        if(mine.length) g.files.push({e, f, own: mine});
-      }
+      const own = (Array.isArray(f.own) ? f.own : []).filter(o => o && g.sids.indexOf(o.sid) >= 0);
+      if(all || own.length) g.files.push({e, f, own});
     }
   }
   return gs.filter(g => g.files.length);
 }
-// Body line when no group lists a file: 'none'|'wait'|'nogit'|'err', or '' when no session links a repo.
+// Body line when no group lists a file: 'none'|'wait'|'nogit'|'err', or '' when no session wrote in a repo.
 function tlgRailEmptySt(){
   const ds = tlgRailRepos().map(r => tlgRailD(r.ck));
   return !ds.length ? '' : ds.some(d => !d) ? 'wait'                // ⚠unknown is not «No changes»
@@ -177,7 +186,7 @@ function tlgRailBody(){
   const gs = tlgRailGroups();
   if(gs.length) return gs.map(tlgRailGroupHtml).join('');
   const st = tlgRailEmptySt();
-  return '<div class=tlgrs>' + esc(st ? tlgRailSt(st) : T('No sessions with a repository on the timeline')) + '</div>';
+  return '<div class=tlgrs>' + esc(st ? tlgRailSt(st) : T('No session on the timeline changed a repository')) + '</div>';
 }
 // Fold state: one group (header click) or every group on the rail (header button); saved, unlike the overlay.
 function tlgRailKeys(){ return tlgRailGroups().map(g => g.key); }

@@ -120,6 +120,31 @@ class ExtRepos(unittest.TestCase):
         self.patch(ext, "ext_ended", lambda plat, now: set())
         (r,) = ext.ext_rollout_rows(NOW)
         self.assertEqual((r["branch"], r["repos"]), ("feature/x", [self.repo]))
+        self.assertNotIn("wrepos", r)                   # only pi rows carry written roots
+
+    def _pi_bash_file(self, cmd):
+        fp = self._pi_file([])
+        with open(fp, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "message", "message": {"role": "assistant", "content": [
+                {"type": "toolCall", "id": "c2", "name": "bash", "arguments": {"command": cmd}}]}}) + "\n")
+        return fp
+
+    def test_pi_wrepos_from_bash_and_edit(self):
+        wr = sidereus("write_repos")
+        for n in ("_WR_FILE", "_WR_SUBS", "_WR_OUT", "_WR_RP"):
+            self.patch(wr, n, wr.BoundedMemo(16))
+        self.patch(wr, "_now", lambda: NOW)
+        self.patch(wr, "_WR_PENDING", {})
+        self.patch(wr._WR_BG, "spawn", sidereus("memo").run_inline)
+        fp = self._pi_bash_file("sed -i s/a/b/ ../other/x.py")
+        r = self._pi_row(self.repo, fp)
+        self.assertEqual((r["repos"], r["wrepos"]), ([self.repo, self.other], [self.other]))
+        fp = self._pi_file([("edit", "a.py")])
+        for n in ("_WR_FILE", "_WR_OUT"):
+            getattr(wr, n).clear()
+        r = pr._row("pi", {"sid": "p-5", "cwd": self.repo, "path": fp, "start": NOW - 60, "mtime": NOW}, NOW)
+        self.assertEqual(r["wrepos"], [self.repo])
+        self.assertEqual("wrepos" in self._pi_row(self.repo), False)   # no session file: unknown, key absent
 
     def test_pi_presence_row(self):
         r = pr._row("pi", {"sid": "p-2", "cwd": self.repo, "start": NOW - 60, "mtime": NOW, "branch": "stale"}, NOW)

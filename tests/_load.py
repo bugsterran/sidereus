@@ -63,6 +63,11 @@ def load():
         # ⚠sessions() adds hook-less Cursor/Copilot/pi rows: without this the live ~/.cursor / ~/.copilot / ~/.pi folders are scanned.
         for m in ("sidereus.plat_cursor", "sidereus.plat_copilot", "sidereus.plat_pi"):
             importlib.import_module(m).root = lambda: os.path.join(tmp, "no-home")
+        # ⚠Written-repo scans: a fixed clock, and the cold scan runs in the caller instead of a background thread.
+        wr = importlib.import_module("sidereus.write_repos")
+        from tests._clock import NOW as clock_now
+        wr._now = lambda: clock_now
+        wr._WR_BG.spawn = importlib.import_module("sidereus.memo").run_inline
     return _MOD
 
 

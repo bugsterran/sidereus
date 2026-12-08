@@ -62,7 +62,8 @@ function tlgSessions(){
 function tlgSid(x){ return (x.plat || 'cc') === 'cc' ? (x.sid || '') : ''; }
 // Repos to count: each live session's own repo (fetched via its cwd, which the server allow-list holds) then its `repos`
 // (gitinfo.session_repos: worktrees and other repos it edited), deduped by path, most recently active session first.
-function tlgRepos(){
+// First TLG_MAX_REPOS entries; `all` / tlgReposAll = uncapped (77b rail: a written repo past the cap is still linked).
+function tlgRepos(all){
   const out = [], by = {};
   for(const x of tlgSessions()){
     [[x.root || x.cwd, x.cwd]].concat((x.repos || []).map(p => [p, p])).forEach(([ck, cwd]) => {
@@ -72,8 +73,9 @@ function tlgRepos(){
       if(e.ss.indexOf(x) < 0) e.ss.push(x);
     });
   }
-  return out.slice(0, TLG_MAX_REPOS);
+  return all === true ? out : out.slice(0, TLG_MAX_REPOS);
 }
+function tlgReposAll(){ return tlgRepos(true); }
 // Followed repo: the picked repo or session, else (auto, or the pick disappeared) the most recently active session's repo.
 // `mine` = repos of the followed session only (its own + its `repos`): the chip list, its badge and the fetch queue.
 let tlgSelS = '';   // cpKey of the session a chip repo pick was made from (not kept across reload: falls back to the repo's latest session)

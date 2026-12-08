@@ -11,6 +11,7 @@ from sidereus.ident import _proj_name, _sid8, mbox_codex, mbox_pi
 from sidereus.timefmt import iso_local
 from sidereus.adapter import adapter_scan
 from sidereus.gitinfo import cwd_git
+from sidereus.write_repos import row_wrepos
 from sidereus import live_probe   # module access: `_ps_snap_cache` is read at call time (tests patch it)
 from sidereus.agents import plm_of
 from sidereus.pl_runs import pl_act, pl_model
@@ -343,6 +344,8 @@ def ext_rows():
             })
             # branch · git · repos · wt, same as Claude rows (Branches picker); pi edits outside cwd add repos
             row.update(cwd_git(cwd, "", tpath if plat == "pi" and plat_pi.path_ok(tpath) else ""))
+            if plat == "pi" and plat_pi.path_ok(tpath):   # roots the pi session wrote in; no key = unknown
+                row.update(row_wrepos(row["repos"], tpath, cwd))
             if plat == "codex":   # Codex hooks log in under their own <folder>-codex id
                 row["mbox"], row["mboxSrc"] = mbox_codex(cwd)
             elif plat == "pi":    # pi logs in as `pi:<cwd>` or <folder>-pi (gemini_mailbox_mcp.sh pi), not the Claude id
