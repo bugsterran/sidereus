@@ -4,7 +4,7 @@
 // Kind chips: MCP (this file) or skills / agents / hooks from the `kinds` block (47m); the pick persists across sessions.
 const MCPC_KINDS = ['mcp', 'skill', 'agent', 'hook'];
 const MCPC = {sid: lsGet('sidereus.mcpcsid', ''), sel: '', filt: '', cloudOpen: false, act: {}, note: {}, data: null, err: '',
-  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0, shown: ''};
+  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0, shown: '', order: []};
 if(!MCPC_KINDS.includes(MCPC.kind)) MCPC.kind = 'mcp';
 const MCPC_LIVE_S = 900;   // a call this recent (server clock) draws flowing dots
 const MCPC_BACKOFF_MS = 10000;   // ⚠after a failed load, repaints do not refetch (each paint calls loadMcpConn: a tight loop otherwise)
@@ -393,8 +393,17 @@ function mcpcReveal(box){
   if(b.left < a.left) sc.scrollLeft += b.left - a.left;
   else if(b.right > a.right) sc.scrollLeft += b.right - a.right;
 }
-function mcpcStrip(rows){
+// Holds the strip order while the view stays open: known sessions keep their slots, new ones go last.
+// ⚠The server lists sessions by state then recency and attention changes on its own, so re-sorting every poll moved chips with no input.
+// order keeps sessions missing from one answer, so a flicker back does not send them to the end. Returns [rows, order].
+function mcpcStripHold(rows, order){
+  const at = new Map(order.map((s, i) => [s, i]));
+  const held = rows.filter(x => at.has(x.sid)).sort((p, q) => at.get(p.sid) - at.get(q.sid)), add = rows.filter(x => !at.has(x.sid));
+  return [held.concat(add), order.concat(add.map(x => x.sid))];
+}
+function mcpcStrip(rows, hold){
   rows = mcpcStripOrder(rows, mcpcAttnIds());
+  [rows, MCPC.order] = mcpcStripHold(rows, hold ? MCPC.order : []);
   return '<div class=mcpcstrip role=group aria-label="' + esc(T('Live sessions')) + '">' + rows.map(x => {
     const on = x.sid === MCPC.sid, w = x.state === 'wait' || x.blocked ? 'wait' : (x.state === 'think' || x.state === 'tool' || x.state === 'run') ? 'run' : 'idle';
     const lb = typeof sessLabel === 'function' ? sessLabel(x) : String(x.state || '');
@@ -494,14 +503,14 @@ function paintMcpConn(box){
   loadMcpConn(MCPC.sid, false);
   const [W, H] = mcpcSize(box, d);
   MCPC.wh = [W, H];
-  const h = mcpcStrip(rows)
+  const root = box.firstElementChild;
+  const fresh = !(root && root.classList && root.classList.contains('mcpc') && box.children.length === 1);
+  const h = mcpcStrip(rows, !fresh)
     + (d && d.scanning ? '<div class=hidnote>' + esc(T('Reading records…')) + '</div>' : '')
     + (d && MCPC.err ? '<div class=hidnote>' + esc(T('Could not refresh — showing the last answer')) + ' (' + esc(MCPC.err) + ')</div>' : '')
     + '<div class=mcpcg><div class=mcpcl>' + mcpcKindsHtml(d) + mcpcStage(row, d, W, H) + mcpcLegend(d) + '</div>'
     + '<div class=mcpcside>' + (typeof mcpcSideHtml === 'function' ? mcpcSideHtml(d, row) : '') + '</div></div>';
-  const root = box.firstElementChild;
   // ⚠#feed is shared with every tab, the Tools list too (they write innerHTML): morph only inside our own root, never setHtml(box).
-  const fresh = !(root && root.classList && root.classList.contains('mcpc') && box.children.length === 1);
   if(!fresh) morphHtml(root, h);
   else { box.innerHTML = '<div class=mcpc></div>'; morphHtml(box.firstElementChild, h); }
   // Polls keep the person's sideways scroll; only a new pick or a freshly built strip scrolls to the picked chip.

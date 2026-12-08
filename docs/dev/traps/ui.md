@@ -390,7 +390,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## «Session tools» picked chip jumped to the front of the strip (`47k` mcpcStripOrder · mcpcReveal)
 - Cause: the strip sorted the pick first so it stayed in view on one scrolling line; every click moved the pressed chip to the start.
 - ⇒ Order is attention (needs-response, FYI) then input order; the pick keeps its slot. `mcpcReveal` scrolls only as far as needed to show the picked chip, on a new pick or a freshly built strip (`tests/test_mcpconn_js.py` `test_R5_*`).
+- ⇒ While the view stays open `mcpcStripHold` keeps every chip's slot (`MCPC.order`); new sessions go last; a freshly built view sorts again.
 - ⚠Do not reveal on every poll: polls keep the person's sideways scroll. Do not reset `scrollLeft` on click.
+- ⚠Do not sort on every poll: `/api/state` lists sessions by state then recency and attention changes, so chips moved with no input.
 
 ## «Session tools» unused items failed contrast (`41c`–`41f` `.st-unused`)
 - Cause: unused hooks, skills, agents and the fallback list faded the whole element with `opacity:.45`; ★measured 1.94–2.63:1 (agent count «0», hook «Active» mark, skill chips, agent names), below 4.5:1.

@@ -470,6 +470,15 @@ class McpConnJs(unittest.TestCase):
         self.assertEqual(out[2], ["a", "b", "c", "p", "e", "f"])
         self.assertEqual(out[3], ["a", "b", "c", "p", "e", "f"])   # picked 'b' stays in its slot (no attention source in the stub)
 
+    def test_strip_order_held_while_open(self):
+        # Polls re-sort the input (server state/recency, attention); the open view keeps each chip's slot and appends new ones.
+        out = _js("const R = s => s.split('').map(c => ({sid: c})), ids = r => r.map(x => x.sid).join('');"
+                  " let [r1, o1] = mcpcStripHold(R('abc'), []); let [r2, o2] = mcpcStripHold(R('cdab'), o1);"
+                  " let [r3, o3] = mcpcStripHold(R('ca'), o2); let [r4, o4] = mcpcStripHold(R('bca'), o3);"
+                  " console.log(JSON.stringify([ids(r1), ids(r2), o2.join(''), ids(r3), ids(r4)]))")
+        self.assertEqual(out, ["abc", "abcd", "abcd", "ac", "abc"])   # b missing once, then back in its old slot
+        self.assertIn("const h = mcpcStrip(rows, !fresh)", js_fn("paintMcpConn"))   # a freshly built view sorts again
+
     def test_R5_strip_one_line_scrolls(self):
         css = _read(_CSS)
         self.assertRegex(css, r"\.mcpcstrip\{[^}]*flex-wrap:nowrap;overflow-x:auto")
