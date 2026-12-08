@@ -67,9 +67,9 @@ function tlgRailRepos(){
   return out;
 }
 function tlgRailD(ck){ return (tlgC[ck] || {}).d || null; }
-// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f,own}]}]; links = repos the group wrote in (tlgRailLinks), never read-only ones.
-// Every tracked file of a written (`wrepos`) repo joins the group (`own` = own[] of the group's sids, [] = no editor label);
-// ⚠a fallback link lists only files the group owns, or a read-only session without `wrepos` shows another session's edits.
+// Groups: [{key,cwd,plat,proj,sids,links,files:[{e,f}]}]; links = repos the group wrote in (tlgRailLinks), never read-only ones.
+// Every tracked file of a written (`wrepos`) repo joins the group; ⚠a fallback link lists only files whose own[].sid is one of
+// the group's sids, or a read-only session without `wrepos` shows another session's edits.
 // Untracked (`new`) files are left out like the chip; a group with no listed file is dropped.
 function tlgRailGroups(){
   const repos = typeof tlgReposAll === 'function' ? tlgReposAll() : [];
@@ -79,8 +79,7 @@ function tlgRailGroups(){
     if(!d || !d.ok) continue;
     for(const f of (d.files || [])){
       if(!f || f.new) continue;
-      const own = (Array.isArray(f.own) ? f.own : []).filter(o => o && g.sids.indexOf(o.sid) >= 0);
-      if(all || own.length) g.files.push({e, f, own});
+      if(all || (Array.isArray(f.own) && f.own.some(o => o && g.sids.indexOf(o.sid) >= 0))) g.files.push({e, f});
     }
   }
   return gs.filter(g => g.files.length);
@@ -98,12 +97,6 @@ function tlgRailCount(){
   tlgRailGroups().forEach(g => g.files.forEach(x => { seen[x.e.ck + '\n' + x.f.path] = 1; }));
   return Object.keys(seen).length;
 }
-// Editor labels of one file: main = «Main session», else the Agent description, else the agent type; 2 then «+n».
-function tlgRailEds(own){
-  const ls = [];
-  own.forEach(o => { const l = o.main ? T('Main session', 'git') : (plStrip(o.lab || '') || o.agent || ''); if(l && ls.indexOf(l) < 0) ls.push(l); });
-  return ls.slice(0, 2).map(l => '<i>' + esc(l) + '</i>').join('') + (ls.length > 2 ? '<i class=tlgrem>+' + (ls.length - 2) + '</i>' : '');
-}
 // Branch of one rail repo from its reply ('' = detached, unborn or not fetched -> nothing shown).
 function tlgRailBr(ck){ const d = tlgRailD(ck); return d && d.ok && d.branch ? String(d.branch) : ''; }
 function tlgRailBrHtml(ck){
@@ -119,13 +112,14 @@ function tlgRailRepoHead(ck){
 }
 // `multi` = the group spans 2+ repos: rows sit under tlgRailRepoHead and the repo name joins the title.
 // `d` = tree depth (folders above it); the folder path is the tree, so the row shows the file name only (full path in the title).
+// Row = name (ellipsized) + counts + conflict mark; no editor labels (they crowded the narrow rail).
 function tlgRailFile(x, multi, d){
   const p = String(x.f.path || ''), i = p.lastIndexOf('/'), cf = !!x.f.conflict, rn = multi ? tlgRepoName(x.e.ck) : '';
   const tip = (rn ? rn + ' · ' : '') + p + (cf ? '\n⚠ ' + T('Also edited by another live session within 30 min:') : '');
   return '<button type=button class=tlgri data-tlgrf data-ck="' + esc(x.e.ck) + '" data-p="' + esc(p) + '" title="' + esc(tip) + '" style="--d:' + (d | 0) + '">'
     + '<span class=tlgrfn>' + esc(p.slice(i + 1)) + '</span>'
     + tlgNum(Math.max(0, +x.f.add || 0), Math.max(0, +x.f.del || 0))
-    + (cf ? '<span class=tlgrcf title="' + esc(T('Also edited by another live session within 30 min:') + '\n' + p) + '">⚠</span>' : '') + '<span class=tlgred>' + tlgRailEds(x.own) + '</span></button>';
+    + (cf ? '<span class=tlgrcf title="' + esc(T('Also edited by another live session within 30 min:') + '\n' + p) + '">⚠</span>' : '') + '</button>';
 }
 // Folder tree of one repo's rows (input order kept): folders first, then files; a folder whose only child is one folder
 // is shown as one «a/b» row (compact chain). Fully expanded — no per-folder fold.

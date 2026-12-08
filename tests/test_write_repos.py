@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -91,11 +92,12 @@ class SessionWrepos(unittest.TestCase):
         for r in (self.ra, self.rb, self.rc):
             os.makedirs(os.path.join(r, ".git"))
         self.patch(gi, "_HOME", os.path.join(self.base, "u"))
+        self.patch(gi, "_PATH_RE", gi._path_re(self.base))   # home parent = the tmp base, never the real one
         self.patch(gi, "_GITROOT", {})
         self.patch(gi, "_GITROOT_MISS", gi.BoundedMemo(gi.GITROOT_MAX))
         self.patch(gi, "_mono", lambda: 100.0)
         self.patch(wr, "_now", lambda: NOW)
-        for n in ("_WR_FILE", "_WR_SUBS", "_WR_OUT", "_WR_RP"):
+        for n in ("_WR_FILE", "_WR_SUBS", "_WR_OUT", "_WR_RP", "_WR_IGN"):
             self.patch(wr, n, wr.BoundedMemo(64))
         self.patch(wr, "_WR_PENDING", {})
         self.patch(wr._WR_BG, "spawn", memo.run_inline)   # the cold scan runs in the caller
@@ -158,6 +160,42 @@ class SessionWrepos(unittest.TestCase):
         os.makedirs(os.path.join(self.base, "u", ".git"))   # dotfiles repo at the user's home
         self._write(self.fp, [self._line("Bash", {"command": "touch %s/f && echo x > /tmp/o.txt" % gi._HOME}, self.ra)])
         self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [])
+
+    def test_outside_home_parent_dropped(self):
+        other = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-wr-out-"))   # a repo outside the home parent
+        self.addCleanup(shutil.rmtree, other, True)
+        os.makedirs(os.path.join(other, ".git"))
+        self._write(self.fp, [self._line("Edit", {"file_path": os.path.join(other, "f.py")}, self.ra),
+                              self._line("Bash", {"command": "mkdir -p /tmp/x && echo y > /tmp/x/f"}, self.ra)])
+        self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [])
+
+    def _ignore_repo(self):
+        ri = os.path.join(self.base, "u", "ri")
+        os.makedirs(os.path.join(ri, "arch"))
+        subprocess.run(["git", "init", "-q", ri], check=True, capture_output=True)   # local only
+        with open(os.path.join(ri, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("arch/\n")
+        return ri
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed")
+    def test_ignored_targets_do_not_link(self):
+        ri = self._ignore_repo()
+        cmd = "mkdir -p {0}/arch/m && cat > {0}/arch/m/brief.json <<'EOF'\n{{}}\nEOF".format(ri)
+        self._write(self.fp, [self._line("Bash", {"command": cmd}, self.ra),
+                              self._line("Write", {"file_path": os.path.join(ri, "arch", "n.json")}, self.ra)])
+        self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [])          # ignored-only writes
+        self._write(self.fp, [self._line("Bash", {"command": "touch %s/src.py" % ri}, self.ra)], NOW + 1)
+        self.assertEqual(wr.session_wrepos(self.fp, NOW + 1, self.ra), [ri])    # one tracked write links it
+        fp2 = os.path.join(os.path.dirname(self.fp), "s2.jsonl")
+        self._write(fp2, [self._line("Bash", {"command": "git stash"}, os.path.join(ri, "arch"))])
+        self.assertEqual(wr.session_wrepos(fp2, NOW, self.ra), [ri])            # git write in cwd: never checked
+
+    def test_failed_ignore_check_links(self):
+        def boom(*a, **k):
+            raise subprocess.TimeoutExpired("git", 3)
+        self.patch(gi, "_git_run", boom)
+        self._write(self.fp, [self._line("Write", {"file_path": os.path.join(self.rb, "arch", "x")}, self.ra)])
+        self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [self.rb])
 
 
 class MergeWritten(unittest.TestCase):

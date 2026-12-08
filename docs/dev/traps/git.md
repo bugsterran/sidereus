@@ -8,6 +8,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: `gitinfo.session_repos` returns the list held in `_REPO_CACHE`; appending written roots to it in place grows the cache on every poll and leaks roots into later rows.
   - ⇒ `merge_written(repos, wr)` appends unseen roots to a copy; each `wrepos` entry is the `repos` string of the same realpath (the client compares strings, no realpath).
   - ⚠Never `repos.append`/`extend` a list returned by `session_repos` or `cwd_git`. An absent `wrepos` key means unknown; `[]` means the session wrote nothing. Test `tests/test_write_repos.py`.
+  - ⚠Written roots widen the allow-list, so `_root_of` keeps `_PATH_RE`'s home-parent bound. An explicit target that is git-ignored in its repo does not link that repo (★an arch-map subagent writing ignored `~/.mailbox-mcp/arch/...` linked this repo and its 19 dirty files); a failed check still links.
 
 - **Leaving the Board ends «Select» mode** (`web/js/88b-board.js` `brBoard(false)`).
   - Cause: `bdSelOn`/`bdSel`/`bdSelMenu` (88f) outlived the board, so ticks and «Relay ▾» came back when it reopened.

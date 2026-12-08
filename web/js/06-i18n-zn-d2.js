@@ -131,7 +131,6 @@ Object.assign(I18N.ko, {
   'vs main / master': 'main(master) 대비',
   'vs this branch\'s remote': '현재 브랜치 원격 대비',
   'added|git': '추가', 'modified|git': '수정', 'renamed|git': '이름 변경', 'unmerged|git': '충돌',
-  'Main session|git': '세션 본체',
   'Edited by — click for the work log': '수정한 세션·서브에이전트 — 눌러서 작업 내역 보기',
   'Another live session edited this file within 30 min — click for the list': '다른 세션도 30분 안에 이 파일을 고쳤습니다 — 눌러서 세션 목록',
   'Conflict': '충돌',

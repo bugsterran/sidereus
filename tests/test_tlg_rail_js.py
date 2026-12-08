@@ -1,6 +1,7 @@
 """Timeline light «Changes» rail (77b tlgRail*): tracked files of the repos each Gantt session row wrote in (`wrepos`), untracked left out,
-editor labels, fold check / width clamp, file click -> loadDiff at the reply's baseline, hover mark, prefs, unknown state."""
+no editor labels, one-line rows (long names ellipsize), fold check / width clamp, file click -> loadDiff at the reply's baseline, hover mark, prefs, unknown state."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -8,6 +9,8 @@ import unittest
 
 from tests._load import js_all, js_fn
 from tests._node import node_e
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PRE = r"""
 const T = s => s, TV = j => j.msg.replace(/\{(\w+)\}/g, (a, k) => String(j.vars[k]));
@@ -44,9 +47,9 @@ def run(body, store=None, fix=True):
     src = js_all()
     lets = "\n".join(m.group(0) for m in re.finditer(r"^let tlgRail\w+ = .*$", src, re.M))
     consts = re.search(r"^const TLG_RAIL_TRACK_MIN = .*$", src, re.M).group(0)
-    fns = ("esc", "plStrip", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgReposAll", "tlgRepos", "tlgNum", "tlgNoGit", "tlgRepoName",
+    fns = ("esc", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgReposAll", "tlgRepos", "tlgNum", "tlgNoGit", "tlgRepoName",
            "tlgRailFits", "tlgRailWClamp", "tlgRailItemSid", "tlgRailSess", "tlgRailWrote", "tlgRailLinks", "tlgRailRepos", "tlgRailD",
-           "tlgRailGroups", "tlgRailEmptySt", "tlgRailCount", "tlgRailEds", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
+           "tlgRailGroups", "tlgRailEmptySt", "tlgRailCount", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
            "tlgRailTree", "tlgRailBr", "tlgRailBrHtml", "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
            "tlgRailTab", "tlgRailClose", "tlgRailOpen", "tlgRailHi")
     esc = re.search(r"^const esc = .*?;$", src, re.M | re.S).group(0)
@@ -70,9 +73,9 @@ class TlgRail(unittest.TestCase):
         self.assertEqual(r["n"], 3)                                                  # listed rows only: new.txt left out
         self.assertEqual(r["rp"], [{"ck": "/r/a", "cwd": "/r/a", "sid": "s1"}, {"ck": "/r/b", "cwd": "/r/b", "sid": ""}])
         h = r["h"]
-        self.assertIn("<i>Main session</i><i>Fix rail</i>", h)
-        self.assertIn("<i>worker</i>", h)
-        self.assertRegex(h, r'data-p="z\.md"[^>]*>.*?<span class=tlgred></span></button>')   # no editor label
+        for lab in ("tlgred", "Main session", "Fix rail", "worker", "impl"):   # rows carry no editor labels
+            self.assertNotIn(lab, h)
+        self.assertRegex(h, r'data-p="z\.md"[^>]*><span class=tlgrfn>z\.md</span><span class=tlga>\+2</span><span class=tlgd>−2</span></button>')
         self.assertNotIn("other files", h)
         self.assertNotIn('data-k="S|/r/c"', h)                         # a session that wrote nowhere has no group
         self.assertNotIn("new.txt", h)
@@ -222,7 +225,27 @@ class TlgRail(unittest.TestCase):
         r = run("SESS[1].wrepos = ['/r/b', '/r/a']; R.rows = tlgRailGroups().reduce((a, g) => a + g.files.length, 0); R.n = tlgRailCount();"
                 "R.h = tlgRailBody();")
         self.assertEqual((r["rows"], r["n"]), (5, 3))
-        self.assertIn('<span class=tlgred><i>worker</i></span>', r["h"])
+        self.assertEqual(r["h"].count('data-p="z.md"'), 2)            # listed in both groups, counted once
+
+    def test_long_name_row_is_one_line_that_ellipsizes(self):
+        nm = "adr0008-service-and-call-audit-" + "x" * 80 + ".md"
+        r = run("tlgC['/r/a'].d.files = [{path: 'docs/" + nm + "', add: 12, del: 3, own: [{sid: 's1', main: true}]}]; R.h = tlgRailBody();")
+        self.assertRegex(r["h"], r'<span class=tlgrfn>' + re.escape(nm) + r'</span><span class=tlga>\+12</span><span class=tlgd>−3</span>')
+        with open(os.path.join(ROOT, "web", "css", "22b-timeline-rail.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        rules = {}
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+            for s in sel.split(","):
+                rules.setdefault(s.strip(), []).append(body)
+        decl = lambda s: ";".join(rules.get(s, []))   # noqa: E731
+        for k in ("min-width:0", "overflow:hidden", "text-overflow:ellipsis", "white-space:nowrap"):
+            self.assertIn(k, decl(".tlgrfn"))
+        self.assertIn("flex-wrap:nowrap", decl(".tlgri"))                 # +N -M never drops to a second line
+        self.assertIn("flex:0 0 auto", decl(".tlgri > .tlga"))
+        self.assertIn("overflow-x:hidden", decl("#tlgrb"))                # the list never scrolls sideways
+        self.assertIn("flex:0 1 auto", decl(".tlgrgh .tlp"))              # header name shrinks before branch and count
+        self.assertIn("flex:none", decl(".tlgrgn"))
+        self.assertNotIn(".tlgred", css)
 
     def test_empty_when_no_session_wrote(self):
         r = run("SESS.forEach(x => { x.wrepos = []; }); R.st = tlgRailEmptySt(); R.n = tlgRailCount(); R.b = txt(tlgRailBody());")
