@@ -4,7 +4,7 @@
 // Kind chips: MCP (this file) or skills / agents / hooks from the `kinds` block (47m); the pick persists across sessions.
 const MCPC_KINDS = ['mcp', 'skill', 'agent', 'hook'];
 const MCPC = {sid: lsGet('sidereus.mcpcsid', ''), sel: '', filt: '', cloudOpen: false, act: {}, note: {}, data: null, err: '',
-  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0};
+  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0, shown: ''};
 if(!MCPC_KINDS.includes(MCPC.kind)) MCPC.kind = 'mcp';
 const MCPC_LIVE_S = 900;   // a call this recent (server clock) draws flowing dots
 const MCPC_BACKOFF_MS = 10000;   // ⚠after a failed load, repaints do not refetch (each paint calls loadMcpConn: a tight loop otherwise)
@@ -364,12 +364,11 @@ function mcpcFoldEdge(cloud, p, g, now){
   return '<path class="mcpce st-cl' + (n ? ' used' : '') + '" d="' + d + '" stroke-width="' + mcpcEdgeW(n) + '"/>'
     + (live ? '<path class=mcpcfl d="' + d + '" pathLength="100"/>' : '');
 }
-// Strip order: the pick, then attention [{sid, cwd, resp}] (resp, then FYI; a sid-less pi entry matches by cwd), then the rest in input order.
-// ⚠Pick-first moves a chip only on a click, never on a poll: the MCPC_GONE_MS trap (the pick changing on its own) still holds.
-function mcpcStripOrder(rows, sid, attn){
+// Strip order: attention [{sid, cwd, resp}] (resp, then FYI; a sid-less pi entry matches by cwd), then the rest in input order.
+// ⚠The pick has no slot of its own: sorting it first made the clicked chip jump to the front; mcpcReveal scrolls to it instead.
+function mcpcStripOrder(rows, attn){
   const a = Array.isArray(attn) ? attn.filter(e => e && (e.sid || e.cwd)) : [], own = new Set(a.filter(e => e.sid).map(e => e.sid));
   const key = (x, i) => {
-    if(sid && x.sid === sid) return [0, 0, i];
     let t = 3, at = 0;
     a.forEach((e, j) => {
       const hit = e.sid ? e.sid === x.sid : !own.has(x.sid) && !!x.cwd && e.cwd === x.cwd, k = e.resp ? 1 : 2;
@@ -386,8 +385,16 @@ function mcpcAttnIds(){
   try{ return attnRows().shown.map(x => ({sid: (x.r && x.r.sid) || '', cwd: (x.r && x.r.cwd) || '', resp: !!x.resp})); }
   catch(e){ softErr('mcpc-attn', e); return []; }
 }
+// Scrolls the strip only as far as needed to show the picked chip (none when it is already in view, as after a click).
+function mcpcReveal(box){
+  const sc = box && box.querySelector && box.querySelector('.mcpc .mcpcstrip'), on = sc && sc.querySelector('.mcpcss.on');
+  if(!on || !(sc.clientWidth > 0)) return;
+  const a = sc.getBoundingClientRect(), b = on.getBoundingClientRect();
+  if(b.left < a.left) sc.scrollLeft += b.left - a.left;
+  else if(b.right > a.right) sc.scrollLeft += b.right - a.right;
+}
 function mcpcStrip(rows){
-  rows = mcpcStripOrder(rows, MCPC.sid, mcpcAttnIds());
+  rows = mcpcStripOrder(rows, mcpcAttnIds());
   return '<div class=mcpcstrip role=group aria-label="' + esc(T('Live sessions')) + '">' + rows.map(x => {
     const on = x.sid === MCPC.sid, w = x.state === 'wait' || x.blocked ? 'wait' : (x.state === 'think' || x.state === 'tool' || x.state === 'run') ? 'run' : 'idle';
     const lb = typeof sessLabel === 'function' ? sessLabel(x) : String(x.state || '');
@@ -494,8 +501,11 @@ function paintMcpConn(box){
     + '<div class=mcpcside>' + (typeof mcpcSideHtml === 'function' ? mcpcSideHtml(d, row) : '') + '</div></div>';
   const root = box.firstElementChild;
   // ⚠#feed is shared with every tab, the Tools list too (they write innerHTML): morph only inside our own root, never setHtml(box).
-  if(root && root.classList && root.classList.contains('mcpc') && box.children.length === 1) morphHtml(root, h);
+  const fresh = !(root && root.classList && root.classList.contains('mcpc') && box.children.length === 1);
+  if(!fresh) morphHtml(root, h);
   else { box.innerHTML = '<div class=mcpc></div>'; morphHtml(box.firstElementChild, h); }
+  // Polls keep the person's sideways scroll; only a new pick or a freshly built strip scrolls to the picked chip.
+  if(fresh || MCPC.shown !== MCPC.sid){ MCPC.shown = MCPC.sid; mcpcReveal(box); }
   const st = box.querySelector('.mcpc .mcpcst'), wh = st && st.clientWidth > 0 ? mcpcSize(box, d) : null;
   if(wh && (Math.abs(wh[0] - W) > 2 || Math.abs(wh[1] - H) > 2)) requestAnimationFrame(mcpcRepaint);
 }
@@ -513,7 +523,6 @@ if(typeof document !== 'undefined' && document.addEventListener){
     const s = t.closest('[data-mcpcs]');
     if(s){
       const had = document.activeElement === s; mcpcPick(s.dataset.mcpcs); mcpcRepaint(); if(had) kbHold('.mcpc .mcpcss.on');
-      const sc = document.querySelector('.mcpc .mcpcstrip'); if(sc) sc.scrollLeft = 0;   // the pick is now the first chip; poll morphs keep the scroll
       return;
     }
     const kc = t.closest('[data-mcpck]');

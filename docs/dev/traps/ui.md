@@ -387,6 +387,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `mcpcKeep` draws the last-seen row in its last slot (`MCPC.lastAt`) for `MCPC_GONE_MS` (30 s); `mcpcSend` on such a kept row shows «This session is not live right now, so nothing was sent».
 - ⚠Do not append the kept row (`rows.concat`): the picked chip moved to the end of the strip and back on every flicker.
 
+## «Session tools» picked chip jumped to the front of the strip (`47k` mcpcStripOrder · mcpcReveal)
+- Cause: the strip sorted the pick first so it stayed in view on one scrolling line; every click moved the pressed chip to the start.
+- ⇒ Order is attention (needs-response, FYI) then input order; the pick keeps its slot. `mcpcReveal` scrolls only as far as needed to show the picked chip, on a new pick or a freshly built strip (`tests/test_mcpconn_js.py` `test_R5_*`).
+- ⚠Do not reveal on every poll: polls keep the person's sideways scroll. Do not reset `scrollLeft` on click.
+
 ## «Session tools» unused items failed contrast (`41c`–`41f` `.st-unused`)
 - Cause: unused hooks, skills, agents and the fallback list faded the whole element with `opacity:.45`; ★measured 1.94–2.63:1 (agent count «0», hook «Active» mark, skill chips, agent names), below 4.5:1.
 - ⇒ Muted by colour: text goes to `--nx-t3` (★≥4.5:1 on `--nx-panel` in dark, grey, blue and light), no opacity; the legend swatch follows (`tests/test_mcpconn_unused_contrast_css.py`).

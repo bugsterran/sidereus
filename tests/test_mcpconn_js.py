@@ -454,21 +454,21 @@ class McpConnJs(unittest.TestCase):
                   " SESS = [A, C]; console.log(JSON.stringify(mcpcKeep(mcpcRows(), 2).map(x => x.sid)))")
         self.assertEqual(out, ["a", "b", "c"])
 
-    def test_R5_strip_order_pick_then_attention(self):
-        # Pick first, then needs-response, then FYI (pi row matched by cwd), then the rest in input order; ended rows stay absent.
+    def test_R5_strip_order_attention_then_rest(self):
+        # Needs-response, then FYI (pi row matched by cwd), then the rest in input order; the pick keeps its slot; ended rows stay absent.
         out = _js("SESS = [{sid: 'a', cwd: '/w/a', state: 'idle'}, {sid: 'b', cwd: '/w/b', state: 'idle'}, {sid: 'c', cwd: '/w/c', state: 'idle'},"
                   " {sid: 'p', plat: 'pi', cwd: '/w/pi', state: 'idle'}, {sid: 'd', cwd: '/w/d', state: 'done'}, {sid: 'e', cwd: '/w/e', state: 'idle'},"
                   " {sid: 'g', cwd: '/w/g', state: 'gone'}, {sid: 'f', cwd: '/w/f', state: 'idle'}];"
                   " const at = [{sid: 'c', cwd: '/w/c', resp: false}, {sid: '', cwd: '/w/pi', resp: true}, {sid: 'd', cwd: '/w/d', resp: true},"
                   " {sid: 'e', cwd: '/w/e', resp: true}, {sid: '', cwd: '/w/c', resp: true}];"
-                  " const r = [mcpcStripOrder(mcpcRows(), 'f', at).map(x => x.sid), mcpcStripOrder(mcpcRows(), '', []).map(x => x.sid),"
-                  " mcpcStripOrder(mcpcRows(), 'zz', null).map(x => x.sid)];"
+                  " const r = [mcpcStripOrder(mcpcRows(), at).map(x => x.sid), mcpcStripOrder(mcpcRows(), []).map(x => x.sid),"
+                  " mcpcStripOrder(mcpcRows(), null).map(x => x.sid)];"
                   " MCPC.sid = 'b'; const h = mcpcStrip(mcpcRows()); r.push([...h.matchAll(/data-mcpcs=\"([^\"]+)\"/g)].map(m => m[1]));"
                   " console.log(JSON.stringify(r))")
-        self.assertEqual(out[0], ["f", "p", "e", "c", "a", "b"])   # c: own sid entry (FYI) wins over a sid-less resp entry of its cwd
-        self.assertEqual(out[1], ["a", "b", "c", "p", "e", "f"])   # no pick, no attention: input order
+        self.assertEqual(out[0], ["p", "e", "c", "a", "b", "f"])   # c: own sid entry (FYI) wins over a sid-less resp entry of its cwd
+        self.assertEqual(out[1], ["a", "b", "c", "p", "e", "f"])   # no attention: input order
         self.assertEqual(out[2], ["a", "b", "c", "p", "e", "f"])
-        self.assertEqual(out[3], ["b", "a", "c", "p", "e", "f"])   # mcpcStrip applies it (no attention source in the stub)
+        self.assertEqual(out[3], ["a", "b", "c", "p", "e", "f"])   # picked 'b' stays in its slot (no attention source in the stub)
 
     def test_R5_strip_one_line_scrolls(self):
         css = _read(_CSS)
@@ -476,9 +476,10 @@ class McpConnJs(unittest.TestCase):
         self.assertRegex(css, r"\.mcpcss\{flex:none;")
         self.assertNotRegex(css, r"\.mcpcstrip\{[^}]*flex-wrap:wrap")
         src = _read(_FS[0])
-        self.assertIn("rows = mcpcStripOrder(rows, MCPC.sid, mcpcAttnIds());", js_fn("mcpcStrip"))
+        self.assertIn("rows = mcpcStripOrder(rows, mcpcAttnIds());", js_fn("mcpcStrip"))
         self.assertIn("const rows = mcpcKeep(live, Date.now());", src)   # the kept slot logic still runs on the unsorted rows
-        self.assertIn("if(sc) sc.scrollLeft = 0;", src)                  # a click pick shows the first chip
+        self.assertNotIn("sc.scrollLeft = 0", src)                       # a click no longer jumps the strip to its start
+        self.assertIn("if(fresh || MCPC.shown !== MCPC.sid){ MCPC.shown = MCPC.sid; mcpcReveal(box); }", js_fn("paintMcpConn"))
 
     def test_task_on_a_kept_row_says_why(self):
         src = js_fn("mcpcSend")
