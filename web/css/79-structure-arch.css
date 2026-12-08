@@ -402,3 +402,22 @@ color:var(--nx-warn,#e3b341)}
 .archetl{list-style:none;margin:0;padding:0 0 2px 14px}
 .archen small{font-size:11.5px;color:var(--nx-t3,#8b95a7);white-space:nowrap}   /* «+N same pair» on a step */
 .archsk{font-style:normal;font-size:11.5px;color:var(--nx-t3,#8b95a7);min-width:14px;text-align:right}
+/* Narrow header (84j archChipsHtml / archChipFit, «Legend» toggle): 1440+ keeps the old inline badges and always-on legend */
+/* ⚠.wvh span{overflow:hidden;white-space:nowrap;…} (40-tokens) hits these wrapper spans: a display:contents box with overflow:hidden
+   has a 0x0 rect, so the focus check read every chip as clipped; reset them so 1440+ lays out as before the wrappers */
+.wvh .archchips,.wvh .archchc{display:contents;overflow:visible;text-overflow:clip;white-space:inherit;font-size:inherit;color:inherit}
+.strh .strbg.archchn,.archlgt{display:none}
+@media (max-width:1439px){
+  .wvh .archchips{display:flex;align-items:flex-start;gap:4px;min-width:0}
+  /* one 21px chip row + 2px padding each side; the wrapped rows sit 8px lower so none peeks into the clip */
+  .wvh .archchc{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;padding:2px 0;max-height:25px;row-gap:8px;overflow:hidden}
+  .archchc>.strbg-dvf,.archchc>.strbg-archcki{order:-1}   /* warning chips («outside … flow», security) stay on the visible row */
+  .wvh .archchips:has(>.archchn[aria-expanded=true])>.archchc{max-height:none;overflow:visible}
+  .strh .strbg.archchn:not([hidden]){display:inline-block;flex-shrink:0;margin:2px 0 0;font-family:inherit;cursor:pointer}
+  .strh .strbg.archchn:hover{background:color-mix(in srgb,var(--bgc) 26%,var(--nx-panel,#141a23))}
+  .archtop>.archleg.mmd{display:none}
+  .archtop:has([data-arlg][aria-expanded=true])>.archleg.mmd{display:flex}
+  .archlgt{display:inline-flex;align-items:center;flex-shrink:0;border:1px solid var(--nx-field,#6a6d74);border-radius:5px;background:transparent;
+    color:var(--nx-t2,#aab4c3);font:inherit;font-size:12.5px;line-height:18px;padding:0 8px;cursor:pointer}
+  .archlgt:hover,.archlgt[aria-expanded=true]{background:var(--nx-hover,#1b2230);color:var(--nx-t1,#dfe5ee)}
+}

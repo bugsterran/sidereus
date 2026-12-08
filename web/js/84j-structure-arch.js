@@ -3,7 +3,7 @@
 // ⚠Evidence is file:line:symbol only (metadata); code opens on click through the existing popup (81 strPopOpenRel).
 // ⚠The request button never sends by itself: preview → a person presses confirm → /api/dm relay (AGENTS.md rule 7).
 const ARCH_PL = 'arch-map';
-const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', ly0: null, lyz: 1 };   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
+const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', ly0: null, lyz: 1, chx: false, leg: false };   // chx = narrow header chips expanded · leg = narrow legend shown (both outside archPaint's sig: flipped in place)   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
 const ARCH_DIR = 'TB';   // ★live map, 17 modules · 46 pairs: TB 917x1146px, 85 crossings · LR 2870x328px, 88 crossings
 
 // Fetch through fetch(), not getJSON: an allow-list refusal is a non-2xx whose JSON message must reach the screen.
@@ -82,6 +82,34 @@ function archHeadNote(d, on){
     + s.ev + strHdBadge('', T('{n} modules').replace('{n}', ((d && d.modules) || []).length)) + (d && d.stale ? '' : gen) + archProvNote(d && d.prov)
     + (s.est ? s.sty : '') + s.dev + (d && d.stale ? gen : '')
     + (typeof archChkHdBtn === 'function' ? archChkHdBtn(d) : '');   // 84l: issues badge (red/amber), or «Security check» when the project has no results yet (the overview link lives in 84m «Export HTML»)
+}
+// Header chips in one foldable line below 1440px (79: display:contents at 1440+, so the wide header is unchanged).
+function archChipsHtml(note){
+  return '<span class=archchips><span class=archchc>' + note + '</span><button type=button class="strbg archchn" data-archn aria-expanded=' + (ARCH.chx ? 'true' : 'false') + ' hidden></button></span>';
+}
+// Pure: how many chips sit below the first row (offsetTop more than 4px under the top one).
+function archChipOver(tops){
+  const t = (tops || []).filter(x => typeof x === 'number' && isFinite(x));
+  if(!t.length) return 0;
+  const m = Math.min.apply(null, t);
+  return t.filter(x => x > m + 4).length;
+}
+let ARCH_CHRO = null;   // ResizeObserver on the live .archchips
+// «+N» / «Less» on the fold button from the laid-out chip rows; at most 2 passes (showing the button can push one more chip down).
+// ⚠Observe .archchips, never .archchc: the button text resizes .archchc, which would re-fire the observer in a loop.
+function archChipFit(box){
+  const w = box && box.matches && box.matches('.archchips') ? box : box && box.querySelector ? box.querySelector('.archchips') : null;
+  const c = w && w.querySelector('.archchc'), b = w && w.querySelector('[data-archn]');
+  if(!c || !b) return;
+  if(typeof ResizeObserver === 'function'){ if(!ARCH_CHRO) ARCH_CHRO = new ResizeObserver(es => es.forEach(e => archChipFit(e.target)));
+    if(ARCH_CHRO._el !== w){ ARCH_CHRO.disconnect(); ARCH_CHRO.observe(w); ARCH_CHRO._el = w; } }   // ⚠observe() on a watched node re-fires it
+  for(let i = 0; i < 2; i++){
+    if(!w.offsetWidth){ b.hidden = true; return; }   // ⚠no layout (1440+ display:contents, hidden view): unknown, never «+0»
+    const n = archChipOver(Array.from(c.children, x => x.offsetTop)), txt = !n ? '' : ARCH.chx ? T('Less') : '+' + n;
+    if(b.hidden === !n && b.textContent === txt) return;
+    b.hidden = !n; b.textContent = txt;
+    b.setAttribute('aria-label', !n ? '' : ARCH.chx ? T('Less') : T('{n} more').replace('{n}', n));
+  }
 }
 // Pure: «drawn by» badge from server `prov` (platform logo + model; per-stage models when they differ).
 // ⚠aiLogo falls back to the Claude mark for unknown codes — only call it when AILG has the code. Stage titles are stored data: esc, never T().
@@ -181,13 +209,14 @@ function archFitOf(box){
 }
 // Pure: toolbar above the diagram — overview hint or «All» + focused name + in/out legend; the test toggle when there is one.
 // pick = flow picker html (84k archFlowPick), '' when the map has no flows.
-function archBarHtml(mods, edges, sel, tests, full, pick, ifx){   // ifx = infrastructure unfolded (84j4)
+function archBarHtml(mods, edges, sel, tests, full, pick, ifx, lg){   // ifx = infrastructure unfolded (84j4) · lg = overview has a legend: «Legend» toggle (79 shows it below 1440px only)
   const hasT = (mods || []).some(archIsTest), m = sel ? (mods || []).find(x => x && x.id === sel) : null;
   const tg = hasT ? '<label class=archtg><input type=checkbox data-art' + (tests ? ' checked' : '') + '> ' + esc(T('Include tests')) + '</label>' : '';
   if(!m){ const ps = archPairs(mods, edges, tests), cut = ps.length - archReduce(ps).length;
     const ft = cut ? '<label class=archtg><input type=checkbox data-arfull' + (full ? ' checked' : '') + '> ' + esc(T('All edges')) + '</label>' : '';
     const hint = cut && !full ? T('{n} indirect edges hidden — click a module for all').replace('{n}', cut) : T('Click a module to see only its edges');
-    return '<div class=archbar>' + (pick || '') + '<span class=archhint title="' + esc(hint) + '">' + esc(hint) + '</span>' + ft + tg + '</div>'; }
+    return '<div class=archbar>' + (pick || '') + '<span class=archhint title="' + esc(hint) + '">' + esc(hint) + '</span>' + ft + tg
+      + (lg ? '<button type=button class=archlgt data-arlg aria-expanded=' + (ARCH.leg ? 'true' : 'false') + '>' + esc(T('Legend')) + '</button>' : '') + '</div>'; }
   const ps = archPairs(mods, edges, tests), ni = ps.filter(p => p.to === sel).length, no = ps.filter(p => p.from === sel).length;
   return '<div class="archbar on">' + (pick || '') + '<b class=archsel>' + esc(m.name || m.id) + '</b>'   // focus layer bar: the layer header's × closes it (no back button)
     + '<span class=archlgp><span class="archlg in">' + esc(T('In') + ' ' + ni) + '</span><span class="archlg out">' + esc(T('Out') + ' ' + no) + '</span>'   // one group: a narrow bar wraps In/Out + fold together
@@ -321,12 +350,14 @@ function archPaint(box, head){
   if(ARCH.dvf === p && !dvOn) ARCH.dvf = '';
   // Flow view has no header buttons: a stale map puts its request button in the controls; an open preview sits under the header.
   const fhd = d.stale ? archStatusHtml(p, archReqBtn(p, home, cands, d)) : hst;
-  if(fl){ box.innerHTML = '<div class="strtab archtab">' + head(archHeadNote(d, dvOn), '', fhd) + (d.stale && req ? '<div class=archck>' + req + '</div>' : '') + msg + archFlowBody(fa.fls, fa.fi, names) + '</div>';
-    archScrollPut(box, sm, sl); archFlowMark(box.querySelector && box.querySelector('.archfdg svg'), fl); return; }
+  const hn = typeof archChipsHtml === 'function' ? archChipsHtml(archHeadNote(d, dvOn)) : archHeadNote(d, dvOn);   // typeof: unit tests load archPaint without the fold helpers
+  const fit = () => { if(typeof archChipFit === 'function') archChipFit(box); };
+  if(fl){ box.innerHTML = '<div class="strtab archtab">' + head(hn, '', fhd) + (d.stale && req ? '<div class=archck>' + req + '</div>' : '') + msg + archFlowBody(fa.fls, fa.fi, names) + '</div>';
+    archScrollPut(box, sm, sl); archFlowMark(box.querySelector && box.querySelector('.archfdg svg'), fl); fit(); return; }
   const pick = fa ? archFlowPick(fa.fls, ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : '') : '';
   const ly = sel && typeof archLyHtml === 'function' ? archLyHtml(d, mods, edges, sel, si, tests, pick, any) : '';   // 84j3
-  box.innerHTML = '<div class="strtab archtab">' + head(archHeadNote(d, dvOn), '', hst + pre) + (rq ? '<div class=archck>' + rq + '</div>' : '') + msg
-    + '<div class=archbody' + strSplitStyle('archbody') + '><div class=archmap' + (ly ? ' inert' : '') + '><div class=archtop>' + (typeof archPathHtml === 'function' ? archPathHtml(mods, d.groups, '', ARCH.scope && ARCH.scope.p === p ? ARCH.scope : null) : '') + archBarHtml(mods, edges, '', tests0, ARCH.full, pick, false)
+  box.innerHTML = '<div class="strtab archtab">' + head(hn, '', hst + pre) + (rq ? '<div class=archck>' + rq + '</div>' : '') + msg
+    + '<div class=archbody' + strSplitStyle('archbody') + '><div class=archmap' + (ly ? ' inert' : '') + '><div class=archtop>' + (typeof archPathHtml === 'function' ? archPathHtml(mods, d.groups, '', ARCH.scope && ARCH.scope.p === p ? ARCH.scope : null) : '') + archBarHtml(mods, edges, '', tests0, ARCH.full, pick, false, any)
     + (lay0 ? '' : '<div class="archmsg archnol" role=status>' + esc(T('No layers — redraw the diagram')) + '</div>')
     + (any ? archLegHtml(lay0, !!kinds0 && Object.keys(kinds0).some(x => kinds0[x] === 'uses')) : '') + '</div>' + (any ? '<div class=archdg data-k="' + esc(k) + '">' + archDiagram(box, k, src0, mods, '', kinds0, null, bp0) + '</div>' : '<div class=strload>' + esc(T('No edge passed the check.')) + '</div>') + '</div>'
     + (any && lay0 && typeof archMmHtml === 'function' ? archMmHtml(archMmOn()) : '')   // minimap overlay (84j7), outside .archmap
@@ -343,6 +374,7 @@ function archPaint(box, head){
   archScrollPut(box, sm, sl, sd, slm);
   if(ly && typeof archLyFocus === 'function') archLyFocus(box);   // 84j3: modal layer takes focus only when the repaint dropped it
   if(typeof archLitNow === 'function') archLitNow(box.querySelector && box.querySelector('.archdg'));   // cached svg: lit classes go back on (the layer too)
+  fit();
 }
 // Restore the map/list/layer scroll saved before an innerHTML repaint (the first .archmap is the overview).
 function archScrollPut(box, sm, sl, sd, slm){
@@ -382,6 +414,9 @@ document.addEventListener('click', ev => {
   if(!t.closest('.archtab') || strMode !== 'arch') return;
   const p = strOn[0] || '';
   let b;
+  // Narrow-width folds flip in place (no paintStruct: map zoom and scroll stay); archPaint reads ARCH.chx / ARCH.leg on its next paint.
+  if((b = t.closest('[data-archn]'))){ ARCH.chx = !ARCH.chx; b.setAttribute('aria-expanded', ARCH.chx ? 'true' : 'false'); archChipFit(b.closest('.archchips')); return; }
+  if((b = t.closest('[data-arlg]'))){ ARCH.leg = !ARCH.leg; b.setAttribute('aria-expanded', ARCH.leg ? 'true' : 'false'); return; }
   if((b = t.closest('[data-aev]'))){ strPopOpenRel(p, b.dataset.af, parseInt(b.dataset.al, 10) || 1, 80, b.dataset.as || ''); return; }
   // ⚠.archdg only: flow lifelines (84k .archfdg) carry data-p too
   if(archDgClick(p, t)) return;

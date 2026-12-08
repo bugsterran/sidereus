@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Attention: the header chip, the Sessions button and the rail badge show only «Needs your response» in red; «For your information» is a separate grey number (the red count used to include both). In the drawer, «Done» and «Later» sit in the same place on every row.
 - Pipelines: the gate chip reads «Red-checked n/m» once the evaluation has graded the gates (it used to read «Gates 0/4» next to stages showing «gate PASS»), and the «gate red unchecked» warning opens the Evaluation panel.
 - Structure: the «Security issues N» pill looks like a button (border and ↗), and the tour's Structure step says how to reach the security checks.
+- Structure › Architecture: below 1440px the header badges fold into one line with «+N» (warnings stay visible), and the legend opens from a «Legend» button.
 - Session tools: the session strip stays on one line and scrolls sideways, with Attention sessions first when the view opens; after that the order holds (a click or a state change no longer moves a chip) and new sessions are added at the end.
 - Session tools: the Hooks view no longer shows «Live»; every configured hook shows «Active», and «N runs · ago» still says when it last ran.
 

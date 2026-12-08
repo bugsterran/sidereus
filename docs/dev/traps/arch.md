@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **Narrow header chips fold to one line with «+N»** (84j `archChipsHtml` · `archChipFit`, 79 `@media (max-width:1439px)`).
+  - Cause: below 1440px the header badges wrapped onto several lines and the legend took another row above the map.
+  - ⇒ `.archchc` clips to one chip row; `archChipFit` counts chips whose `offsetTop` is >4px below the first row and writes «+N» / «Less» (2 passes: the shown button can push one more chip down). Warning chips (`.strbg-dvf`, `.strbg-archcki`) get `order:-1`. The legend hides behind «Legend» (`data-arlg`). At 1440+ `.archchips`/`.archchc` are `display:contents`, so the wide header is unchanged.
+  - ⚠Observe `.archchips`, never `.archchc`: the button text resizes `.archchc` and the observer loops. Re-`observe()` of a watched node re-fires it, so only a new node is observed.
+  - ⚠No layout (`offsetWidth` 0: wide `display:contents`, hidden view) keeps the button hidden — never «+0».
+  - ⚠`ARCH.chx` / `ARCH.leg` are not in archPaint's sig: the click flips them in place (no `paintStruct`, zoom and scroll stay); the next real paint reads them. Test: `tests/test_struct_arch_narrow_js.py`.
+
 - **An «Architecture» request finished off-tab stayed open** (84jc `archTick` · `archSentFin` · `ARCH.done`).
   - Cause: `archTick` re-read the map only on the architecture view, so a request finished while the person was on Pipelines never closed and nothing said it was ready.
   - ⇒ The request part polls on any view (run end in SESS `plrun` → one fetch, else one per `ARCH_POLL_MS`, never while `ARCH.load`); `archSentFin` sets `ARCH.done` — Structure tab dot (92) until that view opens, then a line above the map until ×.
