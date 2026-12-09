@@ -56,7 +56,7 @@ def _ignored(root, paths):
             if hit:
                 out.add(p)
             continue
-        rel = os.path.relpath(p, root)
+        rel = os.path.relpath(p, root).replace(os.sep, "/")   # ⚠git prints '/' on Windows: a '\' key never matched its output line
         if rel != "." and not rel.startswith(".."):
             ask[rel + ("/" if os.path.isdir(p) else "")] = p   # a directory matches `dir/` patterns only with the slash
     if not ask:

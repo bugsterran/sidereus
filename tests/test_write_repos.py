@@ -108,6 +108,23 @@ class WriteTargets(unittest.TestCase):
         native = wr.write_targets("touch %s\\f" % home, ra)
         self.assertEqual([wr._root_of(p) for p in native], [ra])             # the trap: it landed inside ra
 
+    def test_ignore_check_keys_use_slash_on_windows(self):
+        # ntpath relpath gives 'arch\\n.json'; git check-ignore prints 'arch/n.json' on Windows, so the key must match it.
+        root, p = "C:\\r", "C:\\r\\arch\\n.json"
+        self.addCleanup(setattr, wr, "os", wr.os)
+        wr.os = types.SimpleNamespace(sep="\\", path=types.SimpleNamespace(relpath=ntpath.relpath, isdir=lambda q: False))
+        asked = []
+
+        def run(cwd, argv, *a, **k):
+            asked.append(argv[2:])
+            return types.SimpleNamespace(returncode=0, stdout="arch/n.json\n")
+        self.addCleanup(setattr, gi, "_git_run", gi._git_run)
+        gi._git_run = run
+        self.addCleanup(setattr, wr, "_WR_IGN", wr._WR_IGN)
+        wr._WR_IGN = wr.BoundedMemo(64)
+        self.assertEqual(wr._ignored(root, [p]), {p})
+        self.assertEqual(asked, [["arch/n.json"]])
+
 
 class SessionWrepos(unittest.TestCase):
     def patch(self, mod, name, val):

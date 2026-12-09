@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Timeline
 
+- **Git-ignored writes still linked a repo to the «Changes» rail on Windows** (`sidereus/write_repos.py` `_ignored`): the `git check-ignore` pathspec keys were built with `os.sep` ('arch\\n.json') while git prints '/' paths, so no output line matched and every ignored target counted.
+  - ⇒ the key is `relpath(...).replace(os.sep, "/")` (`tests/test_write_repos.py` `test_ignore_check_keys_use_slash_on_windows`, ntpath on any OS).
+  - ⚠Any key compared to git output must be '/'-separated; POSIX CI cannot see a '\\' key mismatch.
+
 - ★**Transcript UTC stamps were one hour off in DST zones** (2026-11-26). Cause: `transcript._TZ_OFF` used `time.daylight` (the zone *has* DST) as «DST in effect», and was fixed at import. ⇒ `transcript.utc_s` parses with `tzinfo=timezone.utc`; `_line_ts`, `_fast_ts` and `perm_marks._iso_s` all go through it (`tests/test_utc_ts_dst.py`, four zones via `time.tzset`). ⚠Never add a local offset to a UTC stamp by hand.
 - ★**Connected sessions idle past the window vanished from the Timeline** (2026-10-21, 1-hour window: Codex 01a15274 idle ~4 h had no row).
   - Cause: the keep rule for connected sessions lived only in the browser (`sessShown`), which can only keep groups the server sent; the server dropped live sessions idle past the window by mtime / in-window activity.
