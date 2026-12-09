@@ -132,7 +132,7 @@ class ArchZoom(unittest.TestCase):
             self.assertTrue(sel.startswith(".archdg .mmdv > ") or sel.startswith(":scope > "), sel)   # every svg selector skips the .archmm clone (:scope = .archdg .mmdv)
 
     def test_apply_runs_before_scroll_restore(self):
-        paint = ARCH[ARCH.index("box.innerHTML = '<div class=\"strtab archtab\">' + head(archHeadNote(d, dvOn)"):]
+        paint = ARCH[ARCH.index("box.innerHTML = '<div class=\"strtab archtab\">' + head(hn, '', hst + pre)"):]
         self.assertLess(paint.index("archZmApply("), paint.index("archScrollPut(box, sm, sl, sd"))
         fill = re.search(r"slot\.innerHTML = ARCH\.svg\[k\];.*?archScrollPut\(box, pd", ARCH, re.S).group(0)
         self.assertIn("archZmApply(slot)", fill)
