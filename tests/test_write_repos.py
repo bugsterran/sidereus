@@ -1,19 +1,33 @@
 """write_repos: shell/tool write detection (pure) and per-session written git roots (tmp transcripts and repos only)."""
 import json
+import ntpath
 import os
 import shutil
 import subprocess
 import tempfile
+import types
 import unittest
 
 from tests._load import sidereus
 
 wr = sidereus("write_repos")
+ws = sidereus("write_shell")
 memo = sidereus("memo")
 gi = sidereus("gitinfo")
 
 NOW = 1790000000.0
 A, B = "/U/A", "/U/B"
+CWD = os.path.abspath(A)   # ⚠Windows 3.13+: a drive-less "/U/A" is not absolute, so the cwd gets the current drive
+
+
+def _n(paths):
+    """Native, drive-less form: Windows keeps a literal "/U/B" drive-less but joins a relative one onto CWD's drive."""
+    return sorted(os.path.splitdrive(os.path.normpath(p))[1] for p in paths)
+
+
+def _sh(p):
+    """Path as a shell word: posix shlex (like bash) eats unquoted `\\`, which made a native C:\\ path drive-relative."""
+    return p.replace(os.sep, "/")
 
 TRUE = [
     ("sed -i 's/a/b/' app/x.py", ["/U/A/app/x.py"]),
@@ -58,25 +72,41 @@ class WriteTargets(unittest.TestCase):
 
     def test_true_table(self):
         for cmd, want in TRUE:
-            self.assertEqual(sorted(wr.write_targets(cmd, A)), sorted(want), cmd)
+            self.assertEqual(_n(wr.write_targets(cmd, CWD)), _n(want), cmd)
 
     def test_false_table(self):
         for cmd in FALSE:
-            self.assertEqual(wr.write_targets(cmd, A), [], cmd)
+            self.assertEqual(wr.write_targets(cmd, CWD), [], cmd)
 
     def test_tool_write_targets(self):
-        t = wr.tool_write_targets
-        self.assertEqual(t("Edit", {"file_path": "/U/B/x.py"}, A), ["/U/B/x.py"])
-        self.assertEqual(t("Write", {"file_path": "rel/y.py"}, A), ["/U/A/rel/y.py"])
-        self.assertEqual(t("MultiEdit", {"file_path": "/U/A/z"}, A), ["/U/A/z"])
-        self.assertEqual(t("NotebookEdit", {"notebook_path": "/U/B/n.ipynb"}, A), ["/U/B/n.ipynb"])
-        self.assertEqual(t("edit", {"path": "../B/p.py"}, A), ["/U/B/p.py"])
-        self.assertEqual(t("write", {"path": "/U/B/w.py", "content": "x"}, A), ["/U/B/w.py"])
-        self.assertEqual(t("Bash", {"command": "sed -i s/a/b/ q"}, A), ["/U/A/q"])
-        self.assertEqual(t("bash", {"command": "rm /U/B/r"}, A), ["/U/B/r"])
+        def t(name, inp):
+            return _n(wr.tool_write_targets(name, inp, CWD))
+        self.assertEqual(t("Edit", {"file_path": "/U/B/x.py"}), _n(["/U/B/x.py"]))
+        self.assertEqual(t("Write", {"file_path": "rel/y.py"}), _n(["/U/A/rel/y.py"]))
+        self.assertEqual(t("MultiEdit", {"file_path": "/U/A/z"}), _n(["/U/A/z"]))
+        self.assertEqual(t("NotebookEdit", {"notebook_path": "/U/B/n.ipynb"}), _n(["/U/B/n.ipynb"]))
+        self.assertEqual(t("edit", {"path": "../B/p.py"}), _n(["/U/B/p.py"]))
+        self.assertEqual(t("write", {"path": "/U/B/w.py", "content": "x"}), _n(["/U/B/w.py"]))
+        self.assertEqual(t("Bash", {"command": "sed -i s/a/b/ q"}), _n(["/U/A/q"]))
+        self.assertEqual(t("bash", {"command": "rm /U/B/r"}), _n(["/U/B/r"]))
         for name, inp in (("Read", {"file_path": "/U/B/x"}), ("Grep", {"path": "/U/B"}), ("Glob", {"path": "/U/B"}),
                           ("read", {"path": "/U/B/x"}), ("Bash", {"command": "cat /U/B/x"})):
-            self.assertEqual(t(name, inp, A), [], name)
+            self.assertEqual(t(name, inp), [], name)
+
+    def test_windows_command_path_outside_repo_is_home(self):
+        # ntpath on any OS: a slash-form C:/ word stays absolute; the unquoted native form turns drive-relative.
+        fake = types.SimpleNamespace(isabs=ntpath.isabs, normpath=ntpath.normpath, join=ntpath.join,
+                                     basename=ntpath.basename, dirname=ntpath.dirname, isdir=lambda p: False)
+        home, ra = "C:\\Users\\me", "C:\\Users\\me\\ra"
+        for mod, name, val in ((ws, "os", types.SimpleNamespace(path=fake)), (wr, "os", types.SimpleNamespace(path=fake)),
+                               (gi, "_HOME", home), (gi, "_PATH_RE", gi._path_re("C:\\Users", win=True)),
+                               (gi, "_git_root", {home: home, ra: ra}.get)):
+            self.addCleanup(setattr, mod, name, getattr(mod, name))
+            setattr(mod, name, val)
+        self.assertEqual(wr.write_targets("touch %s/f" % home.replace("\\", "/"), ra), [home + "\\f"])
+        self.assertEqual(wr._root_of(home + "\\f"), "")                      # the home repo is dropped
+        native = wr.write_targets("touch %s\\f" % home, ra)
+        self.assertEqual([wr._root_of(p) for p in native], [ra])             # the trap: it landed inside ra
 
 
 class SessionWrepos(unittest.TestCase):
@@ -158,7 +188,7 @@ class SessionWrepos(unittest.TestCase):
 
     def test_home_and_non_repo_dropped(self):
         os.makedirs(os.path.join(self.base, "u", ".git"))   # dotfiles repo at the user's home
-        self._write(self.fp, [self._line("Bash", {"command": "touch %s/f && echo x > /tmp/o.txt" % gi._HOME}, self.ra)])
+        self._write(self.fp, [self._line("Bash", {"command": "touch %s/f && echo x > /tmp/o.txt" % _sh(gi._HOME)}, self.ra)])
         self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [])
 
     def test_outside_home_parent_dropped(self):
@@ -180,11 +210,11 @@ class SessionWrepos(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git"), "git not installed")
     def test_ignored_targets_do_not_link(self):
         ri = self._ignore_repo()
-        cmd = "mkdir -p {0}/arch/m && cat > {0}/arch/m/brief.json <<'EOF'\n{{}}\nEOF".format(ri)
+        cmd = "mkdir -p {0}/arch/m && cat > {0}/arch/m/brief.json <<'EOF'\n{{}}\nEOF".format(_sh(ri))
         self._write(self.fp, [self._line("Bash", {"command": cmd}, self.ra),
                               self._line("Write", {"file_path": os.path.join(ri, "arch", "n.json")}, self.ra)])
         self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [])          # ignored-only writes
-        self._write(self.fp, [self._line("Bash", {"command": "touch %s/src.py" % ri}, self.ra)], NOW + 1)
+        self._write(self.fp, [self._line("Bash", {"command": "touch %s/src.py" % _sh(ri)}, self.ra)], NOW + 1)
         self.assertEqual(wr.session_wrepos(self.fp, NOW + 1, self.ra), [ri])    # one tracked write links it
         fp2 = os.path.join(os.path.dirname(self.fp), "s2.jsonl")
         self._write(fp2, [self._line("Bash", {"command": "git stash"}, os.path.join(ri, "arch"))])
