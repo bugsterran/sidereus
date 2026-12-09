@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **Off-drive tool path crashes the security run** (`sidereus/sec_spring.py` `unread_rows`, `sidereus/arch_checks.py` `rel_path`): on Windows `os.path.relpath` raises ValueError («path is on mount 'D:', start on mount 'C:'») instead of returning `..`, so one osv-scanner line naming another drive aborted the run.
+  - ⇒ each relpath on a tool-reported path is wrapped in `try/except ValueError` and treated as outside the repo (`tests/test_sec_spring.py` `test_off_drive_path`).
+  - ⚠A new relpath on a tool- or user-supplied path needs the same guard; a `startswith("..")` check alone does not cover Windows.
+
 - ★**`^...$` with `.match`/`.search` accepts a value ending in "\n"** (2026-11-28, 87 sites in 38 `sidereus/*.py`). `$` also matches before a trailing newline, so `pl_reqs.check` took sid `abcdef12\n` (`bus.RELAY_SID.match`) and `_marker` built `plstop/<sid>\n.json`.
   - ⇒ every anchored validator uses `.fullmatch` (inline: `re.fullmatch`); pattern text unchanged.
   - ⚠Validate with `fullmatch`, never `^...$` + `match`/`search`. Guard: `tests/test_anchored_fullmatch.py` (AST scan; allow-list only the `re.M`/`.sub` patterns).

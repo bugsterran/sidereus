@@ -32,7 +32,10 @@ def rel_path(p, repo, cwd=None):
     if not isinstance(p, str) or not p or "\0" in p:
         return ""
     a = os.path.realpath(p if os.path.isabs(p) else os.path.join(cwd or repo, p))
-    r = os.path.relpath(a, repo).replace(os.sep, "/")
+    try:   # ⚠off-drive on Windows: relpath raises ValueError instead of returning `..`
+        r = os.path.relpath(a, repo).replace(os.sep, "/")
+    except ValueError:
+        return ""
     return "" if r.startswith("..") else safe_rel(r)
 
 

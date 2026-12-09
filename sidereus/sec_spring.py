@@ -98,7 +98,10 @@ def unread_rows(src, res, builds=None):
     own, meta = set(), set()
     for m in _OSV_LINE.finditer((res.get("err") or "") + "\n" + (res.get("out") or "")):
         p = m.group(1)
-        r = os.path.relpath(os.path.realpath(p if os.path.isabs(p) else os.path.join(root, p)), root).replace(os.sep, "/")
+        try:   # ⚠off-drive on Windows: relpath raises ValueError instead of returning `..`
+            r = os.path.relpath(os.path.realpath(p if os.path.isabs(p) else os.path.join(root, p)), root).replace(os.sep, "/")
+        except ValueError:
+            continue
         if r.startswith(".."):
             continue
         d, base = posixpath.split(r)

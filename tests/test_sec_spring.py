@@ -237,16 +237,32 @@ class Unread(Tmp):
         p = os.path.join(self.repo, rel) if absolute else rel
         return "Scanned %s file and found %d package%s\n" % (p, n, "" if n == 1 else "s")
 
-    def test_coverage(self):   # R2: own-folder manifest with packages, or gradle metadata in an ancestor
+    def coverage_rows(self):
         b = ["pom.xml", "a/pom.xml", "b/build.gradle", "c/build.gradle", "c/sub/build.gradle.kts", "d/pom.xml",
              "e/build.gradle"]
         err = "".join([self.line("pom.xml", 3), self.line("a/pom.xml", 1, absolute=False), self.line("d/pom.xml", 0),
                        self.line("c/gradle/verification-metadata.xml", 5), self.line("e/package-lock.json", 9),
                        "Scanned /elsewhere/b/pom.xml file and found 4 packages\n"])
-        rows = SP.unread_rows(self.repo, {"rc": 0, "err": err, "out": "{}"}, b)
+        return SP.unread_rows(self.repo, {"rc": 0, "err": err, "out": "{}"}, b)
+
+    def test_coverage(self):   # R2: own-folder manifest with packages, or gradle metadata in an ancestor
+        rows = self.coverage_rows()
         self.assertEqual([(r["id"], r["status"], r["why"], r["target"]) for r in rows],
                          [("osv-scanner", "skipped", SP.WHY_UNREAD, t) for t in ("b/build.gradle", "d/pom.xml", "e/build.gradle")])
         self.assertTrue(all(r["files"] == 0 and r["ms"] == 0 and r["rules"] == "default" for r in rows))
+
+    def test_off_drive_path(self):   # Windows relpath raises ValueError for a path on another drive: outside, not a crash
+        real = os.path.relpath
+
+        def relpath(p, start=os.curdir):
+            if "elsewhere" in p:
+                raise ValueError("path is on mount 'D:', start on mount 'C:'")
+            return real(p, start)
+        with mock.patch.object(SP.os.path, "relpath", relpath):
+            rows = self.coverage_rows()
+            self.assertEqual(AC.rel_path("/elsewhere/b/pom.xml", self.repo), "")
+            self.assertEqual(AC.rel_path("elsewhere/b/pom.xml", self.repo, "/"), "")
+        self.assertEqual([r["target"] for r in rows], ["b/build.gradle", "d/pom.xml", "e/build.gradle"])
 
     def test_aggregator_pom(self):   # R2: a scanned multi-module parent at 0 packages is covered; a plain 0-package pom is not
         self.w("pom.xml", POM.replace("</project>", "<packaging>pom</packaging></project>"))
