@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-09
+
+**Highlights**
+
+- Timeline: a «Changes» rail lists the files each session edited, per repository and branch, with +/- counts; hovering a session row highlights its files and clicking a file opens its diff.
+- Security checks: Spring Boot / Spring Cloud repos run an offline Spring rule set (actuator and Swagger exposure, `permitAll`, stack traces in errors), and the «Security review» stage template checks Spring diffs.
+- Attention: the red count now means only «Needs your response»; «For your information» is a separate grey number, and «Done · waiting for input» rows last 30 minutes and hide on click.
+
 ### Added
 
 - Timeline: a light «Changes» rail on the right lists the files each session edited, with +/- counts; only repositories a session changed, by edit tools or shell commands, are shown. It is docked at wide screens and folds to a «Changes N» tab when the Gantt would get too narrow. Hovering a session row highlights its files, and clicking a file opens the diff window on it. Files show as a folder tree, each group carries its branch as a label, and groups fold one by one or all at once (remembered).
@@ -22,13 +30,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure › Architecture: below 1440px the header badges fold into one line with «+N» (warnings stay visible), and the legend opens from a «Legend» button.
 - Session tools: the session strip stays on one line and scrolls sideways, with Attention sessions first when the view opens; after that the order holds (a click or a state change no longer moves a chip) and new sessions are added at the end.
 - Session tools: the Hooks view no longer shows «Live»; every configured hook shows «Active», and «N runs · ago» still says when it last ran.
+- Session tools: MCP, Skills, Agents and Hooks each get their own view instead of one shared orbit: Hooks as a session lifecycle rail, Skills as a card shelf with used items first, each kind in its own colour and icon.
+- Structure: the «Source» popup shows a file's lines as written instead of masking values such as `KEY = "…"` with dots; secret files, private keys, `*.jsonl` and `~/.claude` stay refused, and the work-log popup and Tools details still mask.
 
 ### Fixed
 
 - Attention: a rail or activity-strip dot is red only when that session is in the red «Needs your response» count; a high-scoring FYI row (for example a conflict) shows amber instead of a second red dot.
 - Session tools: hooks, skills and agents this session does not use are greyed by text colour instead of faded, so they stay readable (about 2:1 contrast before, now at least 4.5:1 in every theme).
 - Session tools: MCP state labels such as «Login needed» wrap in the narrower side card instead of being cut off; a pi session's Hooks legend no longer lists «No hook on this event», which that layout never draws.
-- Harness: the first report after a restart no longer waits twice on the session list for the project check.
+- Harness, Tools and Session tools: the first query after a restart no longer waits on the session list or the cold tool-usage index (first Tools 5.4 s to 3.7 s, first Harness 5.4 s to 2.3 s); Session tools shows «Reading records…» and fills in on the next poll.
+- Tools: the list answers in about 0.05 s instead of 0.5–1 s once warm; the «Similar» flag and config file hashes are no longer recomputed for every request.
+- Tools: a lone surrogate escape (such as `\ud800`) in a Codex `config.toml` or a JSON tool config no longer drops every pi, Codex and Gemini row; only the affected entry is skipped.
+- Security checks on Windows: an osv-scanner line naming a path on another drive no longer aborts the run.
+- The «install Claude Code or add it to PATH» warning clears as soon as the CLI answers again, instead of staying 30 minutes after an auto-update swapped the binary.
+- Pipelines: a run that rests more than four times keeps every idle gap out of its total time (only the last four were kept).
+- Checks: `perf_budget.py --live` refuses writes into a folder whose name only starts with its temp folder's name.
 - Structure: the architecture overview's stack chips no longer cut the last item («J…») or split inside parentheses («RestTemplate)»); each item in «Head (a, b)» gets its own chip, and maps saved with the old 80-character limit show the full list.
 - Pipelines: only one panel opens at a time. «Ask AI for a draft», «Start from a template», «+ New pipeline», import, a Workflow pick, the arch-map chip and «Start with recommended setup» close each other; Save, Delete and Run previews no longer show two «Confirm» buttons at once; menus opened from the keyboard close like mouse-opened ones.
 - Alarms, saved views, the shortcut help and the timeline popovers no longer stack, and they close when you switch views; shortcuts no longer act behind the Quota details window, and ⌘K does nothing while Settings is open.
@@ -50,7 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Session tools: a crowded Skills / Agents / Hooks graph now draws as a ring with no edge through a label at 1440 and 1100 wide too (it fell back to a grid with about 10 crossing edges); nodes are spaced by their own label width.
 - Structure › Security: a never-scanned project's window says «No scanner ran» instead of «No scanner findings», and a scan where no scanner ran reads «Security not checked» with no zero counts instead of «Top issues 0».
 - Status bar: a 5-hour or 7-day window with no reset time and no usage reads «left ?» in the bar, its tooltip and the quota layer, like the quota dialog (was «left 100%»); the 7-day used amount falls back to the measured weekly sum when the current-window body is missing.
-- Chat box, Attention reply and work-popup composer: the Enter that commits Korean/Japanese IME input in Safari no longer sends the message; a network failure in the chat box or composer shows the translated connection error instead of the browser's raw «Failed to fetch».
+- Chat box, Attention reply, work-popup composer, «To-do» add box and the search palette: the Enter that commits Korean/Japanese IME input in Safari no longer sends the message, saves a half-typed to-do or picks a palette row; a network failure in the chat box or composer shows the translated connection error instead of the browser's raw «Failed to fetch».
 - Participants: «Unread» counts only messages in the room or DM you are viewing, like the other columns.
 - Structure: a requested architecture analysis that finishes while you are on another tab now closes on its own, marks the Structure tab with a dot, and shows «Architecture diagram ready» above the map until dismissed.
 - Pipelines and the tour: the demo command for a cloned copy is `cd <dir> && python3 -m sidereus start --demo`, so it works when pasted in any folder.
@@ -1323,7 +1339,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.sidereus.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/bugsterran/sidereus/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/bugsterran/sidereus/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/bugsterran/sidereus/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/bugsterran/sidereus/compare/v0.23.0...v0.24.0
