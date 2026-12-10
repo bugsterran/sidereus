@@ -250,20 +250,13 @@ def set_cards_read(ts=None):
     return ts
 
 
-def _recent_transcripts(now, max_age_h, live=None):
-    """Recently active transcripts [(mtime, path)] — newest first. Unreadable files are skipped.
-
-    ★Cutting by age alone **makes live sessions vanish from the screen** (measured 2026-08-24:
-      a session may be left open doing nothing). A session left open and quiet past max_age_h
-      does not even show as `Ended`; it drops out of the list entirely. That is worse than leaving a ghost — it says
-      what exists does not, leading to relaunching the same session or forgetting the context it holds.
-      ⇒ If `live` is given, **the single newest transcript** of that path is included regardless of age.
-      (Which one in that path is actually alive is decided by `sessions()` assigning slots per process count.)"""
+def _recent_age(now, max_age_h, old=None):
+    """Transcripts [(mtime, path)] at most max_age_h old, newest first — age only, no live revival.
+    `old` (a dict) collects the newest older transcript per project dir for `_recent_transcripts`' revival.
+    ⚠Never call agent_view() here: sessions' cold pre-parse runs it beside live_cwds(), and agent_view's per-account
+      lock would make it wait on the same `claude agents` spawn (no overlap)."""
     files = []
-    newest_by_dir = {}
     proots = [p for p in claude_roots.projects_dirs(CLAUDE_PROJECTS) if os.path.isdir(p)]   # every Claude root
-    if not proots:
-        return []       # ⚠Claude Code has not run on this machine yet: empty list, not a «sessions» health warning
     for pdir in [os.path.join(r, d) for r in proots for d in os.listdir(r)]:
         if not os.path.isdir(pdir):
             continue
@@ -277,11 +270,29 @@ def _recent_transcripts(now, max_age_h, live=None):
                 continue
             if now - mt <= max_age_h * 3600:
                 files.append((mt, fp))
-            elif live:
-                # dropped by age — revived below if it is the newest file of a live path
-                cur = newest_by_dir.get(pdir)
+            elif old is not None:
+                cur = old.get(pdir)
                 if not cur or mt > cur[0]:
-                    newest_by_dir[pdir] = (mt, fp)
+                    old[pdir] = (mt, fp)
+    files.sort(reverse=True)
+    return files
+
+
+def _recent_transcripts(now, max_age_h, live=None):
+    """Recently active transcripts [(mtime, path)] — newest first. Unreadable files are skipped.
+
+    ★Cutting by age alone **makes live sessions vanish from the screen** (measured 2026-08-24:
+      a session may be left open doing nothing). A session left open and quiet past max_age_h
+      does not even show as `Ended`; it drops out of the list entirely. That is worse than leaving a ghost — it says
+      what exists does not, leading to relaunching the same session or forgetting the context it holds.
+      ⇒ If `live` is given, **the single newest transcript** of that path is included regardless of age.
+      (Which one in that path is actually alive is decided by `sessions()` assigning slots per process count.)"""
+    newest_by_dir = {}
+    proots = [p for p in claude_roots.projects_dirs(CLAUDE_PROJECTS) if os.path.isdir(p)]   # every Claude root
+    if not proots:
+        return []       # ⚠Claude Code has not run on this machine yet: empty list, not a «sessions» health warning
+    # dropped by age -> newest_by_dir; revived below if it is the newest file of a live path
+    files = _recent_age(now, max_age_h, newest_by_dir if live else None)
 
     if live:
         have = {fp for _mt, fp in files}

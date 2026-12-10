@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The first session list after the viewer starts is about 0.5 s faster: the running-session lookup (`claude agents`) and the transcript parsing now overlap instead of running one after the other.
+
 ## [0.26.0] - 2026-12-09
 
 **Highlights**

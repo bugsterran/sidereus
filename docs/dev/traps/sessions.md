@@ -464,3 +464,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the state label `.swtst` was `flex:0 0 auto` and the age does not shrink, so the worktree name `.v` collapsed to 0px and the list scrolled sideways (★`#sess` scrollWidth 323 vs 288).
 - ⇒ `.swtst` shrinks to 3ch with an ellipsis and carries its text as title; `.v` keeps a `min(6ch,30%)` floor. Test `tests/test_sess_wt_subline_shrink_css.py`. ★Injected row at 288px: name 51px, overflow 0.
 - ⚠Same rule as the subagent row above: no `flex:0 0 auto` on a text label in a nowrap `.sti` row.
+
+## Cold sessions() paid the `claude agents` wait and the transcript parse in sequence (`sessions._live_overlap`)
+- Cause: `_sessions` called `live_cwds()` (ps + `claude agents --json`) and only then parsed the transcripts, so a cold build cost both.
+  ★2026-12-10 `scripts/perf_budget.py --live` cold build, HEAD vs this change interleaved at load ~10: median 1907 → 1389 ms (warm p90 26 → 22 ms).
+- ⇒ Off the request path `live_cwds()` runs on thread `sessions-live` while the caller pre-parses `cards._recent_age(now, max_age_h)[:cap]` through `_parse_src`; the loop then hits the cache. Joined in `finally`; a live_cwds exception is re-raised after the join. Tests `tests/test_sessions_overlap.py`.
+- ⚠The pre-parse list must stay age-only: `_recent_transcripts` calls `agent_view()`, whose per-account lock would wait on the same spawn (no overlap).
+- ⚠On the request path stay sequential: the `memo.request_path` flag is thread-local, so a helper thread would spawn `claude agents` inline.

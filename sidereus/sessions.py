@@ -16,7 +16,8 @@ from sidereus.agents import _DESC_TOOLS, _bg_show, _subs_mt, _subs_newer, plm_of
 from sidereus.agents_wf import WF_HIST_N, WF_HIST_S, WF_KEEP_S, team_info, wf_public, wf_runs
 from sidereus.write_repos import merge_written, session_wrepos
 from sidereus.usage_index import _uidx, _uidx_lock
-from sidereus.cards import _WRECK_BY_CWD, _note_lock, _recent_transcripts, wreck_of
+from sidereus.cards import _WRECK_BY_CWD, _note_lock, _recent_age, _recent_transcripts, wreck_of
+from sidereus.memo import on_request_path
 from sidereus.usage import _sid_proj
 from sidereus.otel import OTEL_TRUST_S, _otel_state
 from sidereus.projcost import _projcost_of
@@ -434,12 +435,64 @@ def sessions(max_age_h=12, cap=40):
                 _SNAP_CV.notify_all()
 
 
+def _parse_src(fp, mt, now):
+    """Parsed transcript `fp` from `_parse_cache`, else parsed and stored — one path for the loop and the cold pre-parse (R2)."""
+    # ★Put **the subagents directory time** into the cache key too (2026-09-02: a subagent's nested Explore
+    #   showed up late on screen).
+    #   Depth-1 ones stamp a `tool_use` in the session transcript, so the file changes and they are caught immediately.
+    #   But **the line launching a nested agent exists only in the parent agent's log** — the session file
+    #   does not change a single byte meanwhile. So the cache kept hitting, and the revival block
+    #   (lower part of _running_bg) that picks up nested Explore **never ran at all**. They appeared only when the session
+    #   next wrote something (usually the parent's completion notice — minutes later).
+    #   Measured: meta.json and jsonl appear **simultaneously** (median -0.1s) — the lag was here, not in the harness.
+    # ★Sessions with something running are re-read at least every 30s — to take down finished nested agents.
+    sd = fp[:-len(".jsonl")] if fp.endswith(".jsonl") else fp
+    key = (mt, _subs_mt(sd))
+    with _parse_lock:
+        hit = _parse_cache.get(fp)
+    # ⚠`_subs_newer` too: with every row popped (`_bg_open` empty) a resumed agent's log growth is invisible otherwise.
+    fresh = bool(hit) and hit[0] == key and (
+        now - hit[2] < 30 or (not _bg_open.get(fp) and not _subs_newer(sd, hit[2])))
+    if fresh:
+        return hit[1]                  # if the file did not change, **skip parsing** (cold ~124ms · hit ~1ms)
+    p = _parse_transcript(fp)          # ★parse outside the lock — holding hundreds of ms here is not allowed
+    p["contd"] = _continued(fp)        # 16 KB tail, only on cache miss (file changed)
+    with _parse_lock:
+        _parse_cache.put(fp, (key, p, time.time()))
+    return p
+
+
+def _live_overlap(now, max_age_h, cap):
+    """live_cwds(), pre-parsing the newest transcripts on this thread meanwhile (R1: cold ~max(agents wait, parse), not the sum)."""
+    if on_request_path():
+        return live_cwds()   # ⚠the request-path flag is thread-local: on a helper thread agent_view would spawn inline
+    box = {}
+
+    def run():
+        try:
+            box["v"] = live_cwds()
+        except Exception as e:   # handed to the caller's thread below
+            box["e"] = e
+    t = threading.Thread(target=run, name="sessions-live", daemon=True)
+    t.start()
+    try:   # ⚠age-only list (`_recent_age`): `_recent_transcripts` calls agent_view(), which would wait on the same spawn
+        for mt, fp in _recent_age(now, max_age_h)[:cap]:
+            _parse_src(fp, mt, now)
+    except Exception as e:       # the loop re-parses that file and reports the error as before
+        box.setdefault("pre", e)
+    finally:
+        t.join()                 # no thread outlives the build
+    if "e" in box:
+        raise box["e"]           # after the join, so today's outer except handles it (R3)
+    return box.get("v")
+
+
 def _sessions(max_age_h, cap):
     out, said = [], []
 
     try:
         now = time.time()
-        live = live_cwds()
+        live = _live_overlap(now, max_age_h, cap)
         # ⚠Off macOS `live` is only the accounts whose `claude agents` answered — a failed account's rows are not provably ended.
         blind = agent_view_unknown() if not IS_MAC else set()
         # ★Transcripts dropped by age are revived if their path is alive (see _recent_transcripts comment below)
@@ -448,29 +501,7 @@ def _sessions(max_age_h, cap):
         #   Without this, dead shells of the same path linger in the list as `Awaiting input`.
         slots = dict(live) if isinstance(live, dict) else {}
         for mt, fp in _recent_transcripts(now, max_age_h, live)[:cap]:
-            # ★Put **the subagents directory time** into the cache key too (2026-09-02: a subagent's nested Explore
-            #   showed up late on screen).
-            #   Depth-1 ones stamp a `tool_use` in the session transcript, so the file changes and they are caught immediately.
-            #   But **the line launching a nested agent exists only in the parent agent's log** — the session file
-            #   does not change a single byte meanwhile. So the cache kept hitting, and the revival block
-            #   (lower part of _running_bg) that picks up nested Explore **never ran at all**. They appeared only when the session
-            #   next wrote something (usually the parent's completion notice — minutes later).
-            #   Measured: meta.json and jsonl appear **simultaneously** (median -0.1s) — the lag was here, not in the harness.
-            # ★Sessions with something running are re-read at least every 30s — to take down finished nested agents.
-            sd = fp[:-len(".jsonl")] if fp.endswith(".jsonl") else fp
-            key = (mt, _subs_mt(sd))
-            with _parse_lock:
-                hit = _parse_cache.get(fp)
-            # ⚠`_subs_newer` too: with every row popped (`_bg_open` empty) a resumed agent's log growth is invisible otherwise.
-            fresh = bool(hit) and hit[0] == key and (
-                now - hit[2] < 30 or (not _bg_open.get(fp) and not _subs_newer(sd, hit[2])))
-            if fresh:
-                p = hit[1]                 # if the file did not change, **skip parsing** (cold ~124ms · hit ~1ms)
-            else:
-                p = _parse_transcript(fp)   # ★parse outside the lock — holding hundreds of ms here is not allowed
-                p["contd"] = _continued(fp)  # 16 KB tail, only on cache miss (file changed)
-                with _parse_lock:
-                    _parse_cache.put(fp, (key, p, time.time()))
+            p = _parse_src(fp, mt, now)     # files the overlap pre-parsed are cache hits here
             acct = (_row_acct(p.get("sid") or os.path.basename(fp)[:-6], fp).get("acct") or "") if blind else ""
             lv, stale = _live_slot(p.get("cwd") or "", acct, p.get("contd"), sid_alive(p.get("sid")),
                                    live, slots, blind, (p.get("sid") or "") in _live_retired[0])
