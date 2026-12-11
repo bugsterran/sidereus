@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The first session list after the viewer starts is about 0.5 s faster: the running-session lookup (`claude agents`) and the transcript parsing now overlap instead of running one after the other.
 
+### Fixed
+
+- The session list no longer freezes when the pointer leaves the browser window from the list, the window loses focus, or the pointer rests on the list: it pauses for tooltips only while the pointer moved over it in the last 4 s.
+
 ## [0.26.0] - 2026-12-09
 
 **Highlights**

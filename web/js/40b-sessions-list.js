@@ -1,7 +1,9 @@
 function buildSessions(){
   const box=document.getElementById('sess');
   if(!box) return;
-  if(sessHover){ sessDirty = true; buildFilters(); return; }   // filters are safe to update (the mouse is outside)
+  // filters are safe to update (the mouse is outside); the hold is time-bounded (SESS_HOVER_HOLD_MS, 40-sessions.js)
+  if(sessHover && Date.now() - sessMoveAt < SESS_HOVER_HOLD_MS){ sessDirty = true; buildFilters(); return; }
+  sessDirty = false;
   buildFilters();
   // No session at all = likely a first run: name the next step under the empty line.
   if(!SESS.length){ setHtml(box, '<div class=hidnote>'+esc(T('No sessions active in the last 12 hours.'))+'</div>'

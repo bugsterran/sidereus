@@ -2,14 +2,23 @@
 //   The browser's native tooltip waits ~1s before showing, but polling replaces innerHTML every 2.5s,
 //   so the element vanishes in between and the tooltip never shows. It is the only way to see truncated text, so this is blocked.
 //   When the mouse leaves, draw once then (pending updates are not lost).
-let sessHover = false, sessDirty = false;
+let sessHover = false, sessDirty = false, sessMoveAt = 0;
+// ⚠The hold lasts only while the pointer moved over #sess within this window: the tooltip needs ~1s, and a resting
+//   pointer (or one that left without a mouseover outside #sess) froze the list indefinitely. The poll then redraws.
+const SESS_HOVER_HOLD_MS = 4000;
+function sessHoverEnd(){ sessHover = false; if(sessDirty){ sessDirty = false; buildSessions(); } }
 document.addEventListener('mouseover', e => {
   const on = !!(e.target.closest && e.target.closest('#sess'));
+  if(on) sessMoveAt = Date.now();
   if(on !== sessHover){
-    sessHover = on;
-    if(!on && sessDirty){ sessDirty = false; buildSessions(); }
+    if(on) sessHover = true; else sessHoverEnd();
   }
 });
+document.addEventListener('mousemove', () => { if(sessHover) sessMoveAt = Date.now(); });
+// ⚠Leaving the window straight from #sess, losing focus or hiding the tab sends no mouseover outside #sess.
+document.addEventListener('mouseout', e => { if(sessHover && !e.relatedTarget) sessHoverEnd(); });
+window.addEventListener('blur', () => { if(sessHover) sessHoverEnd(); });
+document.addEventListener('visibilitychange', () => { if(sessHover) sessHoverEnd(); });
 
 // ── Global search palette (Cmd+K) ──────────────────────────────────────────────
 // ★With dozens of sessions the three filters can't find «that session» — narrowing and finding are different jobs.

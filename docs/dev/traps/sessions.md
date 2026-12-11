@@ -471,3 +471,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ Off the request path `live_cwds()` runs on thread `sessions-live` while the caller pre-parses `cards._recent_age(now, max_age_h)[:cap]` through `_parse_src`; the loop then hits the cache. Joined in `finally`; a live_cwds exception is re-raised after the join. Tests `tests/test_sessions_overlap.py`.
 - ⚠The pre-parse list must stay age-only: `_recent_transcripts` calls `agent_view()`, whose per-account lock would wait on the same spawn (no overlap).
 - ⚠On the request path stay sequential: the `memo.request_path` flag is thread-local, so a helper thread would spawn `claude agents` inline.
+
+## Sessions list frozen by the tooltip hover hold (`web/js/40-sessions.js` `sessHover`)
+- Cause: `buildSessions` skips the redraw while `sessHover` is set, and only a `mouseover` outside `#sess` cleared it; leaving the window straight from the list, blur or a resting pointer kept the list stale (a new subagent row never appeared).
+- ⇒ Document `mouseout` with no `relatedTarget`, window `blur` and `visibilitychange` end the hold and flush; the hold lasts only `SESS_HOVER_HOLD_MS` (4s) after the last pointer move over `#sess`, then the poll redraws. Test `tests/test_sess_hover_js.py`.
+- ⚠Do not make the hold unbounded again; the native tooltip needs ~1s, not an indefinite freeze.
