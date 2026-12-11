@@ -43,6 +43,7 @@ function tlPlOne(o, fin, g, L){
   const pr = o.r, proj = pr.proj || (g && g.cwd) || '';
   const d = PLS.data[proj];
   if(!d && proj && !TLPL_REQ.has(proj)){ TLPL_REQ.add(proj); tlPlLoad(proj); }
+  else if(d && proj) tlPlLoad(proj, true);   // stale list: re-list (48 plRefresh is a no-op while fresh or edit-held)
   const p = d && (d.pipelines || []).find(q => q && q.name === pr.name);
   const S = pr.stages || {};
   // File order once the list is loaded (unrun file stages keep their file slot); recorded stages the file lacks follow by start time.
@@ -286,9 +287,10 @@ function tlPlSync(){
   TLPL_SIG = s; tlPlRepaint();
 }
 // ⚠If another caller holds PLS.busy[proj], plLoad returns at once with no data: re-arm silently (repainting here would spin).
-function tlPlLoad(proj){
-  const q = plLoad(proj);
-  if(q && q.then) q.then(() => { if(PLS.data[proj]) tlPlRepaint(); else TLPL_REQ.delete(proj); }, () => TLPL_REQ.delete(proj));
+// stale = background re-list (plRefresh): an unchanged or kept list (false) does not repaint, so a fresh repaint never loops.
+function tlPlLoad(proj, stale){
+  const q = stale ? plRefresh(proj, Date.now()) : plLoad(proj);
+  if(q && q.then) q.then(ch => { if(ch === false && stale) return; if(PLS.data[proj]) tlPlRepaint(); else TLPL_REQ.delete(proj); }, () => { if(!stale) TLPL_REQ.delete(proj); });
 }
 // plEvRows (48d) fetches without a callback: watch its cache entry and repaint once if the rows changed. Returns ''.
 const TLPL_EVW = {};

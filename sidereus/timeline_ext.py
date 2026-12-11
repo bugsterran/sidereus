@@ -44,7 +44,7 @@ def _plat_tl_rows(cut, now, pcwd=None):
     for m in PLAT_MODS.values():
         out += _plat_rows(m, cut, now, pcwd)
     with _ext_lock:
-        hook_only = {p for (p, _sid), v in _ext.items() if p not in PLAT_MODS and not v.get("ended")}
+        hook_only = {p for (p, _sid), v in _ext.items() if p not in PLAT_MODS and (not v.get("ended") or _ended_in(v, cut))}
     hook_only |= {p for p, _sid in ext_hook_cwds() if p not in PLAT_MODS and p in EXT_PLAT}
     for p in sorted(hook_only):
         out += _ext_tl(cut, now, pcwd, p, EXT_PLAT[p], "CLI", p.title(), _hook_scan(p))
@@ -72,26 +72,37 @@ def _pres_row(r, cut, now):
             "plat": key, "model": (lm[5] if lm else "")[:40], "tk": sum(n for _t, n in tk), "_tk": tk, "last": ""}
 
 
+def _ended_in(v, cut):
+    """Folded (`ended`) store row that ended inside the timeline window."""
+    try:
+        return float(v.get("ended")) >= cut
+    except (TypeError, ValueError):
+        return False
+
+
 def _hook_scan(plat):
     """Scan for a platform without a record-file adapter (Cursor): activity = hook event times kept in `_ext`.
     ⚠Without this such sessions reached the session list but never the timeline."""
     def scan(cut):
         with _ext_lock:
-            # ⚠Folded (`ended`) rows stay in `_ext`; skipped so they draw from stored generations as before.
-            items = [(sid, v.get("cwd") or "", list(v.get("ev") or [])) for (p, sid), v in _ext.items()
-                     if p == plat and not v.get("ended")]
+            items = [(sid, v.get("cwd") or "", list(v.get("ev") or []), bool(v.get("ended"))) for (p, sid), v in _ext.items()
+                     if p == plat and (not v.get("ended") or _ended_in(v, cut))]
+            ended = {sid for (p, sid), v in _ext.items() if p == plat and v.get("ended")}
         msgs = {sid: ms for (p, sid), ms in ext_side_msgs(cut).items() if p == plat}
-        out = [{"sid": sid, "cwd": cwd, "msgs": msgs.get(sid) or {},
+        cwds = ext_hook_cwds()
+        # ⚠An ended sid with stored usage draws from its generations below; without usage (a Stop that carried none)
+        #   it keeps its event acts, or the bar vanished from Timeline while Sessions still listed it as done.
+        items = [it for it in items if not (it[3] and it[0] in msgs and (plat, it[0]) in cwds)]
+        out = [{"sid": sid, "cwd": cwd, "msgs": msgs.get(sid) or {}, "ended": end,
                 "acts": {i: float(e.get("t") or 0) for i, e in enumerate(ev)
                          if isinstance(e, dict) and e.get("e") not in ("SessionStart", "SessionEnd")}}
-               for sid, cwd, ev in items]
+               for sid, cwd, ev, end in items]
         # Ended sessions (gone from `_ext`) keep their row from the stored generations.
-        live = {sid for sid, _c, _e in items}
-        cwds = ext_hook_cwds()
+        drawn = {it[0] for it in items}
         for sid, ms in msgs.items():
             # ⚠Only sessions with hook generations: a record-only Copilot sid has no cwd here (its row is `_pres_row`).
-            if sid not in live and (plat, sid) in cwds:
-                out.append({"sid": sid, "cwd": cwds.get((plat, sid)) or "", "msgs": ms,
+            if sid not in drawn and (plat, sid) in cwds:
+                out.append({"sid": sid, "cwd": cwds.get((plat, sid)) or "", "msgs": ms, "ended": sid in ended,
                             "acts": {g: v[4] for g, v in ms.items()}})
         return out
     return scan
@@ -174,13 +185,16 @@ def _ext_sess(c, cut, now, live, out, key, name):
     t1 = int(ts[-1]) if ts else int(float(lv.get("lastSeen") or cut))
     tk = sorted((v[4], v[0] + v[1] + v[2] + v[3]) for v in msgs.values() if v[4] >= cut)
     last = max(msgs.values(), key=lambda v: v[4], default=None)
-    st = lv.get("state") or ""
+    st = lv.get("state") or ("done" if c.get("ended") else "")
     tools = c.get("tools") or ()          # pi: [(ts, tool name)] — the name only, never its arguments
-    out.append({"tid": "ext:" + key + "|" + sid, "sid": sid, "type": proj, "desc": name + " — " + _sid8(sid),
-                "segs": [[int(x), int(y)] for x, y in segs], "comp": [],
-                "seen": t0, "start": t0, "end": max(t0, t1),
-                "run": st in ("tool", "think"), "state": st,
-                "idle": int(max(0, now - t1)), "blocked": "",
-                "proj": proj, "cwd": cwd, "depth": 0, "kind": "sess",
-                "plat": key, "model": (lv.get("model") or (last[5] if last else ""))[:40],
-                "tk": sum(n for _t, n in tk), "_tk": tk, "last": tools[-1][1] if tools else ""})
+    row = {"tid": "ext:" + key + "|" + sid, "sid": sid, "type": proj, "desc": name + " — " + _sid8(sid),
+           "segs": [[int(x), int(y)] for x, y in segs], "comp": [],
+           "seen": t0, "start": t0, "end": max(t0, t1),
+           "run": st in ("tool", "think"), "state": st,
+           "idle": int(max(0, now - t1)), "blocked": "",
+           "proj": proj, "cwd": cwd, "depth": 0, "kind": "sess",
+           "plat": key, "model": (lv.get("model") or (last[5] if last else ""))[:40],
+           "tk": sum(n for _t, n in tk), "_tk": tk, "last": tools[-1][1] if tools else ""}
+    if c.get("ended"):                    # folded hook session: finished marker; key absent otherwise (goldens)
+        row["fin"] = 1
+    out.append(row)

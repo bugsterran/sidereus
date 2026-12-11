@@ -81,6 +81,10 @@ class MailIdle(unittest.TestCase):
         self.assertNotIn("mailIdle", self.run1([row()], [msg("a", 700, to="me")])[0])
         self.assertIn("mailIdle", self.run1([row()], [msg("a", 1900, to="me")])[0])
 
+    def test_default_matches_config_defaults(self):
+        import mailbox_config
+        self.assertEqual(mi.MI_MIN_DEFAULT, mailbox_config.DEFAULTS["mail_idle_min"])
+
     def test_window_is_wake_lookback(self):
         # older than the wake hook's lookback -> a wake would never show it -> not flagged
         self.assertNotIn("mailIdle", self.run1([row()], [msg("a", mi.MI_LOOKBACK_S + 60, to="me")])[0])

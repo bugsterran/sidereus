@@ -43,6 +43,7 @@ Windows 에서는 `py mailbox_config.py ...` 로 실행한다. 데이터 폴더 
 | `quota_probe` | bool | `false` | 할당량 조회가 429 인 동안 120초마다 유료 Haiku 호출 1회(`max_tokens 1`, 약 $0.00002, 한 달 내내 429 여도 ~$0.02)로 응답 헤더의 크레딧 비율을 읽는다. ⚠ Claude Code 로그인 토큰으로 Claude Code 밖에서 추론 요청을 보낸다. Anthropic 약관이 서드파티 도구의 구독 자격 증명 사용을 제한할 수 있으니, 그 위험을 받아들이지 않으면 꺼 둔다. |
 | `quota_lookup` | bool | `true` | `false` 면 키체인의 OAuth 토큰을 읽지 않고 `api.anthropic.com` 도 부르지 않는다. 상태 표시줄의 5h/7d 수치가 빈다. ⚠ 조회는 Claude Code 로그인 토큰을 Claude Code 밖에서 쓴다(사용량 읽기만). Anthropic 약관이 서드파티 도구의 구독 자격 증명 사용을 제한할 수 있다. [SECURITY.md](../SECURITY.md) 참고. |
 | `keep_awake` | bool | `true` | `false` 면 세션이 일하는 동안에도 `caffeinate` 를 잡지 않는다. |
+| `mail_idle_min` | int | `10` | 메일박스 감시가 깨우지 않는 세션에서 읽지 않은 메일이 몇 분(정수) 기다리면 그 줄에 표시할지. 1 미만은 1 로 본다. 정수가 아니면(예: `7.5`) 경고 한 번 내고 무시한다. |
 | `compact_history` | `["YYYY-MM-DD", int\|null]` 목록 | `[]` | 자동 압축 기준 이력: 적용 날짜, 토큰 수(`null` = 끔). 날짜는 엄격히 오름차순, 최대 50행, 값은 1000~10000000. `[]` 면 현재 설정만. |
 | `port` | int | `8799` | 뷰어 포트, 1024~65535. 범위 밖은 맞추지 않고 거부한다. [포트](#포트) 참고. |
 | `features` | 객체 `{id: bool}` | `{}` | 기능 켜고 끄기(`features/<id>.json`). 없는 id 는 켜짐. 의존 기능이 꺼지면 같이 꺼진다. 모르는 id 는 거부한다. |

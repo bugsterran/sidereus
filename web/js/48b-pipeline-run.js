@@ -641,6 +641,7 @@ function plPoll(){
   const now = Date.now(), dr = PLS.draft;
   if(dr && !(now - dr.at < PL_DRAFT_TTL)) plDraftSet(null);
   else if(dr && now - (PLS.listAt || 0) > 20000){ PLS.listAt = now; [...new Set([PLS.proj, dr.proj, dr.cwd])].forEach(p => { if(p) plLoad(p, true); }); }
+  else if(!dr && PLS.proj) plRefresh(PLS.proj, now);   // a file edited on disk shows within PL_STALE_MS (48); held while editing
   const box = document.getElementById('feed');
   if(box) paintPipe(box, true);
 }

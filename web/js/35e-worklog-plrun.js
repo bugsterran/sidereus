@@ -3,7 +3,9 @@
 const WP_TAG = /\[pl:([^\/\]]{1,60})\/([^\]]{1,80})\]/;
 let WPCH = null;          // open inline agent chooser {k: tab key, t: stage title} (null = none)
 const WPHITS = {};        // tab key -> last painted {run, title, cwd}; click handlers resolve against it
-const WPPL = {};          // proj -> stage titles per pipeline name, fetched once in the popup (PLS.data is main-window only)
+const WPPL = {};          // proj -> stage titles per pipeline name, fetched in the popup (PLS.data is main-window only)
+const WPPL_AT = {};       // proj -> ms of the last WPPL fetch; re-fetched after WPPL_STALE so a file edited on disk shows
+const WPPL_STALE = 30000;
 // Live = no end and a stage still «run» (same test as the timeline, 74c); anything else draws as an ended (.fin) stepper.
 function wpLive(r){ return !!r && !r.end && plPrLive(r); }
 // Runs holding this agent: every run whose stage ag has its tid/aid (live first, then newest t1; `runs` stacks them);
@@ -103,7 +105,7 @@ function wpHitOf(k, d){
   WPHITS[k] = hit;
   ((hit && hit.runs) || (hit ? [hit] : [])).forEach(x => {
     const p = x.run.proj;
-    if(p && !WPPL[p] && !(typeof PLS !== 'undefined' && PLS.data[p])) wpFetchOrder(p);
+    if(p && wpOrderStale(p, Date.now()) && !(typeof PLS !== 'undefined' && PLS.data[p])) wpFetchOrder(p);
   });
   return { hit: hit };
 }
@@ -140,11 +142,29 @@ function wpRefresh(root){
   });
   return n;
 }
-// ⚠95-poll has no popup hook; a 2.5 s tick (the poll interval) re-reads the SESS it refreshed. Cheap: signature compare only.
+// ⚠95-poll has no popup hook; a 2.5 s tick re-reads the SESS the popup poll refreshed (wpPollTick: 4 s while a strip shows). Cheap: signature compare only.
 if(ISWP) setInterval(() => { try{ wpRefresh(document); }catch(e){ softErr('wpRefresh', e); } }, 2500);
+// Popup /api/state interval: a fixed 15 s left the run strip 17-20 s behind Pipelines/Timeline. ⚠Fast only while a non-empty
+// strip shows (an empty .wplw wrapper sits in every agent/session tab) and the window is visible; state is cached 1 s server-side.
+const WP_POLL_FAST = 4000, WP_POLL_SLOW = 15000;
+let WP_POLL_AT = 0;
+function wpPollMs(root){
+  if(!root || root.hidden || !root.querySelector) return WP_POLL_SLOW;
+  return root.querySelector('.wplw[data-sig]:not([data-sig=""])') ? WP_POLL_FAST : WP_POLL_SLOW;
+}
+// 1 s tick from 99-boot: polls when the current interval has passed. Returns whether it polled.
+function wpPollTick(now, root){
+  if(now - WP_POLL_AT < wpPollMs(root)) return false;
+  WP_POLL_AT = now; poll();
+  return true;
+}
+// Missing, or fetched more than WPPL_STALE ago.
+function wpOrderStale(proj, now){ return !WPPL[proj] || now - (WPPL_AT[proj] || 0) > WPPL_STALE; }
 function wpFetchOrder(proj){
-  WPPL[proj] = {};        // ⚠set before the fetch: one request per proj even if it fails
+  if(!WPPL[proj]) WPPL[proj] = {};
+  WPPL_AT[proj] = Date.now();   // ⚠stamped before the fetch: one request per proj per WPPL_STALE even if it fails; a failed re-fetch keeps the old order
   getJSON('/api/pipelines?proj=' + encodeURIComponent(proj)).then(v => {
+    if(!(v && v.ok) && Object.keys(WPPL[proj] || {}).length) return;   // a failed re-list is not «no pipelines»
     const m = {};
     ((v && v.pipelines) || []).forEach(p => { if(p && p.name) m[p.name] = (p.stages || []).map(s => s && s.title).filter(Boolean); });
     WPPL[proj] = m; wpRefresh(document);

@@ -36,6 +36,9 @@ DEFAULTS = {
     "quota_probe": False,   # paid Haiku call while the usage API 429s (env SIDEREUS_QUOTA_PROBE overrides)
     "quota_lookup": True,   # read the OAuth token from the keychain for the quota API (env SIDEREUS_QUOTA_LOOKUP overrides)
     "keep_awake": True,     # hold caffeinate while sessions work
+    # Whole minutes before unread mail on an unwatched session is flagged (sidereus/mail_idle.py; floored at 1).
+    # ⚠Int on purpose: _merge drops a float like 7.5 for an int default, and mail_idle.MI_MIN_DEFAULT must match this.
+    "mail_idle_min": 10,
     # «Preferences» (sidereus/prefs.py validates; the viewer applies them after a restart).
     "saver_hook_dir": "~/.claude/hooks",   # folder of .saver-force.json / .saver-goal.json
     "compact_history": [],                 # [["YYYY-MM-DD", int|null], ...]; [] = current setting only

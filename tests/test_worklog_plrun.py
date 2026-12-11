@@ -31,11 +31,12 @@ def run(body):
            "[{title: '설계'}, {title: '구현'}, {title: '검증'}, {title: '리뷰'}]}]}}};\n"
            "function KE(k, e){ return LANG === 'en' ? e : k; }\nconst T = s => s, plgShow = t => t, ago = s => Math.floor(s / 60) + '분', AGO = t => t + ' 전';\nfunction CLK(d){ return 'T' + d.getTime(); }\n"
            "var WPCH = null;\nconst WPPL = {}, WPHITS = {};\nfunction wpFetchOrder(){}\n"
+           "const WPPL_AT = {}, WPPL_STALE = 30000;\n"
            "const wtabs = [{key: 'A', cwd: '/w/a', tid: 'toolu_i2|s1'}, {key: 'B', cwd: '/w/a', tid: 'a0123456789'},"
            " {key: 'S', cwd: '/w/a', tid: 'sess:/w/a'}];\nconst wtPanes = ['A', 'B'], wtData = {};\n" % json.dumps(SESS)
            + "\n".join([jconst("esc"), jconst("TLPL_ICON"), jconst("WP_TAG")]
                        + [js_fn(f) for f in ("plStepper", "plPrLive", "wpLive", "wpRunOf", "wpOrder", "wpLabel", "plWhy", "wpAgId", "wpAgs", "wpStripHtml", "wpJumpRecv",
-                                                      "tidSid", "wpSessRuns", "wpHitOf", "wpView", "wpPlrunHook", "wpRefresh", "wpJumpKnown", "tlPlEnd", "tlPlSt")])
+                                                      "tidSid", "wpSessRuns", "wpHitOf", "wpOrderStale", "wpView", "wpPlrunHook", "wpRefresh", "wpJumpKnown", "tlPlEnd", "tlPlSt")])
            + "\nDate.now = () => %d;\nconst R = {};\n" % NOW + body + "\nprocess.stdout.write(JSON.stringify(R));")
     r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:

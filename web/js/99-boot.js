@@ -15,7 +15,7 @@ if(ISPOP){
   Promise.resolve(poll(true)).then(() => loadDiff(DPOP_CWD), () => loadDiff(DPOP_CWD));
   setInterval(poll, 15000);
 } else if(ISWP){
-  // Work-log popup: SESS once for labels, then the light 15s poll; the log itself refreshes every 2.5s like the old tab.
+  // Work-log popup: SESS once for labels, then the light 15s poll (4s while a run strip shows); the log itself refreshes every 2.5s like the old tab.
   document.body.classList.add('wpop');
   const wc = WPQ.get('cwd'), wt = WPQ.get('tid');
   // Work unit "open all" (brWuOpenAll): &more = extra "cwd\ttid" lines, &lay = layout for the total count.
@@ -27,8 +27,9 @@ if(ISPOP){
   }
   const one = (c, t) => { if(t.indexOf('sess:') === 0 || t.indexOf('ext:') === 0) openSession(c, t); else openAgent(c, t); };
   const go = () => { one(wc, wt); more.forEach(a => one(a[0], a[1])); };
-  Promise.resolve(poll(true)).then(go, go);
-  setInterval(poll, 15000); setInterval(() => { refreshAgent(); wkcTick(); }, 2500);   // wkcTick: faster poll only after a DM
+  WP_POLL_AT = Date.now(); Promise.resolve(poll(true)).then(go, go);
+  setInterval(() => wpPollTick(Date.now(), document), 1000);   // 35e: 4 s while a pipeline run strip shows, else 15 s
+  setInterval(() => { refreshAgent(); wkcTick(); }, 2500);   // wkcTick: faster poll only after a DM
 } else if(ISBP){
   document.body.classList.add('wpop');      // branch file diff: static, fetched once
   brPopBoot();

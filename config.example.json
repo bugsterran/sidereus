@@ -20,6 +20,8 @@
   "_security_comment": "quota_lookup: false = never read the Claude Code OAuth token from the keychain and never call api.anthropic.com (quota cards go blank). keep_awake: false = never hold caffeinate. See SECURITY.md.",
   "quota_lookup": true,
   "keep_awake": true,
+  "_mail_idle_comment": "mail_idle_min: whole minutes unread mail may wait on a session with no mailbox watch before its row is flagged (minimum 1). Applied after a restart.",
+  "mail_idle_min": 10,
   "_prefs_comment": "Also editable in the viewer (설정 > 내 방식); applied after a restart. saver_hook_dir (optional, personal saver hook only; safe to delete): folder of .saver-force.json/.saver-goal.json. compact_history: [[\"YYYY-MM-DD\", autoCompactWindow or null], ...] ascending, [] = no history (current setting only).",
   "saver_hook_dir": "~/.claude/hooks",
   "compact_history": [],

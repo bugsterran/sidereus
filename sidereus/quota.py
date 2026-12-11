@@ -339,6 +339,8 @@ def quota():
         return {"err": err}
     now = time.time()
     out = {"at": int(at), "age": int(now - at), "err": err, "src": src}
+    # Current poll interval: the modal's «late» mark waits one interval past it (60-300 s), not a fixed 120 s.
+    out["ivl"] = int(_quota_interval())
     for k in ("five_hour", "seven_day"):
         v = d.get(k)
         if not v:

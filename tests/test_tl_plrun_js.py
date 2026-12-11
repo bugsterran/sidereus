@@ -25,7 +25,7 @@ PRE = "\n".join([
     "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');",
     "const sid8 = s => String(s).slice(0, 8); let plgShow = t => t; const plgFam = t => 'impl'; const ago = s => Math.floor(s / 60) + '분'; const AGO = t => t + ' 전';",
     "const plWhy = v => ''; const plAgLab = a => ''; const plEvRows = p => []; let plEvLine = (r, L) => ''; const plEvCommits = p => [{h: 'abc1234', ct: 1}];",
-    "let LOADS = []; const plLoad = p => LOADS.push(p); const PLS = { data: {} };",
+    "let LOADS = [], REFRESH = []; const plLoad = p => LOADS.push(p); const plRefresh = p => { REFRESH.push(p); return null; }; const PLS = { data: {} };",
     "const PL_OUTCOME = { run: '진행 중', done: '완료', skip: '건너뜀', back: '되돌림', fail: '실패', hold: '멈춤' };",
     "const plOc = st => T(PL_OUTCOME[st], 'stage');",
 ])

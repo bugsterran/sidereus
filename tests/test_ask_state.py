@@ -192,6 +192,27 @@ class ParseAndState(Patch):
         self.assertFalse(p["askTool"])
         self.assertEqual(self.st(p), "tool")
 
+    def test_sibling_result_keeps_ask(self):
+        # Ask + Bash in one message: the Bash result arrives first, the ask is still open until its own result
+        head = [asst_mid("m1", tu("AskUserQuestion", "a1")), asst_mid("m1", tu("Bash", "b1")), user(tr("b1"))]
+        p = self.parse(head)
+        self.assertTrue(p["askTool"])
+        self.assertEqual(self.st(p), "ask")
+        p = self.parse(head + [user(tr("a1"))])
+        self.assertFalse(p["askTool"])
+        self.assertEqual(self.st(p), "think")
+
+    def test_unrelated_result_keeps_ask(self):
+        p = self.parse([asst_mid("m1", tu("AskUserQuestion", "a1")), user(tr("zz"))])
+        self.assertTrue(p["askTool"])
+        self.assertEqual(self.st(p), "ask")
+
+    def test_result_after_newer_message_is_not_ask(self):
+        # an unanswered ask in an older message does not reopen once a newer message ran a tool
+        p = self.parse([asst_mid("m0", tu("AskUserQuestion", "a0")), asst_mid("m1", tu("Bash", "b1")), user(tr("b1"))])
+        self.assertFalse(p["askTool"])
+        self.assertEqual(self.st(p), "think")
+
 
 class RowOtelOverride(Patch):
     """The `api_request` (-> think) of the response carrying AskUserQuestion must not override `ask`."""

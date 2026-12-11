@@ -78,16 +78,25 @@ function wkTrend(d, list){
     '<em title="'+esc(TN(x.name)+' · '+(x.tok||0).toLocaleString()+T(' tokens'))+'">'
     + '<b style="background:'+wkc(i)+'"></b>'+esc(TN(x.name))
     + '<s>'+fmtTok(x.tok||0)+'</s></em>').join('');
-  const ago = it.at ? Math.max(0, Math.round(Date.now()/1000 - it.at)) : null;
-  return '<div class=wktr><div class=wktrh><b>'+esc(T('Today by project'))+'</b>'
-    + '<i title="'+esc(T('Tokens used since midnight today, split by project')
+  const tip = T('Tokens used since midnight today, split by project')
         + T('(counted straight from transcripts · recounted every 30s).')
-        + (it.cut ? '\n' + T('⚠Very large transcripts are read only in their last 60MB — early hours may be missing.') : '')
-        + (ago !== null ? '\n' + TV({msg: 'counted {n}s ago', vars: {n: ago}}) : ''))+'">'
+        + (it.cut ? '\n' + T('⚠Very large transcripts are read only in their last 60MB — early hours may be missing.') : '');
+  // data-at/data-tip let wkAgoTip recompute «counted Ns ago» on hover; the render-time age drifted between rebuilds.
+  return '<div class=wktr><div class=wktrh><b>'+esc(T('Today by project'))+'</b>'
+    + '<i' + (it.at ? ' data-at="' + esc(String(it.at)) + '" data-tip="' + esc(tip) + '"' : '')
+    + ' title="'+esc(wkAgoTitle(tip, it.at, Date.now()/1000))+'">'
     + T('Today')+' · '+T('this PC · all projects')+' · '+fmtTok(tot) + (it.cut ? ' · ' + T('tail-capped') : '') + '</i></div>'
     + '<div class=wktb>'+segs+'</div>'
     + (list ? wkTrendList(by, tot) : '<div class=wktl>'+legend+'</div>') + '</div>';
 }
+function wkAgoTitle(tip, at, nowS){
+  return tip + (at ? '\n' + TV({msg: 'counted {n}s ago', vars: {n: Math.max(0, Math.round(nowS - at))}}) : '');
+}
+function wkAgoTip(e){
+  const el = e.target && e.target.closest && e.target.closest('.wktrh i[data-at]');
+  if(el) el.title = wkAgoTitle(el.dataset.tip || '', +el.dataset.at, Date.now()/1000);
+}
+document.addEventListener('mouseover', wkAgoTip, {passive: true});
 // Token tab only: the cell sits beside the ~200px donut, so a one-line legend left it mostly empty ⇒ top-6 rows (same data).
 function wkTrendList(by, tot){
   const top = by.map((x, i) => ({x, i})).sort((a, b) => b.x.tok - a.x.tok).slice(0, 6);

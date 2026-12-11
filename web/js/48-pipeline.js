@@ -4,8 +4,8 @@
 // ⚠Korean on purpose: matched against stage titles as saved in the pipeline JSON (data, not UI text).
 const PL_JUDGED = ['설계', '리뷰', '원인'];     // judgment stages: a lowered model gets the ⚠ hint (judgment output is not machine-checked, so a weaker model fails silently)
 const PL_LOW = ['sonnet', 'haiku'];
-const PLS = { projs: null, proj: lsGet('sidereus.plproj', ''), data: {}, busy: {},
-  g: {}, diff: null, msg: '', saving: false, off: false, wf: null };   // g = canvas editor entries (48d plEnt) · wf = open Workflow run {sid, id} (48g)
+const PLS = { projs: null, proj: lsGet('sidereus.plproj', ''), data: {}, busy: {}, at: {},
+  g: {}, diff: null, msg: '', saving: false, off: false, wf: null };   // g = canvas editor entries (48d plEnt) · wf = open Workflow run {sid, id} (48g) · at = proj -> ms of the last plLoad fetch
 // ⚠PLS.sel is remembered per project: one shared value opened a pipeline picked elsewhere as a borrowed read-only view in a project with none.
 // The legacy single key `sidereus.plsel` has no project, so it is ignored.
 function plSelMap(){ const m = lsJson('sidereus.plselp', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
@@ -37,7 +37,7 @@ let PLVIEW = (() => {
 })();
 function plHnOn(){ return PLVIEW === 'harness' && FEATS.harness !== false && typeof hnHtml === 'function'; }
 // Pipeline feature turned back on at run time: the project list cached the 404 (PLS.off) while it was off.
-function plFeatReset(){ if(PLS.off){ PLS.off = false; PLS.projs = null; PLS.data = {}; } }
+function plFeatReset(){ if(PLS.off){ PLS.off = false; PLS.projs = null; PLS.data = {}; PLS.at = {}; } }
 function plViewSeg(){
   if(FEATS.harness === false || PLS.off) return '';   // one view left (Harness off / pipeline 404): no switch
   const cur = PLVIEW === 'harness' && !plHnOn() ? 'pipe' : PLVIEW;   // paintPipe shows no harness body then
@@ -92,19 +92,44 @@ async function plLoadProjs(){
   PLS.pend = '';
   plPaint();
 }
-async function plLoad(proj, force){
-  if(!proj || PLS.busy[proj] || (PLS.data[proj] && !force)) return;
+// keep = background refresh (plRefresh): a failed fetch keeps the loaded list, and an unchanged or edit-held list is not replaced.
+// Returns false when nothing was stored (callers skip their repaint), true otherwise.
+async function plLoad(proj, force, keep){
+  if(!proj || PLS.busy[proj] || (PLS.data[proj] && !force)) return false;
   PLS.busy[proj] = 1;
   let v;
   try{ v = await getJSON('/api/pipelines?proj=' + encodeURIComponent(proj)); }
   catch(e){ v = { ok: false, msg: String((e && e.message) || e), status: e && e.status }; }
   PLS.busy[proj] = 0;
+  PLS.at[proj] = Date.now();
+  const old = PLS.data[proj];
+  // ⚠an edit started while the refresh was in flight must not be replaced either: re-check the hold after the await
+  if(keep && old && ((old.ok && !(v && v.ok)) || plEditHold(proj) || JSON.stringify(old) === JSON.stringify(v))) return false;
   PLS.data[proj] = v;
   const pk = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-ppk]') : null;
   plPaint();
   const nb = pk && !pk.isConnected && typeof ppBtn === 'function' ? ppBtn(pk.dataset.ppk) : null;   // ⚠the repaint replaced the focused picker button: focus its successor
   if(nb && document.activeElement !== nb) nb.focus({ preventScroll: true });
+  return true;
 }
+// ⚠PLS.data had no expiry: a pipeline file edited on disk (agent change, added stage) never reached an open tab, and
+//   Pipelines read «3/3 done» while Timeline showed the added stage running. Callers re-list a stale project through plRefresh.
+const PL_STALE_MS = 30000;
+// Local work a refetch could wipe: plEnt rebuilds an entry whose file sha changed, dropping unsaved edits; a Save/Delete
+// preview, an open New/draft form, a save in flight or a drag all read the current list.
+function plEditHold(proj){
+  if(PLS.saving || PLS.diff || PLS.del) return true;
+  if((typeof PLNEW !== 'undefined' && PLNEW) || (typeof PLDRAFT !== 'undefined' && PLDRAFT) || (typeof PLDRAG !== 'undefined' && PLDRAG)) return true;
+  if(proj === PLS.proj && typeof PLMODE !== 'undefined' && PLMODE === 'edit') return true;
+  const g = PLS.g || {};
+  return Object.keys(g).some(k => k.indexOf(proj + '\n') === 0 && g[k] && typeof plgKey === 'function' && plgKey(g[k].G) !== g[k].base);
+}
+// Loaded, older than PL_STALE_MS, not loading and no local edit held. A never-stamped entry counts as stale.
+function plStale(proj, now){
+  return !!proj && !!PLS.data[proj] && !PLS.busy[proj] && now - ((PLS.at || {})[proj] || 0) > PL_STALE_MS && !plEditHold(proj);
+}
+// Background re-list of a stale project (plPoll, Timeline tlPlOne). Returns plLoad's promise, or null when fresh.
+function plRefresh(proj, now){ return plStale(proj, now) ? plLoad(proj, true, true) : null; }
 // {proj: [pipeline names]} running now (marked on project chips, like the timeline).
 // Metadata only: wf run flag + [pl:] description tags + the main agent's [pl:] mark.
 // known = plKnown() {path: {n, names|null}}: a candidate (cwd + repos) is marked only if it owns that pipeline

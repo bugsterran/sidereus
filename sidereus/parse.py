@@ -420,6 +420,8 @@ def _scan_tail(rows):
     act_at = 0                 # last record time **that counts as activity** (see _NOT_ACT comment above)
     human_at = 0               # newest human-prompt line time (0 = none in the tail)
     bang_after = False         # a `!` command newer than the line that set `shp` (answers a question in the shell)
+    shp_user = False           # `shp` came from a user line (a tool_result arrived last)
+    amid = False               # message id of the newest assistant line (False = none met yet)
     # ★Per-request context samples (2026-09-03). Measured: 97.9% of cost was **cache reads** —
     #   i.e. each request re-reading the whole context is the entire cost. Measuring its size and frequency gives
     #   "how much this session burns per minute", the basis for deciding when to start a new session.
@@ -481,7 +483,10 @@ def _scan_tail(rows):
         if shp is None and d.get("type") in ("assistant", "user") and not summary \
                 and not (d.get("type") == "user" and _noise_user(msg.get("content"))):
             shp = _turn_shape(d, msg, turn_end)
+            shp_user = d.get("type") == "user"
         if d.get("type") == "assistant":
+            if amid is False:
+                amid = msg.get("id")
             c = msg.get("content")
             if tool is None and isinstance(c, list):
                 for x in c:
@@ -510,6 +515,9 @@ def _scan_tail(rows):
     #   it is still a response. askTool stays: an open picker is answered only by its tool_result.
     if bang_after:
         shp = dict(shp, ask=False)
+    # ⚠A tool_result of another call (parallel sibling or unrelated id) must not hide an unanswered ask: _ask_pending checks the newest message.
+    if shp_user and shp["shape"] == "result" and ask_ids and amid:
+        shp = dict(shp, mid=amid)
     # ⚠Oldest record time in the window: humanAt 0 means «no reply» only when the tail reaches back that far.
     tail_at = 0
     for line in rows:
@@ -525,9 +533,9 @@ def _scan_tail(rows):
 
 
 def _ask_pending(rows, shp):
-    """askTool after checking sibling lines of the newest tool_use message."""
+    """askTool after checking sibling lines of the newest tool_use message (also when a tool_result came last)."""
     # ⚠Parallel tool_use blocks of one message are written as separate lines (same message.id) — check all of them.
-    if shp["shape"] == "tool" and not shp["askTool"] and shp["mid"]:
+    if shp["shape"] in ("tool", "result") and not shp["askTool"] and shp["mid"]:
         return _pending_ask_sibling(rows, shp["mid"])
     return shp["askTool"]
 
@@ -587,6 +595,7 @@ def _parse_transcript(fp):
             "kind": t["kind"], "ctx": t["ctx"], "ctxs": ctx_turns(rows, fp),   # per-response ctx since the last compaction (cmpEta)
             "sub": sub, "bgs": bgs, "mon": mon,
             "model": t["model"], "task": t["task"], "reply": shp["reply"],
-            "shape": shp["shape"], "ask": shp["ask"], "askTool": ask_tool, "abort": shp["abort"], "err": shp["err"],
+            # ⚠an open ask is a pending tool: _sess_state reads askTool only with shape "tool"
+            "shape": "tool" if ask_tool else shp["shape"], "ask": shp["ask"], "askTool": ask_tool, "abort": shp["abort"], "err": shp["err"],
             # ⚠the span the rows actually cover, not the 400 KB read window: 600 short rows can end well inside it
             "rep": _tail_rep(rows), "pmode": _pmode_of(fp, rows, sum(len(l.encode("utf-8")) + 1 for l in rows))}

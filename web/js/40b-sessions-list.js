@@ -349,7 +349,7 @@ function sessKid(kind, cls2, items){
     //   No completion signal exists on disk — finished and running have the same last event (assistant),
     //   and notices get lost. So **no assertion**: show the silence and allow dismissing by click.
     //   ⚠Silence is not read as death: it stays quiet for 12 min at a time while generating a large document (measured).
-    const idl = (v && typeof v.idle === 'number') ? v.idle : -1;
+    const idl = subIdle(v, Date.now() / 1000);
     const cold = idl >= 300;                       // quiet for 5+ min — likely finished (not asserted)
     const qz = idl >= 60
       ? '<span class="stq'+(cold?' stqc':'')+'" title="'
@@ -362,6 +362,11 @@ function sessKid(kind, cls2, items){
       + (sl.ty ? '<span class=sty title="'+esc(sl.ty)+'">'+esc(sl.ty)+'</span>' : '')
       + '<span class=v title="'+esc(plStrip(lab))+'">'+esc(sl.desc)+'</span>'+sub2+dep+el+qz+xdrop+'</div></div>';
   }).join('');
+}
+// Seconds since a row's log was written (-1 = unknown); ⚠`idle` freezes between server re-parses, so tick from absolute `idleAt` (epoch s).
+function subIdle(v, nowS){
+  if(!v || typeof v.idle !== 'number') return -1;
+  return v.idleAt ? Math.max(0, Math.round(nowS - v.idleAt)) : v.idle;
 }
 // ★**What moves now goes on top** (2026-09-02). Uses the same value (idle) as «quiet Nm» —
 //   writing 'quiet 12 min' on screen and putting that at the top would make the two displays contradict each other.

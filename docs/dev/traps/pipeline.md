@@ -600,3 +600,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `plEvalCov` sets `cov.src = 'red'` only when `graded` is present and the file is saved; `plCovEval` then shows «Red-checked n/m» with its own tooltip. Tests `tests/test_pipeline_gatecov_js.py` · `tests/test_pl_eval_view.py`.
 - ⚠Missing/unknown `graded` or unsaved gate edits keep «Gates n/m»; never print «Red-checked 0/m» for an unknown count.
 - ⚠«gate not red-checked k» (`data-plevred`) only opens the panel, never toggles; it is in the `popReg` inside list, or the outside-click close would fire first.
+
+## Pipeline list never refreshed in an open tab (48 `plRefresh`/`plEditHold` · 35e `wpOrderStale`)
+- Cause: `PLS.data` has no expiry of its own, so a file edited on disk never reached an open tab; Pipelines read «3/3 done» while Timeline showed the added stage running.
+- ⇒ Background refetch goes through `plRefresh` (30 s, `PL_STALE_MS`) from `plPoll` and Timeline `tlPlOne`; the popup's `WPPL` order refetches on the same 30 s. Test `tests/test_pipeline_fresh_js.py`.
+- ⚠Never refetch past `plEditHold` (Edit mode, unsaved edits, Save/Delete preview, New/draft form, drag): `plEnt` rebuilds on a new sha and drops unsaved edits; a failed refetch keeps the old list.

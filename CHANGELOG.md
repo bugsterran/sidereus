@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - The session list no longer freezes when the pointer leaves the browser window from the list, the window loses focus, or the pointer rests on the list: it pauses for tooltips only while the pointer moved over it in the last 4 s.
+- «Awaiting answer» no longer clears while a question is still open because a result for another tool call (one started in the same message, for example) arrived.
+- A background subagent row shows its current tool within a few seconds of the agent's log changing (it could lag up to ~38 s), and its «quiet Nm» advances on every refresh instead of in ~30 s steps.
+- Timeline keeps an ended Cursor-style session (hook events only, no usage on Stop) as a finished bar instead of dropping it the moment it ends.
+- Pipelines, the Timeline run row and the work window pick up a pipeline file changed on disk within about 30 s instead of only after a reload; nothing is refreshed while you edit a pipeline. The work window's run strip now updates about every 4 s instead of every 15 s.
+- Quota: the burndown header's «as of» time is when the usage was measured, not when the chart was computed, and «lookup is late» waits for the current lookup interval (up to 5 minutes at low usage) instead of a fixed 2 minutes.
+- Tokens: the «Today · this PC» tooltip's «counted Ns ago» is recomputed on each hover.
+- The `mail_idle_min` setting in `config.local.json` is honoured; it was dropped as an unknown key, so the mail-idle reminder always used 10 minutes.
 
 ## [0.26.0] - 2026-12-09
 

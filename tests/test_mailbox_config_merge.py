@@ -26,6 +26,18 @@ class Merge(unittest.TestCase):
         mc._merge({"self": {"ids": []}}, {"self": {"features": 1}})
         self.assertEqual(self.warned, ["unknown:self.features"])
 
+    def test_mail_idle_min_kept(self):
+        # A key missing from DEFAULTS is dropped as unknown, so sidereus/mail_idle.py never saw the setting.
+        out = mc._merge(mc.DEFAULTS, {"mail_idle_min": 30})
+        self.assertEqual(out["mail_idle_min"], 30)
+        self.assertEqual(self.warned, [])
+        self.assertEqual(mc.DEFAULTS["mail_idle_min"], 10)
+
+    def test_mail_idle_min_float_dropped(self):
+        out = mc._merge(mc.DEFAULTS, {"mail_idle_min": 7.5})
+        self.assertEqual(out["mail_idle_min"], 10)
+        self.assertEqual(self.warned, ["type:mail_idle_min"])
+
 
 if __name__ == "__main__":
     unittest.main()

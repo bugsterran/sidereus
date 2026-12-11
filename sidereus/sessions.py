@@ -450,9 +450,9 @@ def _parse_src(fp, mt, now):
     key = (mt, _subs_mt(sd))
     with _parse_lock:
         hit = _parse_cache.get(fp)
-    # ⚠`_subs_newer` too: with every row popped (`_bg_open` empty) a resumed agent's log growth is invisible otherwise.
+    # ⚠A sub-log write is not in `key`: past a 5 s floor `_subs_newer` re-parses, else open bg rows' `now` lags up to 30 s.
     fresh = bool(hit) and hit[0] == key and (
-        now - hit[2] < 30 or (not _bg_open.get(fp) and not _subs_newer(sd, hit[2])))
+        now - hit[2] < 5 or (not _subs_newer(sd, hit[2]) and (now - hit[2] < 30 or not _bg_open.get(fp))))
     if fresh:
         return hit[1]                  # if the file did not change, **skip parsing** (cold ~124ms · hit ~1ms)
     p = _parse_transcript(fp)          # ★parse outside the lock — holding hundreds of ms here is not allowed

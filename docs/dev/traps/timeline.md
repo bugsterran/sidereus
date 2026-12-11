@@ -351,3 +351,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Only runs with no `end`: a run the server closed (commit, Stop, 30 min with no evidence) still reads ended.
 - ⚠The wait counts only when tied to the run (`tlPlWaitTied`): any work while `t1` is within `TLPL_STALL_S` of now, otherwise timed work (sub/bg `min`) started within `TLPL_STALL_S` of `t1`. An unended run is kept 6 h (`PLR_KEEP_S`), so an unrelated later command otherwise hid its «Aborted». Do not bound by `now - t1` alone — a long build launched between stages would fall back to «Aborted». Do not use the start-time test alone either — a build started before a stage longer than `TLPL_STALL_S` read «Aborted» a minute after the run was touched.
 - ★`tests/test_tl_plrun_js.py` `test_open_run_waiting_on_own_command_is_not_aborted` · `test_wait_ties_only_work_started_near_the_run` · `test_wait_keeps_recent_run_tied_to_build_started_before_a_long_stage`.
+
+### Ended hook-only session vanished from Timeline while Sessions listed it as done
+- Cause: `timeline_ext` skipped folded (`ended`) store rows and rebuilt ended sessions only from stored usage, so a Cursor-style session whose Stop carried no usage lost its bar 1 s after SessionEnd.
+- Fix: an ended row inside the window keeps its event acts as a `state: "done"`, `fin: 1` row (`_ended_in`); the platform stays hook-only while it has one.
+- ⚠An ended sid with stored usage draws only from its generations — never both paths (one row per sid).
+- ★`tests/test_ext_ended_fold.py` `HookEndedTimeline`.

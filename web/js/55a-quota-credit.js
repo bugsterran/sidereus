@@ -108,7 +108,9 @@ function buildQuota(u, q){
       // **carries over values whose window has not ended** (`keptAt`) — that cell's age is not the response age (`q.age`)
       // but the last measured time. Without the distinction, stale % looks like "just now".
       const age = o.keptAt ? Math.max(0, Math.round(Date.now()/1000) - o.keptAt) : (q.age||0);
-      const old = age >= 120;
+      // ⚠The poll interval varies (60-300 s, server `q.ivl`); a fixed 120 s flagged an on-schedule value as late.
+      // No ivl (old payload, demo) keeps the 120 s rule.
+      const old = age >= (q.ivl ? Math.max(120, q.ivl + 60) : 120);
       // ★Color when stale over 10 min — gray alone kept being missed
       const vold = age >= 600;
       // ★Numbers are **always official values** (2026-09-02: local estimate did not match).

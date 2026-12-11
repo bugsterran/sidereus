@@ -105,7 +105,8 @@ function burnHead(b, nowS){
                : c.reset ? T('resets') + ' ' + LATER(bnDur(Math.max(0, c.reset - nowS))) : '';
     // As-of time: this % is polled every 30 s while the saver badge carries the hook's own verdict time — without
     // the clock the two read as contradicting figures in the same modal.
-    const asof = b.at ? ' · <span class=bnasof>' + esc(T('as of {t}', 'conn').replace('{t}', bnHM(b.at))) + '</span>' : '';
+    // ⚠b.at is the burn compute time; the % was measured cur.age s earlier (burn.py), so show the measure time.
+    const asof = b.at ? ' · <span class=bnasof>' + esc(T('as of {t}', 'conn').replace('{t}', bnHM(b.at - (c.age || 0)))) + '</span>' : '';
     body += '<span class=bhead><b class=blab>5h</b> ' + left(c.now_pct) + used(c.used_local) + lt('5h', c.used_local, c.now_pct) + (tail ? ' · ' + esc(tail) : '') + asof + '</span>';
   }
   // Top-level `wk` = the official 7d snapshot (server `_qb_add_wk`); omitted when missing — never a guessed 0.

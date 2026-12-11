@@ -158,7 +158,7 @@ class EndedFold(Base):
         self.assertEqual((st._ext[("copilot", "s1")]["endWhy"], self.at(NOW + 3600)[("copilot", "s1")]["state"]),
                          ("end", "done"))
 
-    def test_timeline_unchanged_by_ended_record(self):
+    def test_timeline_ended_record_adds_only_hook_row(self):
         def tl():
             return (te._ext_tl(NOW - 3600, NOW, {}, "cursor", "cu", "CLI", "Cursor", te._hook_scan("cursor"))
                     + te._ext_tl(NOW - 3600, NOW, {}, "gemini", "gm", "CLI", "Gemini", lambda cut: []))
@@ -169,8 +169,55 @@ class EndedFold(Base):
             self.feed(plat, "UserPromptSubmit", NOW - 100, sid="gone")
             self.feed(plat, "SessionEnd", NOW - 90, sid="gone")
         self.assertTrue(st._ext[("cursor", "gone")]["ended"])
-        self.assertEqual(tl(), base)
+        after = tl()
         self.assertEqual(len(base), 2)
+        # Gemini draws from record files (none here); the hook-only Cursor session keeps a finished row.
+        self.assertEqual([r for r in after if r["sid"] != "gone"], base)
+        self.assertEqual([(r["tid"], r["state"], r.get("fin")) for r in after if r["sid"] == "gone"],
+                         [("ext:cu|gone", "done", 1)])
+
+
+class HookEndedTimeline(Base):
+    """An ended hook-only session stays on Timeline as finished while Sessions lists it as done."""
+
+    def setUp(self):
+        Base.setUp(self)
+        self.saved += [(te, n, getattr(te, n)) for n in ("PLAT_MODS", "ext_presence_rows")]
+        te.PLAT_MODS = {}                          # no record-file adapters: nothing reads live files
+        te.ext_presence_rows = lambda now: []
+
+    def cursor_session(self, sid="c1"):
+        self.feed("cursor", "SessionStart", NOW - 120, sid=sid)
+        self.feed("cursor", "PreToolUse", NOW - 100, sid=sid, tool_name="x")
+        self.feed("cursor", "Stop", NOW - 60, sid=sid)
+        self.feed("cursor", "SessionEnd", NOW - 55, sid=sid)
+
+    def rows(self, sid="c1", cut=NOW - 3600):
+        self.clock.t = NOW
+        return [r for r in te._plat_tl_rows(cut, NOW) if r.get("sid") == sid]
+
+    def test_ended_without_usage_keeps_a_finished_row(self):
+        self.cursor_session()
+        self.assertTrue(st._ext[("cursor", "c1")]["ended"])
+        self.assertEqual(self.at(NOW)[("cursor", "c1")]["state"], "done")
+        r = self.rows()
+        self.assertEqual([(x["tid"], x["state"], x.get("fin"), x["run"]) for x in r], [("ext:cu|c1", "done", 1, False)])
+        self.assertEqual(r[0]["segs"], [[int(NOW - 100), int(NOW - 60)]])
+
+    def test_ended_outside_window_is_dropped(self):
+        self.cursor_session()
+        self.assertEqual(self.rows(cut=NOW - 50), [])
+
+    def test_ended_with_usage_gives_exactly_one_row(self):
+        self.cursor_session()
+        te.ext_side_msgs = lambda cut: {("cursor", "c1"): {"g1": (10, 5, 0, 0, NOW - 60, "m1", None)}}
+        te.ext_hook_cwds = lambda: {("cursor", "c1"): "/w/proj"}
+        r = self.rows()
+        self.assertEqual([(x["tid"], x["tk"], x["model"], x.get("fin")) for x in r], [("ext:cu|c1", 15, "m1", 1)])
+
+    def test_live_row_has_no_finished_marker(self):
+        self.feed("cursor", "PreToolUse", NOW - 30, sid="c1", tool_name="x")
+        self.assertNotIn("fin", self.rows()[0])
 
 
 class PresenceFolder(Base):
