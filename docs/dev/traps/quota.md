@@ -592,3 +592,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ From 60% `burnEst` returns one value blended toward the window, w = (p-30)/70; the tooltip names both. The range stays for 30–60% on 5h only; weekly (7d) blends from 30% and never shows a range — its 30–60% band lasts days, so «A–B» was the usual weekly reading.
 - ⚠`used_local` 0 (only claude.ai/other devices moved the %) is no window value: it made the range «< 1%» at 30–59% and halved the blend from 60%. `win` needs `n > 0`.
 
+
+### Quota «late» marks used a fixed 120 s while polls run every 60-300 s
+- Cause: the modal rows and the credit row flagged a value as late at 120 s, so on a 300 s cadence an on-schedule value read as stale.
+- ⇒ `quotaLateAt(q)` (55a-quota-credit.js): late from `ivl + 60` s, floor 120 s; `quota()` publishes `ivl`. Both `buildQuota` and `creditRow` use it. Tests `tests/test_quota_burn_asof.py` · `tests/test_quota_extra_off.py`.
+- ⚠No `ivl` (old payload, demo) keeps 120 s. ⚠The keptAt cell age and the 600 s «hot» color are separate rules — don't fold them in.

@@ -10,6 +10,9 @@ function qErrText(e){
   e = String(e);
   return /^(timeout|URLError|RemoteDisconnected|Connection\w*Error|SSL\w*Error|gaierror|OSError|IncompleteRead)$/.test(e) ? T('Could not reach the usage API') : T(e);
 }
+// Age at which a quota value reads as late: one poll interval (server `q.ivl`, 60-300 s) plus 60 s, floor 120 s.
+// ⚠A fixed 120 s flagged an on-schedule value as late on a 300 s cadence. No ivl (old payload, demo) keeps 120 s.
+function quotaLateAt(q){ return q && q.ivl ? Math.max(120, q.ivl + 60) : 120; }
 function creditMoney(c, cur){
   if(c == null) return '?';
   const s = fmtMoney(c/100);
@@ -37,7 +40,8 @@ function creditRow(q){
   // Credits come only from the official API — when blocked by 429, 5h becomes fresh via OMC
   // but the amount stays frozen, and **nothing on screen said so** (payload age keeps updating).
   const cage = ex.age || 0;
-  const cold = cage >= 120
+  // Credits arrive on the same poll as the 5h/7d rows (or the 120 s header probe), so the same lateness rule applies.
+  const cold = cage >= quotaLateAt(q)
     ? ' <span class="qold'+(cage>=1800?' qhot':'')+'" title="'+esc(T('Credit comes only from the official API (extra_usage) — this value freezes when the lookup is blocked'))+'">'
         + TV({msg: 'as of {t}', vars: {t: AGO(ageU(cage,0,true))}}) + '</span>'
     : '';
@@ -108,9 +112,7 @@ function buildQuota(u, q){
       // **carries over values whose window has not ended** (`keptAt`) — that cell's age is not the response age (`q.age`)
       // but the last measured time. Without the distinction, stale % looks like "just now".
       const age = o.keptAt ? Math.max(0, Math.round(Date.now()/1000) - o.keptAt) : (q.age||0);
-      // ⚠The poll interval varies (60-300 s, server `q.ivl`); a fixed 120 s flagged an on-schedule value as late.
-      // No ivl (old payload, demo) keeps the 120 s rule.
-      const old = age >= (q.ivl ? Math.max(120, q.ivl + 60) : 120);
+      const old = age >= quotaLateAt(q);
       // ★Color when stale over 10 min — gray alone kept being missed
       const vold = age >= 600;
       // ★Numbers are **always official values** (2026-09-02: local estimate did not match).

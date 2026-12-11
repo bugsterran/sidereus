@@ -54,7 +54,7 @@ STUBS = """
 var document = {getElementById: () => null};
 const gauge = p => '<g>', qcls = p => 'ok', ageU = s => String(s);
 """
-FNS = ("fmtMoney", "creditExact", "creditPct", "creditRow", "creditInfo")
+FNS = ("fmtMoney", "creditExact", "creditPct", "quotaLateAt", "creditRow", "creditInfo")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -80,6 +80,18 @@ class PageMarksOff(unittest.TestCase):
         self.assertIn(">off</b>", row)
         self.assertNotIn("?", row)
         self.assertEqual(self.run_js("process.stdout.write(JSON.stringify(creditRow({})));"), "")
+
+    def test_credit_late_waits_one_interval(self):
+        def row(age, ivl):
+            q = {"extra": {"pct": 5, "used": 100, "limit": 60000, "age": age}}
+            if ivl is not None:
+                q["ivl"] = ivl
+            return self.run_js("process.stdout.write(JSON.stringify(creditRow(%s)));" % json.dumps(q))
+        self.assertNotIn("qold", row(200, 300))         # slow cadence (300 s): 200 s old is on schedule
+        self.assertIn("qold", row(400, 300))            # past interval + 60 s: late
+        self.assertIn("qold", row(130, 60))             # fast cadence keeps the 120 s floor
+        self.assertIn("qold", row(130, None))           # no ivl (old payload): the 120 s rule as before
+        self.assertNotIn("qold", row(100, None))
 
     def test_undefined_on_means_on(self):
         row, ci = self.run_js("const QX = {five_hour: {pct: 100}, extra: {pct: 5, used: 100, limit: 60000}};"
