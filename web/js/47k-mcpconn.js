@@ -6,7 +6,7 @@ const MCPC_KINDS = ['mcp', 'skill', 'agent', 'hook'];
 const MCPC = {sid: lsGet('sidereus.mcpcsid', ''), sel: '', filt: '', cloudOpen: false, act: {}, note: {}, data: null, err: '',
   busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0, shown: '', order: []};
 if(!MCPC_KINDS.includes(MCPC.kind)) MCPC.kind = 'mcp';
-const MCPC_LIVE_S = 900;   // a call this recent (server clock) draws flowing dots
+const MCPC_LIVE_S = 900;   // a call this recent (server clock) draws flowing dots; the legend reads its minutes from here
 const MCPC_BACKOFF_MS = 10000;   // ⚠after a failed load, repaints do not refetch (each paint calls loadMcpConn: a tight loop otherwise)
 // Live strip: every CLI; ⚠ended rows ('done'/'gone') never come back from a stale pick.
 function mcpcRows(){
@@ -444,7 +444,7 @@ function mcpcLegend(d){
   const nc = !!d && d.counts === false, off = !!d && (d.servers || []).some(s => s && s.on === false);
   return '<div class="mcpcleg k-mcp">' + k('st-ok', T('Connected', 'mcp')) + (nc ? '' : k('st-ok used', T('Called by this session (larger · thicker edge)')))
     + k('st-fail', T('Failed', 'mcp')) + k('st-auth', T('Login needed')) + k('st-unknown', T('Unknown', 'mcp')) + (off ? k('off', T('off', 'state')) : '')
-    + (nc ? '' : '<span class=mcpclf>' + esc(T('Flowing dots = a call in the last 15 min')) + '</span><span>' + esc(T('Edge width = calls by this session')) + '</span>') + '</div>';
+    + (nc ? '' : '<span class=mcpclf>' + esc(T('Flowing dots = a call in the last {n} min').replace('{n}', Math.round(MCPC_LIVE_S / 60))) + '</span><span>' + esc(T('Edge width = calls by this session')) + '</span>') + '</div>';
 }
 // Stage: SVG edges under absolutely placed <button> nodes, positions in stage pixels (measured; 41c fixes the height).
 function mcpcStage(row, d, W, H){

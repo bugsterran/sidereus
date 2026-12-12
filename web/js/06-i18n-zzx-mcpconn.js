@@ -25,7 +25,7 @@ Object.assign(I18N.ko, {
   'Drop a node here to draft a task': '노드를 여기 놓으면 작업 요청 초안',
   'Edge width = calls by this session': '선 굵기 = 이 세션 호출 수',
   'This session is not live right now, so nothing was sent': '이 세션이 지금 목록에 없어 보내지 않았습니다',
-  'Flowing dots = a call in the last 15 min': '흐르는 점 = 15분 안에 호출',
+  'Flowing dots = a call in the last {n} min': '흐르는 점 = {n}분 안에 호출',
   'Live sessions': '지금 떠 있는 세션',
   'Login steps': '로그인 방법',
   'mailbox': '메일박스',

@@ -360,6 +360,10 @@ class McpConnJs(unittest.TestCase):
             self.assertNotIn(s, out[1])
         self.assertIn("Unknown", out[1])
         self.assertNotIn("mcpclk off", out[0])                               # no off server: no off entry
+        # the minutes come from MCPC_LIVE_S (900 s), in both languages
+        ko = _js("LANG = 'ko'; console.log(JSON.stringify(mcpcLegend(%s)))" % json.dumps(_DATA))
+        self.assertIn("a call in the last 15 min", out[0])
+        self.assertIn("15\ubd84 \uc548\uc5d0 \ud638\ucd9c", ko)
 
     def test_off_server_muted_and_no_task(self):
         # on:false = the CLI will not load it: «off» on the node and title, muted class, legend entry, no «Task» action.
