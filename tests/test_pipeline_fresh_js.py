@@ -100,14 +100,15 @@ R.ok = PLS.data['/p'].ok; R.paints = PAINTS; R.fp = FROMPOLL;
 var document = {hidden: false, getElementById: () => null};
 let mainView = 'pipe'; const R = {calls: [], loads: []};
 const PLS = {proj: '/p', draft: null}, PL_DRAFT_TTL = 600000;
-const paintPipe = () => {}, plDraftSet = () => {}, plLoad = (p, f) => R.loads.push(p), plRefresh = (p, n) => R.calls.push([p, n]);
+const paintPipe = () => {}, plDraftSet = () => {}, plLoad = (p, f, k) => R.loads.push([p, f, k]), plRefresh = (p, n) => R.calls.push([p, n]);
 Date.now = () => %d;
 """ % NOW + js_fn("plPoll") + r"""
 plPoll(); PLS.draft = {at: Date.now(), proj: '/p', cwd: ''}; plPoll();
 """)
         R = run_js(src)
         self.assertEqual(R["calls"], [["/p", NOW]])
-        self.assertEqual(R["loads"], ["/p"])
+        # the draft re-list is a background refresh (keep): unchanged lists skip the repaint, edits are held, poll guards apply
+        self.assertEqual(R["loads"], [["/p", True, True]])
 
     def test_timeline_stale_refresh_repaints_only_on_change(self):
         src = (r"""

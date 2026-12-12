@@ -612,3 +612,4 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ Background refetch goes through `plRefresh` (30 s, `PL_STALE_MS`) from `plPoll` and Timeline `tlPlOne`; the popup's `WPPL` order refetches on the same 30 s. Test `tests/test_pipeline_fresh_js.py`.
 - ⚠Never refetch past `plEditHold` (Edit mode, unsaved edits, Save/Delete preview, New/draft form, drag): `plEnt` rebuilds on a new sha and drops unsaved edits; a failed refetch keeps the old list.
 - ⚠`plLoad(…, keep)` repaints with `plPaint(true)` (poll guards). A plain `plPaint()` rebuilt an open Run panel when the list changed: the request box lost focus mid-typing and an open model select closed (`plEditHold` does not cover `PLRUN`).
+- ⚠The «Ask AI for a draft» re-list in `plPoll` (every 20 s for 10 min) also loads with `keep`. A plain `plLoad(p, true)` repainted each time even with no change, dropping Run-panel focus and replacing an Edit in progress.

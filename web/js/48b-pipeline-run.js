@@ -640,7 +640,7 @@ function plPoll(){
   // After an «Ask AI for a draft» DM: re-list every 20 s for 10 min so the new file shows up (48e PLS.draft); the session's cwd too
   const now = Date.now(), dr = PLS.draft;
   if(dr && !(now - dr.at < PL_DRAFT_TTL)) plDraftSet(null);
-  else if(dr && now - (PLS.listAt || 0) > 20000){ PLS.listAt = now; [...new Set([PLS.proj, dr.proj, dr.cwd])].forEach(p => { if(p) plLoad(p, true); }); }
+  else if(dr && now - (PLS.listAt || 0) > 20000){ PLS.listAt = now; [...new Set([PLS.proj, dr.proj, dr.cwd])].forEach(p => { if(p) plLoad(p, true, true); }); }   // ⚠keep: a plain reload repainted every 20 s, rebuilding an open Run panel under the caret and an Edit in progress
   else if(!dr && PLS.proj) plRefresh(PLS.proj, now);   // a file edited on disk shows within PL_STALE_MS (48); held while editing
   const box = document.getElementById('feed');
   if(box) paintPipe(box, true);
