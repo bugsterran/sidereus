@@ -13,9 +13,9 @@ NOW = 1_700_000_000_000
 
 PL_BASE = r"""
 var document = {hidden: false, activeElement: null, getElementById: () => null};
-let mainView = 'pipe', PLMODE = 'watch', PLNEW = null, PLDRAFT = null, PLDRAG = null, PAINTS = 0, FETCHES = [], NEXT = null;
+let mainView = 'pipe', PLMODE = 'watch', PLNEW = null, PLDRAFT = null, PLDRAG = null, PAINTS = 0, FROMPOLL = [], FETCHES = [], NEXT = null;
 const PLS = {proj: '/p', data: {}, busy: {}, at: {}, g: {}, draft: null};
-const plPaint = () => { PAINTS++; }, plgKey = G => JSON.stringify(G);
+const plPaint = fp => { PAINTS++; FROMPOLL.push(fp); }, plgKey = G => JSON.stringify(G);
 const getJSON = u => { FETCHES.push(u); const n = NEXT; return n instanceof Error ? Promise.reject(n) : Promise.resolve(n); };
 """
 
@@ -45,10 +45,12 @@ PLS.data['/p'] = {ok: true, pipelines: [{name: 'a', stages: [{title: 'x'}]}]};
 PLS.at['/p'] = Date.now() - 5000; R.fresh = plRefresh('/p', Date.now()); R.f0 = FETCHES.length;
 PLS.at['/p'] = Date.now() - 31000; NEXT = {ok: true, pipelines: [{name: 'a', stages: [{title: 'x'}, {title: 'y'}]}]};
 R.ch = await plRefresh('/p', Date.now()); R.f1 = FETCHES.length; R.n = PLS.data['/p'].pipelines[0].stages.length;
-R.at = PLS.at['/p'] === Date.now(); R.after = plStale('/p', Date.now());
+R.at = PLS.at['/p'] === Date.now(); R.after = plStale('/p', Date.now()); R.fp = FROMPOLL;
 """)
         self.assertIsNone(R["fresh"])
         self.assertEqual([R["f0"], R["f1"], R["n"], R["ch"], R["at"], R["after"]], [0, 1, 2, True, True, False])
+        # a background refresh repaints with the poll guards (caret, open <select>, focus), never as a plain repaint
+        self.assertEqual(R["fp"], [True])
 
     def test_edit_hold_never_refetches(self):
         R = run_pl(r"""
@@ -88,9 +90,10 @@ R.keptSame = PLS.data['/p'] === old; R.paints = PAINTS;
     def test_explicit_force_still_stores_errors(self):
         R = run_pl(r"""
 PLS.data['/p'] = {ok: true}; NEXT = new Error('down'); await plLoad('/p', true);
-R.ok = PLS.data['/p'].ok; R.paints = PAINTS;
+R.ok = PLS.data['/p'].ok; R.paints = PAINTS; R.fp = FROMPOLL;
 """)
         self.assertEqual([R["ok"], R["paints"]], [False, 1])
+        self.assertFalse(R["fp"][0])   # an explicit load is a plain repaint
 
     def test_plpoll_refreshes_current_project_unless_draft(self):
         src = (r"""

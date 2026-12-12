@@ -107,7 +107,7 @@ async function plLoad(proj, force, keep){
   if(keep && old && ((old.ok && !(v && v.ok)) || plEditHold(proj) || JSON.stringify(old) === JSON.stringify(v))) return false;
   PLS.data[proj] = v;
   const pk = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-ppk]') : null;
-  plPaint();
+  plPaint(!!keep);   // ⚠a background refresh repaints as a poll: a plain repaint rebuilt an open Run panel under the caret / an open <select>
   const nb = pk && !pk.isConnected && typeof ppBtn === 'function' ? ppBtn(pk.dataset.ppk) : null;   // ⚠the repaint replaced the focused picker button: focus its successor
   if(nb && document.activeElement !== nb) nb.focus({ preventScroll: true });
   return true;
