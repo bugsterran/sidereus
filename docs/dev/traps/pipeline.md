@@ -529,6 +529,12 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Why Post is safe: a call's result line is written after its own Post hooks in ★7456/7456 Agent/Task/SendMessage calls (transcripts, 40 days); 0/4846 normal sibling pairs had a result on disk before that sibling's own Post. At the last successful sibling's Post the refused result was already on disk in 59/61 batches (foreground 48/49, median gap 2.6 s; background 11/12); the refused call was last in 59/86 refused pairs, so a Pre-only prune withheld «PASS → next» until LOST_S.
 - ⚠Drop the caller's own id (`_pend_done`) before the prune. No transcript, no id or id not in the tail = keep the count. Store ids and titles only, never the result text. `tests/test_pl_flow_pend.py`.
 
+## Refused last-stage Pres closed the run on the re-send (`hooks/pl_flow.py` `_boundary` · `_reissue`)
+- Cause: the auto-mode classifier refuses an Agent call after its Pre hook ran, so `pre()` moved cur with no Post. In a baseline → plan → refactor → verify → review run, refused Pres for verify then review left cur on the last stage; the re-sent verify tag read as a new request, `_boundary` closed the run and the fresh run denied it as skipping baseline, plan and refactor.
+- ⇒ `_reissue`: a backward tag whose stage was Pre'd within LOST_S, with no returned dispatch (`vp[x].n`) and no main marker (`m`) from it through cur, keeps the run. Tests `tests/test_pl_flow.py` `test_refused_last_stages_reissue_keeps_run` · `test_*_backward_tag_*`.
+- ⚠`inflight` cannot tell a re-send apart (`pre()` clears it on every stage change). Never count a Pre as «came back».
+- ⚠The refused stages keep their marks: the passed-over cur is marked «back», and the re-sent stage starts pass k+1.
+
 ## A Post lost to the run-file lock flipped the review verdict (`hooks/pl_flow.py` `_flow` · `_Lock`)
 - Cause: a PostToolUse that could not take `<sid>.runs.json.lock` within `LOCK_WAIT_S` (2 s) logged `lock` and recorded nothing. The verdict pass (`vp` ids `a`, count `n`) is counted only at Post, so a lost BLOCKING reviewer Post left a=[CLEAN id], n=1: `_verdict_pass` read a pass and denied a valid loop-back, and `_pend_prune` then took the lost call back as refused. ★0 `lock` lines in 32 plmark/<sid>.why files since 2026-10-16, so latent.
 - Fix: Post opens `_Lock(path, POST_LOCK_WAIT_S)` (3 s); Pre and every other caller keep `LOCK_WAIT_S`. A holder that keeps the lock past 3 s still loses the Post (bounded, not eliminated). A lock older than `LOCK_STALE_S` is still taken over inside the wait.

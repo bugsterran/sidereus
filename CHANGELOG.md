@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines, the Timeline run row and the work window pick up a pipeline file changed on disk within about 30 s instead of only after a reload; nothing is refreshed while you edit a pipeline. The work window's run strip now updates about every 4 s instead of every 15 s.
 - Quota: the burndown header's «as of» time is when the usage was measured, not when the chart was computed, and «lookup is late» waits for the current lookup interval (up to 5 minutes at low usage) instead of a fixed 2 minutes.
 - Tokens: the «Today · this PC» tooltip's «counted Ns ago» is recomputed on each hover.
+- Quota: the credit line's «as of» mark also waits for the current lookup interval instead of a fixed 2 minutes.
+- Pipelines (strict mode): re-sending a stage call that the client refused after the hooks ran no longer closes the open run and refuses the stage as «You skipped …».
 - The `mail_idle_min` setting in `config.local.json` is honoured; it was dropped as an unknown key, so the mail-idle reminder always used 10 minutes.
 
 ## [0.26.0] - 2026-12-09

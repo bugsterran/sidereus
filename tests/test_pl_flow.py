@@ -423,6 +423,46 @@ class Flow(unittest.TestCase):
         self.assertEqual(f("launched\nagentId: a9999999"), "a9999999")   # JSON-dumped escape counts as a boundary
         self.assertEqual(f("agentId: a9999999"), "a9999999")
 
+    def _refactor(self, last_post=False, bg=False):
+        """Refactor-shaped run up to its last stage; verify and review Pres refused (no Post) unless `last_post`."""
+        g = "general-purpose"
+        self._pipe({"v": 1, "name": N, "stages": [
+            {"title": "기준선", "agent": g}, {"title": "계획", "agent": g}, {"title": "리팩토링", "agent": g},
+            {"title": "검증", "agent": "sidereus-verifier", "model": "sonnet"},
+            {"title": "리뷰", "agent": "sidereus-reviewer", "onFail": {"goto": "리팩토링", "max": 1}}]})
+        self.pre("기준선", sub=g), self.pre("계획", sub=g)
+        self.post("기준선", sub=g), self.post("계획", sub=g)
+        self.pre("리팩토링", sub=g), self.post("리팩토링", sub=g)
+        self.assertIsNone(self.pre("검증"))
+        if last_post:
+            self.post("검증")
+        self.assertIsNone(self.pre("리뷰", bg=bg))
+        if last_post:
+            self.post("리뷰", bg=bg)
+        self.t += 30
+
+    def _past(self):
+        with open(os.path.join(self.marks, SID + ".runs.json"), encoding="utf-8") as f:
+            return json.load(f).get("past") or []
+
+    def test_refused_last_stages_reissue_keeps_run(self):
+        self._refactor()
+        self.assertEqual(self.run_()["cur"], "리뷰")
+        self.assertIsNone(self.pre("검증"))   # the refused call re-sent: not a new request, no skip deny
+        r = self.run_()
+        self.assertEqual((r["end"], r["cur"], self._past()), (0, "검증", []))
+
+    def test_last_stage_returned_backward_tag_is_new_run(self):
+        self._refactor(last_post=True)   # the review stage's Post ends the run
+        self.assertEqual(self.pre("검증")["permissionDecision"], "deny")
+        self.assertEqual((len(self._past()), self.run_()["cur"]), (1, ""))
+
+    def test_bg_last_stage_returned_backward_tag_closes_run(self):
+        self._refactor(last_post=True, bg=True)   # bg Post: run not ended, _boundary decides
+        self.assertEqual(self.run_()["end"], 0)
+        self.assertEqual(self.pre("검증")["permissionDecision"], "deny")
+        self.assertEqual(len(self._past()), 1)
+
     def test_main_only_stage_flag(self):
         self.pre("설계"), self.post("설계"), self.pre("구현", tool="Bash")
         self.assertIs(self.run_()["st"]["구현"]["m"], True)   # only main's own Bash so far

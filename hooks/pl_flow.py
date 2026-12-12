@@ -1592,6 +1592,25 @@ def _archive(d, name, old):
         pass
 
 
+def _reissue(st, r, t, c, now):
+    """True when stage `t` was Pre'd within LOST_S and nothing from `t` through cur `c` came back (no Post in vp, no
+    main marker): the backward tag re-sends a refused call, not a new request. Never raises.
+    ⚠Auto-mode refusals advance cur with no Post; closing here denied the re-send as skipping every earlier stage."""
+    try:
+        stt = r.get("st") if isinstance(r.get("st"), dict) else {}
+        vp = r.get("vp") if isinstance(r.get("vp"), dict) else {}
+        e = stt.get(st[t]["title"])
+        if not isinstance(e, dict) or now - float(e.get("t1") or 0) > LOST_S:
+            return False
+        for s in st[t:c + 1]:
+            x, p = stt.get(s["title"]), vp.get(s["title"])
+            if (isinstance(x, dict) and x.get("m") is True) or (isinstance(p, dict) and int(p.get("n") or 0) > 0):
+                return False   # main's own marker or a returned dispatch: that stage really ran
+        return True
+    except Exception:
+        return False
+
+
 def _boundary(st, r, title, now, cont=False):
     """Close open run `r` when `title` is the first stage and the run is already past it, or (unless `cont`, a
     SendMessage continuing one of its agents) any earlier stage while the run sits on its last stage (a new change).
@@ -1606,6 +1625,8 @@ def _boundary(st, r, title, now, cont=False):
         return False
     f = _onfail(st[c])
     if (f and f["goto"] == title) or r.get("ret") == title:
+        return False
+    if _reissue(st, r, t, c, now):
         return False
     stt = r.get("st") if isinstance(r.get("st"), dict) else {}
     r["st"] = stt
