@@ -5,7 +5,7 @@ import unittest
 from tests._load import sidereus
 
 R = sidereus("pl_runs")
-S = sidereus("sessions")
+S = sidereus("sessions_children")
 LP = sidereus("live_probe")
 M = LP._NO_PROMPT_MODES
 

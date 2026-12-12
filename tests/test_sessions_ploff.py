@@ -1,4 +1,4 @@
-"""Row `plOff` (sessions._pl_off): Apply off for the cwd + [pl:] tagged agents -> True; boolean only.
+"""Row `plOff` (sessions_children._pl_off): Apply off for the cwd + [pl:] tagged agents -> True; boolean only.
 ⚠prefs.CONFIG_PATH points at a temp file and pl_runs._ag_by_name is stubbed — no live config or transcripts."""
 import json
 import os
@@ -7,7 +7,7 @@ import unittest
 
 from tests._load import sidereus
 
-S = sidereus("sessions")
+S = sidereus("sessions_children")
 P = sidereus("prefs")
 R = sidereus("pl_runs")
 

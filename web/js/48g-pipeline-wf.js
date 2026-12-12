@@ -1,7 +1,7 @@
 // «Workflow» view of the pipeline tab: Workflow-tool runs (SESS[].wf) drawn read-only, opened from the name list (PLS.wf).
 // Metadata only (rule 1): phase titles, one-line agent labels, states, times — the agents_wf.wf_runs allow-list.
 // ⚠Runs named 'pipeline' are the pipeline runner: they light the pipeline canvas (48b plLight) and are never listed here.
-// Live/just-finished runs (`wf`) + older finished ones (`wfh`, sessions._wf_sets: 6 h, newest 10) — ⚠only this view reads `wfh`.
+// Live/just-finished runs (`wf`) + older finished ones (`wfh`, sessions_children._wf_sets: 6 h, newest 10) — ⚠only this view reads `wfh`.
 function wfAll(x){ return (x && x.wf || []).concat(x && x.wfh || []); }
 function wfProjRuns(proj){
   const out = [];

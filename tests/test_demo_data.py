@@ -19,6 +19,7 @@ demo = sidereus("demo")
 dd = sidereus("demo_data")
 parse = sidereus("parse")
 sessions = sidereus("sessions")
+children = sidereus("sessions_children")
 ext = sidereus("ext")
 work = sidereus("work")
 pl_runs = sidereus("pl_runs")
@@ -47,11 +48,12 @@ def _real_session_row(t):
     t.patch(parse, "_cwd_from_slug", lambda s: cwd)
     p = parse._parse_transcript("/x/-w-repo-d/s1.jsonl")
     for n, v in {"_ctx_window": lambda *a: (1000000, "obs"), "_otel_state": lambda sid: None,
-                 "_bg_show": lambda *a: [], "_mon_rows": lambda *a: [], "_bg_age": lambda *a: 0,
                  "session_repos": lambda *a: [], "_wt_of": lambda *a: None, "mbox_of": lambda *a: ("", ""),
                  "_projcost_of": lambda *a: 0.0, "_git_state": lambda *a: "", "_model_win": lambda *a: (0, 0),
                  "_dead": lambda *a: False}.items():
         t.patch(sessions, n, v)
+    for n, v in {"_bg_show": lambda *a: [], "_mon_rows": lambda *a: [], "_bg_age": lambda *a: 0}.items():
+        t.patch(children, n, v)
     now = time.time()
     return sessions._session_row("/nonexistent/s1.jsonl", now - 30, now, {cwd: 1}, p)
 
@@ -62,7 +64,7 @@ class SameKeysAsRealBuilders(_Patch):
         rows = [r for r in self.world().state()["sessions"] if r["plat"] == "cc"]
         self.assertEqual(len(rows), 6)
         for r in rows:
-            # `team` only on a leader row (sessions._row_children); `term` is set later by term.term_attach in state()
+            # `team` only on a leader row (sessions_children._row_children); `term` is set later by term.term_attach in state()
             # `plrun` too: the real _session_row adds it only when the session has pipeline runs
             # `acct`/`acctDir`: only on a row from a non-primary Claude root (sessions._row_acct)
             # `bgIdle`/`bgLong`: only when the session has idle / long-running background shells

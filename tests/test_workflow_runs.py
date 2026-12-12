@@ -15,7 +15,7 @@ from tests._load import load, sidereus
 load()
 ag = sidereus("agents")
 AW = sidereus("agents_wf")
-S = sidereus("sessions")
+S = sidereus("sessions_children")
 T = sidereus("timeline")
 UI = sidereus("usage_index")
 CL = sidereus("commit_link")

@@ -102,7 +102,7 @@ Default tasks (instructions an AI can follow, plus rules): runner `DEFAULT_TASKS
 
 The name list ends with a «Workflow» group: one button per Workflow-tool run in the project (`SESS[].wf`, runs named `pipeline` are the runner and stay on the canvas). A click shows the run instead of the canvas: done/total agents, elapsed, tokens (`run.tok`), phase boxes lit like canvas nodes, and an agent table (row = session work log). Running ones also appear in «Running N». Metadata only: phase titles, one-line labels, states, times (`web/js/48g-pipeline-wf.js`).
 - ⚠Nothing is editable or sent from this view.
-- ⚠Two windows (`sessions._wf_sets`): `wf` = running + finished < 300 s (`WF_KEEP_S`; tree, «Running», attention, saver); `wfh` = older finished runs < 6 h, newest 10 per session, always `run:false` — read only by this view. Don't widen `wf` instead: every other consumer treats it as «now».
+- ⚠Two windows (`sessions_children._wf_sets`): `wf` = running + finished < 300 s (`WF_KEEP_S`; tree, «Running», attention, saver); `wfh` = older finished runs < 6 h, newest 10 per session, always `run:false` — read only by this view. Don't widen `wf` instead: every other consumer treats it as «now».
 
 ## Session brief (SessionStart hook)
 

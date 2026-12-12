@@ -12,6 +12,7 @@ from tests._load import sidereus
 ce = sidereus("compact_eta")
 parse = sidereus("parse")
 sessions = sidereus("sessions")
+children = sidereus("sessions_children")
 bu = sidereus("burn_scan")
 
 
@@ -215,12 +216,14 @@ class CompactEtaTest(unittest.TestCase):
         p = parse._parse_transcript(self.fp)
         self.assertEqual(p["ctxs"], [100000, 120000, 140000, 160000, 180000, 200000])
         for n, v in {"_ctx_window": lambda *a: (1000000, "obs"), "_otel_state": lambda sid: None,
-                     "_bg_show": lambda *a: [], "_mon_rows": lambda *a: [], "_bg_age": lambda *a: 0,
                      "session_repos": lambda *a: [], "_wt_of": lambda *a: None, "mbox_of": lambda *a: ("", ""),
                      "_projcost_of": lambda *a: 0.0, "_git_state": lambda *a: "", "_model_win": lambda *a: (0, 0),
                      "_dead": lambda *a: False, "_row_acct": lambda *a: {}, "compacting": lambda *a: None,
-                     "perm_wait": lambda *a: None, "plm_of": lambda *a: None}.items():
+                     "perm_wait": lambda *a: None}.items():
             self.patch(sessions, n, v)
+        for n, v in {"_bg_show": lambda *a: [], "_mon_rows": lambda *a: [], "_bg_age": lambda *a: 0,
+                     "plm_of": lambda *a: None}.items():
+            self.patch(children, n, v)
         self.patch(sessions.pl_runs, "PLR_DIR", self.d)   # no live plmark/ reads
         now = os.path.getmtime(self.fp) + 5    # file time, not the clock
         row = sessions._session_row(self.fp, now - 5, now, {cwd: 1}, p)

@@ -52,7 +52,7 @@ class Light(unittest.TestCase):
     def test_history_runs_listed_after_live(self):
         sess = [dict(SESS[0], wfh=[dict(RUN, id="wf_old", run=False, end=50)])]
         out = _js("wfProjRuns('/p').map(o => [o.run.id, o.run.run])", sess, "wfProjRuns", "wfAll")
-        self.assertEqual(out, [["wf_1", True], ["wf_old", False]])           # `wfh` (sessions._wf_sets) shows as done
+        self.assertEqual(out, [["wf_1", True], ["wf_old", False]])           # `wfh` (sessions_children._wf_sets) shows as done
 
     def test_summary_done_total(self):
         s = _js("wfSum(%s, 446)" % json.dumps(RUN), [], "wfSum")

@@ -1,4 +1,4 @@
-"""R4: row `plNone` (sessions._row_children) and the session-list chip (40b sessPlChip): a pipeline run, a declared
+"""R4: row `plNone` (sessions_children._row_children) and the session-list chip (40b sessPlChip): a pipeline run, a declared
 [pl-none] and an undeclared edit render three different chips. ⚠pl_runs.pl_none / pl_model and the row helpers are
 stubbed — no live files, clock or network."""
 import json
@@ -9,7 +9,7 @@ import unittest
 from tests._load import js_fn, sidereus
 from tests._node import node_e
 
-S = sidereus("sessions")
+S = sidereus("sessions_children")
 R = sidereus("pl_runs")
 
 

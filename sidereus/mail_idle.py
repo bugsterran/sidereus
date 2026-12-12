@@ -9,9 +9,9 @@ import os
 import time
 from sidereus import bus
 from sidereus.config import CFG, DATA_DIR
-from sidereus.sessions import WAKE_STALE_S
+from sidereus.sessions_children import WAKE_STALE_S
 
-MI_LOCK_STALE_S = WAKE_STALE_S   # same liveness rule as sessions._wake_rows (waiter touches the lock every 2 s)
+MI_LOCK_STALE_S = WAKE_STALE_S   # same liveness rule as sessions_children._wake_rows (waiter touches the lock every 2 s)
 MI_MIN_DEFAULT = 10              # minutes; CFG["mail_idle_min"] overrides
 # ⚠Same window as hooks/mailbox_stop.LOOKBACK_S (source of truth): a wake never surfaces older mail, so it is not flagged.
 MI_LOOKBACK_S = 6 * 3600

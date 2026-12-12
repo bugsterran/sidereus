@@ -6,7 +6,7 @@ import unittest
 
 from tests._load import sidereus
 
-ss = sidereus("sessions")
+ss = sidereus("sessions_children")
 SID = "7ba0c383-957c-46fe-92e4-2e401caef4c1"
 
 

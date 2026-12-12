@@ -1,4 +1,5 @@
-"""Pure helpers for the toolidx disk cache (no toolidx globals): packed-array codec, cache path spelling, hook digest, id sort, streamed save rows."""
+"""Pure helpers for toolidx (no toolidx globals; knobs and key index come in as arguments): packed-array codec, cache path
+spelling, hook digest, id sort, streamed save rows, record -> events, cache row -> entry, window counts, one session's evidence."""
 import base64
 import contextlib
 import hashlib
@@ -16,6 +17,9 @@ TI_NAME_MAX = 120            # keys are names, not text — cap anything odd
 _ERR_RE = re.compile(r"[A-Z_]{1,24}")
 _SRV_RE = re.compile(r"[^A-Za-z0-9_-]")   # config name -> tool-name prefix form (`claude.ai X` -> `claude_ai_X`)
 _AUTH_TOOLS = frozenset(("authenticate", "complete_authentication"))   # all a connector exposes before sign-in
+_HOOK_TYPES = {"hook_success": "hook:", "hook_additional_context": "hookctx:"}   # ⚠one run writes both records: kept apart, not summed
+_CMD_RE = re.compile(r"<command-name>/?([^<\s]{1,120})</command-name>")
+_INF = float("inf")
 
 
 def _num(x):
@@ -95,7 +99,7 @@ def _write_rows(path, rows, prefix):
 
 
 def _ent_row(fp, ent, names):
-    """Inverse of toolidx `_ent_from`: one compact JSON line (keys written once per file, events as packed arrays)."""
+    """Inverse of `_ent_from`: one compact JSON line (keys written once per file, events as packed arrays)."""
     loc = {}
     lk = array("I", [loc.setdefault(g, len(loc)) for g in ent["ki"]])
     keys = [names[g] for g in sorted(loc, key=loc.get)]
@@ -209,3 +213,163 @@ def sess_status(mc, conn, auth, fail):
             s = "ok"
         st[k] = {"status": s, "err": f[1] if s == "fail" else "", "fail_at": int(f[0]), "ok_at": int(max(c, o))}
     return st
+
+
+def _key_of(block):
+    """tool_use block -> usage key, or "" when it is not a tracked tool."""
+    nm = str(block.get("name") or "")
+    inp = block.get("input") if isinstance(block.get("input"), dict) else {}
+    if nm.startswith("mcp__"):
+        srv, _, tool = nm[5:].partition("__")   # ⚠a sign-in tool call is not call evidence: own `mcpauth:` key
+        return ("mcpauth:" if tool in _AUTH_TOOLS else "mcp:") + srv if srv else ""
+    if nm == "Skill":
+        sk = inp.get("skill") or inp.get("command")
+        return "skill:" + str(sk).lstrip("/") if isinstance(sk, str) and sk.strip() else ""
+    if nm in ("Task", "Agent"):
+        st = inp.get("subagent_type")
+        return "agent:" + (st if isinstance(st, str) and st.strip() else "general-purpose")
+    return ""
+
+
+def _line_events(d):
+    """[(event id, key)] of one transcript record — tool_use ids for tools, the record uuid for slash commands."""
+    msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+    c = msg.get("content")
+    out = []
+    a = d.get("attachment")
+    if d.get("type") == "attachment" and isinstance(a, dict):
+        pre, hn = _HOOK_TYPES.get(a.get("type")), a.get("hookName")
+        if pre and isinstance(hn, str) and hn.strip() and d.get("uuid"):
+            out.append(("hook#" + str(d["uuid"]), (pre + hn.strip())[:TI_NAME_MAX]))
+            # Per-hook runs: the configured command string, kept only as a one-way hash (`hook_hash`).
+            if pre == "hook:" and isinstance(a.get("command"), str) and a["command"]:
+                out.append(("hookc#" + str(d["uuid"]), "hookc:%s#%s" % (hn.strip()[:TI_NAME_MAX - 20], hook_hash(a["command"]))))
+        return out
+    if d.get("type") == "assistant" and isinstance(c, list):
+        for b in c:
+            if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("id"):
+                k = _key_of(b)
+                if k:
+                    out.append((str(b["id"]), k[:TI_NAME_MAX]))
+    elif d.get("type") == "user" and isinstance(c, str) and "<command-name>" in c and d.get("uuid"):
+        m = _CMD_RE.search(c)
+        if m:
+            out.append(("cmd#" + str(d["uuid"]), "cmd:" + m.group(1)))
+    return out
+
+
+def _new_ent(sz=-1, off=0):
+    return {"sz": sz, "off": off, "ids": array("q"), "ts": array("d"), "ki": array("I"),
+            "lo": _INF, "hi": -_INF, "mc": {}, "fail": {}, "conn": {}}
+
+
+def _hid(eid):
+    """Event id -> signed 64-bit hash (★1.5M ids: collision odds ~1e-7; a str id cost ~105 B, this 8 B in an array)."""
+    return int.from_bytes(hashlib.blake2b(eid.encode("utf-8", "replace"), digest_size=8).digest(), "little", signed=True)
+
+
+def _trim(ent, cut):
+    """Drop events older than `cut` (they count in no window). True when something was dropped."""
+    if ent["lo"] >= cut:
+        return False
+    keep = [i for i, t in enumerate(ent["ts"]) if t >= cut]
+    for f, code in (("ids", "q"), ("ts", "d"), ("ki", "I")):
+        ent[f] = array(code, map(ent[f].__getitem__, keep))
+    ent["lo"], ent["hi"] = (min(ent["ts"]), ent["hi"]) if keep else (_INF, -_INF)
+    return True
+
+
+def _ent_from(row, kid, cut=-_INF):
+    """One cache line `[path, sz, off, [keys], ids, ts, ki, fail, conn]` -> (path, entry); ValueError when malformed.
+    `kid` = key -> global key index (toolidx `_kid`). Events older than `cut` are dropped.
+    ⚠Full type check — a wrong inner type would crash every count and the warm thread."""
+    if not (isinstance(row, list) and len(row) == 9 and isinstance(row[0], str)):
+        raise ValueError("row")
+    fp, sz, off, keys, ids, ts, lk, fail, conn = row
+    if not (type(sz) is int and type(off) is int and off >= 0 and isinstance(keys, list)
+            and all(type(k) is str for k in keys) and isinstance(fail, dict) and isinstance(conn, dict)):
+        raise ValueError("entry")
+    ids, ts, lk = _arr("q", ids), _arr("d", ts), _arr("I", lk)
+    if not (len(ids) == len(ts) == len(lk) and (not lk or max(lk) < len(keys))):
+        raise ValueError("ev")
+    if not (all(isinstance(v, list) and len(v) == 2 and _num(v[0]) and isinstance(v[1], str) for v in fail.values())
+            and all(_num(v) for v in conn.values())):
+        raise ValueError("fail/conn")
+    ent = _new_ent(sz, off)
+    ent["fail"], ent["conn"] = dict((k, tuple(v)) for k, v in fail.items()), conn
+    gk = [kid(k) for k in keys]
+    ent["ids"], ent["ts"], ent["ki"] = ids, ts, array("I", map(gk.__getitem__, lk))
+    if ts:
+        ent["lo"], ent["hi"] = min(ts), max(ts)
+    _trim(ent, cut)
+    mcp, mc = dict((g, k) for g, k in zip(gk, keys) if k.startswith("mcp:")), ent["mc"]
+    for t, g in zip(ent["ts"], ent["ki"]) if mcp else ():
+        if g in mcp and t > mc.get(mcp[g], 0.0):
+            mc[mcp[g]] = t
+    return fp, ent
+
+
+def merged_dups(files, dup):
+    """id hash -> (ts, key index) over the entries `files` for the ids in `dup` only, earliest copy wins.
+    ⚠Not a copy of every event: ids in one file are counted straight from the file arrays by `count_of`."""
+    win = {}
+    if not dup:
+        return win
+    for ent in files:
+        if dup.isdisjoint(ent["ids"]):
+            continue
+        for x, t, k in zip(ent["ids"], ent["ts"], ent["ki"]):
+            if x in dup:
+                w = win.get(x)
+                if w is None or t < w[0]:
+                    win[x] = (t, k)
+    return win
+
+
+def count_of(files, dup, keys, merged, days, now):
+    """{key: {"n", "last"}} for events at/after the window start; ids in `dup` come from `merged` only
+    (`keys` = key index -> key). ⚠No `sorted()` here: tests/test_toolidx.py swaps this module's `sorted` to catch a full sort during `_reindex`."""
+    cut = now - days * 86400
+    n, hi = {}, {}
+
+    def add(rows):
+        for t, k in rows:
+            if t >= cut:
+                n[k] = n.get(k, 0) + 1
+                if t > hi.get(k, -_INF):
+                    hi[k] = t
+    for ent in files:
+        if ent["hi"] < cut:
+            continue
+        if dup and not dup.isdisjoint(ent["ids"]):
+            add((t, k) for x, t, k in zip(ent["ids"], ent["ts"], ent["ki"]) if x not in dup)
+        else:
+            add(zip(ent["ts"], ent["ki"]))
+    add(merged.values())
+    return dict((keys[k], {"n": c, "last": max(0, int(hi[k]))}) for k, c in n.items())
+
+
+def sess_evidence(files, keys, sid, cut, pre):
+    """{"uses", "kinds", "st", "auth"} of session `sid` from `files` (path -> entry): its transcript + subagent files,
+    deduped by id, at/after `cut`, keys starting with one of `pre`."""
+    sub, seen, uses, kinds, mc, conn, auth, fail = os.sep + sid + os.sep + "subagents" + os.sep, set(), {}, {}, {}, {}, {}, {}
+    for fp, e in files.items():
+        if os.path.basename(fp) != sid + ".jsonl" and sub not in fp:
+            continue
+        for x, t, g in zip(e["ids"], e["ts"], e["ki"]):
+            k = keys[g]
+            if t >= cut and k.startswith(pre) and x not in seen:   # ⚠a subagent file may repeat a parent id
+                seen.add(x)
+                m = k.startswith("mcp:")
+                u = (uses if m else kinds).setdefault(k, {"n": 0, "last": 0})
+                u["n"], u["last"] = u["n"] + 1, max(u["last"], int(t))
+                if m:
+                    mc[k] = max(mc.get(k, 0.0), t)
+        for k, t in e.get("conn", {}).items():
+            m, k = (auth if k.startswith("mcpauth:") else conn), "mcp:" + k.partition(":")[2]
+            if t >= cut:
+                m[k] = max(m.get(k, 0.0), t)
+        for k, v in e.get("fail", {}).items():
+            if v[0] >= cut and v[0] >= fail.get(k, (0.0, ""))[0]:
+                fail[k] = v
+    return {"uses": uses, "kinds": kinds, "st": sess_status(mc, conn, auth, fail), "auth": dict((k, int(t)) for k, t in auth.items())}

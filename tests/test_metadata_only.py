@@ -15,6 +15,7 @@ from tests._load import sidereus
 
 parse = sidereus("parse")
 sessions = sidereus("sessions")
+children = sidereus("sessions_children")
 agents = sidereus("agents")
 F = sidereus("failures")
 S = sidereus("failures_scan")
@@ -54,11 +55,12 @@ class SessionRowKeys(_Patch):
         self.patch(parse, "_cwd_from_slug", lambda s: CWD)
         p = parse._parse_transcript("/x/-w-repo-m/s1.jsonl")
         for n, v in {"_ctx_window": lambda *a: (1000000, "obs"), "_otel_state": lambda sid: None,
-                     "_bg_show": lambda *a: [], "_mon_rows": lambda *a: [], "_bg_age": lambda *a: 0,
                      "session_repos": lambda *a: [], "_wt_of": lambda *a: None, "mbox_of": lambda *a: ("", ""),
                      "_projcost_of": lambda *a: 0.0, "_git_state": lambda *a: "", "_model_win": lambda *a: (0, 0),
                      "_dead": lambda *a: False}.items():
             self.patch(sessions, n, v)
+        for n, v in {"_bg_show": lambda *a: [], "_mon_rows": lambda *a: [], "_bg_age": lambda *a: 0}.items():
+            self.patch(children, n, v)
         now = NOW
         return p, sessions._session_row("/nonexistent/s1.jsonl", now - 30, now, {CWD: 1}, p)
 

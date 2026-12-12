@@ -13,7 +13,7 @@ from tests._load import load, sidereus
 load()
 ag = sidereus("agents")
 aw = sidereus("agents_wf")
-S = sidereus("sessions")
+S = sidereus("sessions_children")
 
 SID = "ec5938f2-0000-1111-2222-333344445555"
 SECRET_D, SECRET_T = "SECRET-TASK-DESCRIPTION", "SECRET-INBOX-TEXT"

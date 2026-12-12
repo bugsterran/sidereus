@@ -11,7 +11,7 @@ from tests._load import sidereus
 
 bt = sidereus("bgtasks")
 bp = sidereus("bgtasks_parse")
-ss = sidereus("sessions")
+ss = sidereus("sessions_children")
 
 NOW = 1_800_000_000.0
 

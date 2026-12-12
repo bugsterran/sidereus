@@ -96,7 +96,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - The meaning of the number changed too: a `src=proc` entry's value is **real uptime**, so «N min running» is accurate, and
     the 30-min `late` colour and the "may have missed the completion notice" tooltip are **not attached** (a long-running watch is normal).
     Old heartbeat entries become `src=beat` and keep their labels — the screen draws by that marker.
-  - ★The async Stop-hook waiter (`hooks/mailbox_wake.py`) is also a watch: a `.wake/<sid>.lock` with mtime < 15 s adds one `src=proc` row without `min` (`sessions._wake_rows`). ⚠Never `os.kill` the pid in it — that terminates the process on Windows.
+  - ★The async Stop-hook waiter (`hooks/mailbox_wake.py`) is also a watch: a `.wake/<sid>.lock` with mtime < 15 s adds one `src=proc` row without `min` (`sessions_children._wake_rows`). ⚠Never `os.kill` the pid in it — that terminates the process on Windows.
   - A `ps` failure **never drops to 0**: success reused for 5 s · on failure the previous value for up to 60 s ·
     longer failures fall back to the heartbeat list and are recorded via `warn_once` (→ `health.warns`).
 - ★**Chat compose names its target; `/api/say` never picks one** (2026-10-05). The client sent `room` only from a replied-to post, and the server filled the rest with `ROOM_DEFAULT`, so a DM reply was posted publicly in the default room and a post typed in room X landed in the default room.

@@ -143,7 +143,7 @@ function tlPlHeadToggle(b){
   popAnchor(p, b, { align: 'right', flipY: true });
 }
 popReg('tlplhp', '#tlplhp, #tlplhb', tlPlHeadClose);
-// «Pipeline recording off» note (row `plOff`, sessions._pl_off): Apply is off for the project, so its [pl:] tags record no run.
+// «Pipeline recording off» note (row `plOff`, sessions_children._pl_off): Apply is off for the project, so its [pl:] tags record no run.
 function tlPlOffNote(g){
   if(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false) return '';
   const sids = new Set(((g && g.items) || []).map(x => x && x.sid).filter(Boolean));
