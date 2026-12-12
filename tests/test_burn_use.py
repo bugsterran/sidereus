@@ -1,4 +1,4 @@
-"""Account in use for the modal burndown and the saver cap: burn.burn_use, the `use`/`cap` route fields,
+"""Account in use for the modal burndown and the saver cap: burn_acct.burn_use, the `use`/`cap` route fields,
 saver_cap's non-primary fallback and the page's burnUse/burnDraw/burnAcctCur/burnIdle. Accounts, logs, prefs and clock are faked."""
 import json
 import os
@@ -14,6 +14,7 @@ from tests.test_saver_quota_js import i18n, jconst
 
 load()
 bu = sidereus("burn")
+ba = sidereus("burn_acct")
 ru = sidereus("routes_usage")
 sc = sidereus("saver_cap")
 cr = sidereus("claude_roots")
@@ -29,10 +30,10 @@ class BurnUse(unittest.TestCase):
         """prim: [(t, h5, reset)] quota-log rows; ring: {label: (reset5, last t)}."""
         with mock.patch.object(cr, "accounts", lambda: [dict(a) for a in accts]), \
              mock.patch.object(up, "load", lambda: prefs), \
-             mock.patch.object(bu, "_qburn_pts", lambda: list(prim)), \
-             mock.patch.object(bu, "ring_last", lambda: dict(ring or {})), \
-             mock.patch.object(bu, "same_labels", lambda accts=None: set()):   # never stats the fake roots
-            return bu.burn_use(NOW)
+             mock.patch.object(ba, "_qburn_pts", lambda: list(prim)), \
+             mock.patch.object(ba, "ring_last", lambda: dict(ring or {})), \
+             mock.patch.object(ba, "same_labels", lambda accts=None: set()):   # never stats the fake roots
+            return ba.burn_use(NOW)
 
     def test_r4_single_account_is_primary(self):
         u = self.use(accts=ONE, prim=[(NOW - 60, 10.0, NOW + 3600)], ring={"work": (NOW + 3600, NOW - 1)})
@@ -119,11 +120,11 @@ class AcctBody(unittest.TestCase):
     def test_curve_fields(self):
         fh = {"pct": 30.0, "leftSec": 7200, "pts": [[int(NOW - 1800), 20.0], [int(NOW - 600), 30.0]]}
         row = {"label": "work", "age": 5, "err": None, "five_hour": fh}
-        bu._qb_acct.clear()
-        self.addCleanup(bu._qb_acct.clear)
-        with mock.patch.object(bu, "quota_accounts", lambda: [row]), mock.patch.object(bu.time, "time", lambda: NOW), \
-             mock.patch.object(bu, "_qb_acct_key", lambda lab: None):
-            b = bu.quota_burn_acct("work")
+        ba._qb_acct.clear()
+        self.addCleanup(ba._qb_acct.clear)
+        with mock.patch.object(ba, "quota_accounts", lambda: [row]), mock.patch.object(bu.time, "time", lambda: NOW), \
+             mock.patch.object(ba, "_qb_acct_key", lambda lab: None):
+            b = ba.quota_burn_acct("work")
         self.assertEqual((b["cur"]["pts"], b["cur"]["age"]), (fh["pts"], 5))
         self.assertIsNotNone(b["proj"]["raw"])
         for k in ("start", "reset", "elapsed"):

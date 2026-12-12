@@ -17,7 +17,7 @@ function burnFor(){
   if(!mainAcct()) return BURN;
   return BURNM && BURNM.ok && BURNM_DIR && BURNM_DIR === burnMainDir() ? BURNM : null;
 }
-// Account the modal burndown draws: explicit main, else the server's account in use (`use`, burn.burn_use) -> {label, dir}; dir '' = primary.
+// Account the modal burndown draws: explicit main, else the server's account in use (`use`, burn_acct.burn_use) -> {label, dir}; dir '' = primary.
 function burnUse(){
   const list = acctList() || [], u = BURN && BURN.use, m = mainAcct() || (u && !u.primary ? String(u.label || '') : '');
   const r = m ? list.find(a => a && !a.primary && String(a.label || '') === m) : null;

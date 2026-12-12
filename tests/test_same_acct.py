@@ -1,5 +1,5 @@
 """A non-primary root signed in to the primary's own account is the primary's 5h window: quota_roots.same_labels,
-state._accts `same`, burn.burn_use, burn.quota_burn_acct and the page's mainAcctOk. Accounts, uuids and clock are faked."""
+state._accts `same`, burn_acct.burn_use, burn_acct.quota_burn_acct and the page's mainAcctOk. Accounts, uuids and clock are faked."""
 import json
 import os
 import shutil
@@ -12,7 +12,7 @@ from tests._node import node_e
 
 load()
 qr = sidereus("quota_roots")
-bu = sidereus("burn")
+ba = sidereus("burn_acct")
 st = sidereus("state")
 cr = sidereus("claude_roots")
 up = sidereus("ui_prefs")
@@ -62,19 +62,19 @@ class SameAcct(unittest.TestCase):
 
     def test_burn_use_ignores_same_main(self):
         with mock.patch.object(up, "load", lambda: {"mbMainAcct": "myacct"}), \
-             mock.patch.object(bu, "_qburn_pts", lambda: []), \
-             mock.patch.object(bu, "ring_last", lambda: {"myacct": (NOW + 3600, NOW - 1)}):
-            self.assertEqual(bu.burn_use(NOW), {"label": "me", "primary": True, "src": "primary"})
+             mock.patch.object(ba, "_qburn_pts", lambda: []), \
+             mock.patch.object(ba, "ring_last", lambda: {"myacct": (NOW + 3600, NOW - 1)}):
+            self.assertEqual(ba.burn_use(NOW), {"label": "me", "primary": True, "src": "primary"})
         with mock.patch.object(up, "load", lambda: {"mbMainAcct": "work"}):
-            self.assertEqual(bu.burn_use(NOW)["src"], "main")
+            self.assertEqual(ba.burn_use(NOW)["src"], "main")
 
     def test_acct_body_is_primary(self):
         prim = {"ok": True, "cur": {"now_pct": 40.0}}
-        bu._qb_acct.clear()
-        self.addCleanup(bu._qb_acct.clear)
-        with mock.patch.object(bu, "quota_accounts", lambda: []), mock.patch.object(bu, "quota_burn", lambda: prim):
-            self.assertEqual(bu.quota_burn_acct("myacct"), prim)
-            self.assertEqual(bu.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
+        ba._qb_acct.clear()
+        self.addCleanup(ba._qb_acct.clear)
+        with mock.patch.object(ba, "quota_accounts", lambda: []), mock.patch.object(ba, "quota_burn", lambda: prim):
+            self.assertEqual(ba.quota_burn_acct("myacct"), prim)
+            self.assertEqual(ba.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

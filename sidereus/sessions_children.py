@@ -9,7 +9,7 @@ from sidereus.agents import _DESC_TOOLS, _bg_show, plm_of
 from sidereus.agents_wf import WF_HIST_N, WF_HIST_S, WF_KEEP_S, team_info, wf_public, wf_runs
 from sidereus.usage_index import _uidx, _uidx_lock
 from sidereus.bgtasks import bg_idle, bg_long
-from sidereus.parse import pmode_spans
+from sidereus.parse_pmode import pmode_spans
 from sidereus.live_probe import _NO_PROMPT_MODES
 from sidereus import pl_runs, prefs   # module access: tests stub pl_runs._ag_by_name
 

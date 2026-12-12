@@ -1,4 +1,4 @@
-"""burn.quota_burn_acct + `GET /api/quota/burn?dir=`: per-account burn body. Accounts, rows and clock are faked."""
+"""burn_acct.quota_burn_acct + `GET /api/quota/burn?dir=`: per-account burn body. Accounts, rows and clock are faked."""
 import json
 import os
 import tempfile
@@ -10,6 +10,7 @@ from tests._load import sidereus, load
 
 load()
 bu = sidereus("burn")
+ba = sidereus("burn_acct")
 ru = sidereus("routes_usage")
 
 NOW = 1_000_000.0
@@ -39,19 +40,19 @@ class BurnAcct(unittest.TestCase):
     def setUp(self):
         os.makedirs(PRIM, exist_ok=True)
         os.makedirs(WORK, exist_ok=True)
-        bu._qb_acct.clear()
-        self.addCleanup(bu._qb_acct.clear)
+        ba._qb_acct.clear()
+        self.addCleanup(ba._qb_acct.clear)
         for obj, name, val in ((bu.time, "time", lambda: NOW), (ru, "claude_accounts", lambda: [dict(a) for a in ACCTS]),
                                (ru, "saver_cap", lambda now, out: {"n": 1}),
                                (ru, "burn_use", lambda: dict(USE_P)),
-                               (bu, "same_labels", lambda accts=None: set()),   # ⚠never the live account roots
-                               (bu, "acct_tokens", lambda a, t0, t1: 0)):   # ⚠never the live usage index
+                               (ba, "same_labels", lambda accts=None: set()),   # ⚠never the live account roots
+                               (ba, "acct_tokens", lambda a, t0, t1: 0)):   # ⚠never the live usage index
             p = mock.patch.object(obj, name, val)
             p.start()
             self.addCleanup(p.stop)
 
     def rows(self, rs):
-        p = mock.patch.object(bu, "quota_accounts", lambda: rs)
+        p = mock.patch.object(ba, "quota_accounts", lambda: rs)
         p.start()
         self.addCleanup(p.stop)
 
@@ -85,7 +86,7 @@ class BurnAcct(unittest.TestCase):
 
     def test_one_point_not_measured(self):
         self.rows([row(pts=[[int(NOW - 600), 30.0]])])
-        c = bu.quota_burn_acct("work")
+        c = ba.quota_burn_acct("work")
         self.assertEqual((c["ok"], c["cur"]["rate_pph"], c["cur"]["rate_src"]), (True, None, "not measured"))
         self.assertIsNone(c["proj"]["over_at"])
         self.assertEqual((c["proj"]["pct"], c["proj"]["over_in"]), (None, None))
@@ -93,7 +94,7 @@ class BurnAcct(unittest.TestCase):
     def test_proj_pct_matches_primary_formula(self):
         pts = [[int(NOW - 1800), 20.0], [int(NOW - 600), 30.0]]
         self.rows([row(pts=pts)])
-        p = bu.quota_burn_acct("work")["proj"]
+        p = ba.quota_burn_acct("work")["proj"]
         r, raw, _oa, n = bu._qb_forecast(NOW, [(float(t), h) for t, h in pts], 30.0, 7200.0)
         self.assertTrue(r > 0 and n >= 2)
         self.assertEqual(p["pct"], round(min(100.0, max(0.0, raw)), 1))
@@ -102,39 +103,39 @@ class BurnAcct(unittest.TestCase):
 
     def test_over_before_reset(self):
         self.rows([row(pts=[[int(NOW - 1800), 50.0], [int(NOW - 600), 90.0]], pct=90.0)])
-        p = bu.quota_burn_acct("work")["proj"]
+        p = ba.quota_burn_acct("work")["proj"]
         self.assertEqual(p["pct"], 100.0)
         self.assertTrue(NOW < p["over_at"] < NOW + 7200)
         self.assertEqual(p["over_in"], int(p["over_at"] - NOW))
 
     def test_full_at_rate_zero(self):
         self.rows([row(pts=[[int(NOW - 1800), 100.0], [int(NOW - 600), 100.0]], pct=100.0)])
-        c = bu.quota_burn_acct("work")
+        c = ba.quota_burn_acct("work")
         self.assertEqual(c["cur"]["rate_pph"], 0.0)
         self.assertEqual((c["proj"]["over_at"], c["proj"]["over_in"]), (int(NOW - 600), 0))
 
     def test_full_with_few_pts(self):
         for pts, at in (([[int(NOW - 600), 100.0]], int(NOW - 600)), ([], int(NOW))):
-            bu._qb_acct.clear()
+            ba._qb_acct.clear()
             self.rows([row(pts=pts, pct=100.0)])
-            c = bu.quota_burn_acct("work")
+            c = ba.quota_burn_acct("work")
             self.assertEqual((c["proj"]["over_at"], c["proj"]["over_in"], c["proj"]["pct"]), (at, 0, None))
             self.assertIsNone(c["cur"]["rate_pph"])
 
     def test_errored_or_missing_row(self):
         old = dict(row(err="HTTPError 429"), age=sidereus("quota_roots").ROW_KEEP_S + 1)     # kept data past the cap = unmeasured
         self.rows([old])
-        self.assertEqual(bu.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
-        bu._qb_acct.clear()
+        self.assertEqual(ba.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
+        ba._qb_acct.clear()
         self.rows([{"label": "work", "age": None, "err": "HTTPError 429"}])   # error and no data
-        self.assertEqual(bu.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
-        bu._qb_acct.clear()
+        self.assertEqual(ba.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
+        ba._qb_acct.clear()
         self.rows([])
-        self.assertEqual(bu.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
+        self.assertEqual(ba.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
 
     def test_failed_refetch_keeps_fresh_data(self):
         self.rows([row(err="HTTPError 429")])                               # age 5: the kept numbers still show
-        c = bu.quota_burn_acct("work")
+        c = ba.quota_burn_acct("work")
         self.assertTrue(c["ok"])
         self.assertEqual((c["cur"]["now_pct"], c["cur"]["age"]), (30.0, 5))
 
@@ -144,24 +145,24 @@ class BurnAcct(unittest.TestCase):
                "u1|claude_pro": {"h5_per_pct": None, "wk_per_pct": None},
                "u1|claude_max": {"h5_per_pct": 1000, "h5_n": 22, "wk_per_pct": 5000, "wk_n": 99}}
         for obj, name, val in ((bh, "_hist_get", lambda now: tab), (bh, "_plan_code", lambda: "claude_pro"),
-                               (bu.claude_roots, "accounts", lambda: [dict(a) for a in ACCTS])):
+                               (ba.claude_roots, "accounts", lambda: [dict(a) for a in ACCTS])):
             p = mock.patch.object(obj, name, val)
             p.start()
             self.addCleanup(p.stop)
         conf = os.path.join(WORK, ".claude.json")
         self.addCleanup(lambda: os.path.exists(conf) and os.remove(conf))
         self.rows([row(pts=[[int(NOW - 600), 30.0]])])
-        self.assertIsNone(bu.quota_burn_acct("work")["est"])      # no .claude.json: no est, as before
+        self.assertIsNone(ba.quota_burn_acct("work")["est"])      # no .claude.json: no est, as before
         with open(conf, "w", encoding="utf-8") as f:
             json.dump({"oauthAccount": {"accountUuid": "u1", "organizationType": "claude_max"}}, f)
-        bu._qb_acct.clear()
-        e = bu.quota_burn_acct("work")["est"]
+        ba._qb_acct.clear()
+        e = ba.quota_burn_acct("work")["est"]
         self.assertEqual((e["h5_per_pct"], e["h5_n"], e["h5_left"]), (1000, 22, 70000))
         self.assertEqual((e["wk_per_pct"], e["wk_left"], e["wk_used"]), (5000, 440000, 60000))
         with open(conf, "w", encoding="utf-8") as f:
             json.dump({"oauthAccount": {"accountUuid": "u1"}}, f)   # plan unknown: no plan-less fallback
-        bu._qb_acct.clear()
-        self.assertIsNone(bu.quota_burn_acct("work")["est"])
+        ba._qb_acct.clear()
+        self.assertIsNone(ba.quota_burn_acct("work")["est"])
 
     def _no_hist(self, tab):
         bh = sidereus("burn_hist")
@@ -171,9 +172,9 @@ class BurnAcct(unittest.TestCase):
         self.addCleanup(lambda: os.path.exists(conf) and os.remove(conf))
         seen = []
         for obj, name, val in ((bh, "_hist_get", lambda now: tab), (bh, "plan_cut", lambda a: (None, False)),
-                               (bu, "plan_cut", lambda a: (None, False)),
-                               (bu.claude_roots, "accounts", lambda: [dict(a) for a in ACCTS]),
-                               (bu, "acct_tokens", lambda a, t0, t1: seen.append((a, t0, t1)) or
+                               (ba, "plan_cut", lambda a: (None, False)),
+                               (ba.claude_roots, "accounts", lambda: [dict(a) for a in ACCTS]),
+                               (ba, "acct_tokens", lambda a, t0, t1: seen.append((a, t0, t1)) or
                                 (3_000_000 if t1 - t0 <= 5 * 3600 else 24_000_000))):
             p = mock.patch.object(obj, name, val)
             p.start()
@@ -183,7 +184,7 @@ class BurnAcct(unittest.TestCase):
 
     def test_no_history_gets_own_window_est(self):
         seen = self._no_hist({})
-        b = bu.quota_burn_acct("work")
+        b = ba.quota_burn_acct("work")
         e = b["est"]
         # own window: 3M / 30% = 100k per 1% -> 70% left = 7M; 7d 24M at 12% -> lim 200M, left 176M
         self.assertEqual((e["low"], e["h5_per_pct"], e["h5_left"]), (True, 100000, 7000000))
@@ -197,7 +198,7 @@ class BurnAcct(unittest.TestCase):
         tok = mock.patch.object(bu, "_tok_events", lambda u0: [(NOW - 60, 99_999_999)])   # primary's: never used
         tok.start()
         self.addCleanup(tok.stop)
-        b = bu.quota_burn_acct("work")
+        b = ba.quota_burn_acct("work")
         self.assertEqual((b["cur"]["used_acct"], b["wk"]["used_acct"]), (3_000_000, 24_000_000))
         self.assertNotIn("used_local", json.dumps(b))
         self.assertNotIn("head", b)
@@ -206,7 +207,7 @@ class BurnAcct(unittest.TestCase):
     def test_history_rows_win_over_window(self):
         self._no_hist({"u2|claude_pro": {"h5_per_pct": 50000, "h5_n": 4, "h5_src": "med",
                                          "wk_per_pct": 300000, "wk_n": 20}})
-        b = bu.quota_burn_acct("work")
+        b = ba.quota_burn_acct("work")
         e = b["est"]
         self.assertFalse(e.get("low"))
         self.assertEqual((e["h5_per_pct"], e["h5_left"], e["wk_left"]), (50000, 3500000, 26400000))

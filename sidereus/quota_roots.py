@@ -307,7 +307,7 @@ def _pts_add(label, uid, out, now):
 
 
 def ring_last():
-    """{label: (reset5, last step time)} of each extra root's 5h ring; metadata only (`burn.burn_use`)."""
+    """{label: (reset5, last step time)} of each extra root's 5h ring; metadata only (`burn_acct.burn_use`)."""
     with _acc_lock:
         if not _pts_loaded:
             _pts_load()

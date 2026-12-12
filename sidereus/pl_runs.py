@@ -495,7 +495,7 @@ def _pm_in(spans, lo, hi, modes):
 
 def pl_pm(plrun, spans, now, modes):
     """Present-only `pm` on each run ([t0, end|now]) and `past` entry ([t0, end|t1]) of row `plrun`, in place.
-    spans = parse.pmode_spans (all modes, oldest first); ⚠filter by `modes` here, never before: a dropped «default»
+    spans = parse_pmode.pmode_spans (all modes, oldest first); ⚠filter by `modes` here, never before: a dropped «default»
     span would stretch the no-prompt span before it over a run it never covered. Mode names only (rule 1)."""
     sp = [s for s in spans if isinstance(s, list) and len(s) == 3 and isinstance(s[0], str) and _num(s[1])]
     for r in plrun if sp else ():

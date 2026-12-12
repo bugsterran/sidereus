@@ -458,7 +458,7 @@ def _uidx_sid(fp):
 
 def acct_tokens(acct, t0, t1):
     """Raw tokens (in + out + cc + cr) account label `acct` ran in hour buckets overlapping [t0, t1].
-    ⚠Hour granularity: the bucket holding t0 counts pro rata — a low-confidence input only (burn `_qb_acct_win`)."""
+    ⚠Hour granularity: the bucket holding t0 counts pro rata — a low-confidence input only (burn_acct `_qb_acct_win`)."""
     _uidx_refresh()
     with _uidx_lock:
         fl = [(fp, _uidx_snap(e.get("h"))) for fp, e in _uidx["files"].items()]

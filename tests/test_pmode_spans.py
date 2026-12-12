@@ -1,4 +1,4 @@
-"""parse.pmode_spans (R2, R3): permission-mode spans of a transcript's prompt lines — merged, incremental, capped.
+"""parse_pmode.pmode_spans (R2, R3): permission-mode spans of a transcript's prompt lines — merged, incremental, capped.
 Temp files only; no live transcripts, clock or network."""
 import json
 import os
@@ -8,7 +8,7 @@ import unittest
 
 from tests._load import sidereus
 
-P = sidereus("parse")
+P = sidereus("parse_pmode")
 
 
 def u(ts, mode, **kw):

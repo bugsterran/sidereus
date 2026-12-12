@@ -14,6 +14,7 @@ from tests._load import sidereus
 
 lp = sidereus("live_probe")
 parse = sidereus("parse")
+parse_pmode = sidereus("parse_pmode")
 sessions = sidereus("sessions")
 
 
@@ -29,7 +30,7 @@ class PmodeOutOfWindowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        parse._PMODE_SEEN.clear()
+        parse_pmode._PMODE_SEEN.clear()
 
     def test_auto_mode_before_tail_window_is_kept(self):
         fp = os.path.join(self.tmp, "s.jsonl")
@@ -65,7 +66,7 @@ class PmodeOutOfWindowTest(unittest.TestCase):
         with open(fp, "w", encoding="utf-8") as f:
             f.write(json.dumps({"type": "user", "message": {"content": '"permissionMode":"auto"'}}) + "\n")
             f.write("{" + "y" * 500_000 + "\n")
-        self.assertEqual(parse._pmode_before(fp, 400_000), "")
+        self.assertEqual(parse_pmode._pmode_before(fp, 400_000), "")
 
 
 class BashAgeFromToolUseTest(unittest.TestCase):

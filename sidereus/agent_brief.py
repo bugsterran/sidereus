@@ -12,7 +12,8 @@ from sidereus.gitinfo import _wt_of
 from sidereus.sessions import sessions_rows
 from sidereus.cards import cards
 from sidereus.quota import quota
-from sidereus.burn import quota_burn, quota_burn_acct
+from sidereus.burn import quota_burn
+from sidereus.burn_acct import quota_burn_acct
 from sidereus.quota_roots import quota_accounts, row_usable, same_labels
 from sidereus.claude_roots import accounts as claude_accounts
 from sidereus.saver import SAVER_CAP, SAVER_VIEW_STALE, _saver_state, _saver_view, _saver_views

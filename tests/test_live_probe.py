@@ -391,11 +391,11 @@ class BlockedTest(_Base):
 
 class PmodeParseTest(unittest.TestCase):
     def test_latest_permission_mode_wins(self):
-        parse = sidereus("parse")
+        parse_pmode = sidereus("parse_pmode")
         rows = [json.dumps({"type": "user", "permissionMode": "default"}), "not json",
                 json.dumps({"type": "user", "permissionMode": "auto"}), json.dumps({"type": "assistant"})]
-        self.assertEqual(parse._tail_pmode(rows), "auto")
-        self.assertEqual(parse._tail_pmode([json.dumps({"type": "user"})]), "")
+        self.assertEqual(parse_pmode._tail_pmode(rows), "auto")
+        self.assertEqual(parse_pmode._tail_pmode([json.dumps({"type": "user"})]), "")
 
 
 class SidProbeTest(_Base):
