@@ -34,7 +34,7 @@ const setHtml = (el, h) => { el.innerHTML = h; };
 const agoAt = at => 'AT' + at;
 let QLAST = null, SV = null;
 """
-FNS = ("fmtPct", "fmtMoney", "ageU", "creditMoney", "creditExact", "creditPct", "creditRow", "creditInfo", "buildCredit", "svJudge", "svChip", "svRate",
+FNS = ("fmtPct", "fmtMoney", "ageU", "creditMoney", "creditExact", "creditPct", "quotaLateAt", "creditRow", "creditInfo", "buildCredit", "svJudge", "svChip", "svRate",
        "svOver", "svParts")
 CONSTS = ("esc", "qcls", "gauge", "SV_STALE", "SV_JLV", "SV_JREC", "SV_JTIP", "SV_JLONG", "svJName", "SB_JNAME")
 
