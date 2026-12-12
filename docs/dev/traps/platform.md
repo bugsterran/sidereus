@@ -28,7 +28,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **A lone `"\ud800"` in a JSON config (pi `mcp.json`, Gemini `settings.json`, Codex `hooks.json`, Claude Code configs) dropped the same rows** (`sidereus/toolinv.py`).
   - Cause: `json.loads` accepts lone surrogates; `_item_bytes` (entry value) and `make_id` (key) encoded strictly, outside the per-platform guard.
   - ⇒ `_item_bytes` counts with `surrogatepass`; an item whose name or key holds one is skipped (`toolinv.encodes`, both id loops) — the row name must still encode for the utf-8 reply.
-  - ⚠The detail popup of a kept row whose value holds one is not covered (`tool_file` text). `test_r5_json_lone_surrogate_keeps_rows`.
+  - ⇒ The detail popup of a kept row whose value holds one shows it escaped (`toolinv.utf8_text` on the `tool_file` / `tool_file_all` text); the raw text made the utf-8 reply raise. `test_r5_json_lone_surrogate_keeps_rows`.
 - **A Codex server named with an escape (`[mcp_servers."café"]`) showed the raw escape and an empty detail** (sweep 37).
   - Cause: `plat_codex.toml_mcp` kept the quoted key undecoded while `toolinv_ext._toml_mcp_entries` decoded it, so `ent.get(nm)` missed.
   - ⇒ `plat_codex._unesc` decodes basic-quoted keys with the same rules as `_basic`; a bad escape keeps the raw key.

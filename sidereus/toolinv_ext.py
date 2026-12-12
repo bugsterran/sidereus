@@ -457,4 +457,4 @@ def tool_file_all(item_id):
             return code, text
         if it.get("ext"):   # ⚠a pi extension is code: tokens pasted into it are redacted like hook commands
             text = redact(text)
-    return 200, {"ok": True, "id": it["id"], "kind": it["kind"], "text": text, "sha": toolinv._sha(it["file"]), "mtime": mt}
+    return 200, {"ok": True, "id": it["id"], "kind": it["kind"], "text": toolinv.utf8_text(text), "sha": toolinv._sha(it["file"]), "mtime": mt}

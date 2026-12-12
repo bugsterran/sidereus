@@ -260,6 +260,11 @@ class ToolInvExtTest(unittest.TestCase):
             self.assertEqual(set(r.get("plat") for r in allr[len(cc):]), {"pi", "cx", "gm"})
             self.assertEqual(any(r.get("plat") == "pi" and r["kind"] == "mcp" and r["name"] == "srv" for r in allr), srv)
             json.dumps(allr, ensure_ascii=False).encode("utf-8")   # the /api/tools reply still encodes
+            if srv:   # the kept row's detail popup: the value's surrogate is shown escaped, the reply encodes
+                code, body = te.tool_file_all(self._id("pi", "mcp", "srv"))
+                self.assertEqual(code, 200)
+                self.assertIn("\\ud800", body["text"])
+                json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.assertFalse(tv.encodes({"name": "ok", "key": ["mcpServers", "\udc00"]}))
         self.assertTrue(tv.encodes({"name": "café", "key": ["mcpServers", "x"]}))
 

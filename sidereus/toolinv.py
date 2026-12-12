@@ -90,6 +90,12 @@ def encodes(it):
         return False
 
 
+def utf8_text(s):
+    """s with each lone surrogate spelled as a backslash escape (\\ud800).
+    ⚠json.loads keeps a lone surrogate inside a value; the detail popup text carried it into the utf-8 reply, which raised."""
+    return s.encode("utf-8", "backslashreplace").decode("utf-8") if isinstance(s, str) else s
+
+
 def mask_mcp(entry):
     """Deep copy of one MCP entry: `env`/`headers` values -> MASK, secret-flag args masked, args/url redacted."""
     out = copy.deepcopy(entry) if isinstance(entry, dict) else {}
@@ -464,4 +470,4 @@ def tool_file(item_id):
         code, text = file_text(it["path"], [ctxsrc.CLAUDE_DIR, it["proj"]])
         if code != 200:
             return code, text
-    return 200, {"ok": True, "id": it["id"], "kind": it["kind"], "text": text, "sha": _sha(it["file"]), "mtime": mt}
+    return 200, {"ok": True, "id": it["id"], "kind": it["kind"], "text": utf8_text(text), "sha": _sha(it["file"]), "mtime": mt}
