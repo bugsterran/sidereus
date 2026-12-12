@@ -362,7 +362,7 @@ def _build_child(scratch):
 
 
 # ★2026-11-30: the live warm p90 (1 ms) was a server body-cache hit while a real build took 12-18 ms and a cold
-#   one 1.8 s (two sequential `claude agents` spawns) ⇒ build state() in a child on the same data, writes blocked.
+#   one 1.8 s (two sequential `claude agents` spawns, parallel since be4e65c7) ⇒ build state() in a child on the same data, writes blocked.
 BUILD_N = 10
 
 
